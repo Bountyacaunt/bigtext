@@ -180,7 +180,7 @@ pub struct Source {
     len: u64,
     backing: Backing,
     modified: Option<SystemTime>,
-    /// On a network file system or a rotating disk ([`slow_device`]).
+    /// On a rotating disk ([`slow_device`]); a network file system is read in chunks.
     slow_device: bool,
 }
 
@@ -216,7 +216,7 @@ impl Source {
         }
         let force_chunked = mode == OpenMode::Chunked
             || std::env::var_os("BIGTEXT_FORCE_CHUNKED").is_some()
-            || prefers_chunked(path);
+            || prefers_chunked(path, &file);
         // Unix lets another process truncate a mapped file, and touching the lost pages then
         // kills the process with SIGBUS; positional reads just come up short. So there a local
         // file is read in blocks, filled at once like a mapping's page faults. Windows does not
@@ -349,9 +349,9 @@ impl Source {
     }
 
     /// True when several threads reading the file at once are likely to be faster than one: a
-    /// local file (mapped or read in blocks) that is not on a network file system or a rotating
-    /// disk. Chunked sources (network and removable drives on Windows, remote files) and slow
-    /// devices are better read by one thread, front to back.
+    /// local file (mapped or read in blocks) that is not on a rotating disk. Chunked sources
+    /// (network file systems, removable drives on Windows, remote files) and slow devices are
+    /// better read by one thread, front to back.
     pub fn parallel_reads(&self) -> bool {
         (self.is_mmap() || self.is_pread()) && !self.slow_device
     }
@@ -693,7 +693,7 @@ pub fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<()>
 /// Network, removable and optical drives are read in chunks instead of mapped, so that a slow
 /// or disappearing device can never stall the UI thread inside a page fault.
 #[cfg(windows)]
-fn prefers_chunked(path: &Path) -> bool {
+fn prefers_chunked(path: &Path, _file: &File) -> bool {
     let s = path.to_string_lossy();
     let s = s.strip_prefix(r"\\?\").unwrap_or(&s);
     if s.starts_with(r"\\") || s.starts_with(r"UNC\") {
@@ -784,32 +784,29 @@ pub fn rotated_sibling(path: &Path, now: std::time::SystemTime) -> Option<PathBu
         .map(|x| x.1)
 }
 
+/// A file on a network file system (NFS, SMB, sshfs and other FUSE mounts, WSL2's Windows
+/// drives) is read in chunks by a loader thread, as on Windows, so a slow server cannot stall
+/// the UI thread in a read; and by that one thread, as several would compete for one link.
 #[cfg(not(windows))]
-fn prefers_chunked(_path: &Path) -> bool {
-    false
+fn prefers_chunked(_path: &Path, file: &File) -> bool {
+    network_fs(file)
 }
 
-/// A file on a network file system or a rotating disk, where reads from several threads at once
-/// compete for one link or one disk head and are slower than one reader going front to back.
-/// Asked once, when the file is opened (Linux: the file system type and the disk's
-/// `queue/rotational`; macOS: the file system type).
+/// Whether the open `file` is on a network file system, by the file system's type. False when
+/// that cannot be asked: the file is then read like a local one.
 #[cfg(target_os = "linux")]
-fn slow_device(file: &File, meta: &std::fs::Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt;
+fn network_fs(file: &File) -> bool {
     use std::os::unix::io::AsRawFd;
     // SAFETY: `statfs` is plain data; fstatfs fills it for an open descriptor.
     let mut st: libc::statfs = unsafe { std::mem::zeroed() };
     let ok = unsafe { libc::fstatfs(file.as_raw_fd(), &mut st) } == 0;
     // f_type is a signed or an unsigned word depending on the platform; the magic numbers are
     // 32-bit.
-    if ok && network_fs_magic(st.f_type as u32) {
-        return true;
-    }
-    rotational_disk(meta.dev())
+    ok && network_fs_magic(st.f_type as u32)
 }
 
 #[cfg(target_os = "macos")]
-fn slow_device(file: &File, _meta: &std::fs::Metadata) -> bool {
+fn network_fs(file: &File) -> bool {
     use std::os::unix::io::AsRawFd;
     // SAFETY: `statfs` is plain data; fstatfs fills it for an open descriptor.
     let mut st: libc::statfs = unsafe { std::mem::zeroed() };
@@ -825,7 +822,22 @@ fn slow_device(file: &File, _meta: &std::fs::Metadata) -> bool {
     network_fs_name(&name)
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+fn network_fs(_file: &File) -> bool {
+    false
+}
+
+/// A file on a rotating disk, where reads from several threads at once compete for one disk
+/// head and are slower than one reader going front to back. Asked once, when a local file is
+/// opened (Linux: the disk's `queue/rotational`). Network file systems never get here: they are
+/// read in chunks ([`prefers_chunked`]).
+#[cfg(target_os = "linux")]
+fn slow_device(_file: &File, meta: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    rotational_disk(meta.dev())
+}
+
+#[cfg(not(target_os = "linux"))]
 fn slow_device(_file: &File, _meta: &std::fs::Metadata) -> bool {
     false
 }
@@ -1095,6 +1107,18 @@ mod tests {
         let s = Source::open(f.path(), OpenMode::Auto).unwrap();
         assert_eq!(s.len(), 0);
         assert_eq!(s.read(0..10).unwrap().len(), 0);
+    }
+
+    /// `BIGTEXT_NETWORK_FILE=/mnt/c/Windows/win.ini cargo test --lib network_mount -- --ignored`
+    /// under WSL2 (its Windows drives are 9p), or a file on an NFS, SMB or sshfs mount, or on
+    /// Windows a network drive.
+    #[test]
+    #[ignore]
+    fn a_file_on_a_network_mount_is_read_in_chunks() {
+        let p = std::env::var_os("BIGTEXT_NETWORK_FILE").expect("BIGTEXT_NETWORK_FILE");
+        let s = Source::open(Path::new(&p), OpenMode::Auto).unwrap();
+        assert_eq!(s.kind_name(), "chunked");
+        assert!(!s.parallel_reads());
     }
 
     #[test]

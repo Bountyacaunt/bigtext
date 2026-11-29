@@ -11,8 +11,9 @@ keyboard shortcuts.
   program may truncate an open file, which would crash a process reading it through a
   mapping); background work streams with positional reads. On Windows, network, removable and
   optical drives (or an mmap failure) fall back to buffered chunked reads served from a cache by
-  a loader thread, so a slow drive can never stall the UI; on Linux and macOS a network mount is
-  read like a local disk.
+  a loader thread, so a slow drive can never stall the UI; on Linux and macOS so do network
+  mounts (NFS, SMB, sshfs and other FUSE mounts, WSL2's Windows drives), known by their file
+  system type.
 - **Sparse, incremental line index**: one `u64` per 64 KB, built in the background from the top.
   Go to line and the scrollbar work immediately (estimated positions, shown with `~`, refined
   when the index catches up).

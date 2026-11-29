@@ -7,6 +7,10 @@ All notable changes to BigText. Each release on
 
 ### Added
 
+- On Linux and macOS a file on a network mount (NFS, SMB, sshfs and other FUSE mounts, WSL2's
+  `/mnt/c`) is read in chunks by a loader thread, as Windows reads network drives, so a slow
+  server cannot stall the window. It was read like a local disk, with missing blocks read on
+  the UI thread. The status bar's **File access** shows `chunked` for such a file.
 - `bigtext --version` and `bigtext-cli --version` (or `-V`) print the version and exit with 0,
   for package managers, bug reports and scripts.
 - `bigtext-cli COMMAND --help` (or `-h`, also `bigtext --COMMAND --help`) prints only that
