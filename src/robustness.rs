@@ -1,16 +1,18 @@
 //! Robustness tests for the parsers that read files from anywhere: random and broken input,
 //! mixed from the pieces that matter to each parser, must neither panic nor give ranges outside
-//! the input. Seeded, so a failing case can be run again.
+//! the input. Compressed files and archives, cut short or with bytes changed, must fail with an
+//! error, not a panic or a hang. Seeded, so a failing case can be run again.
 
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
 use crate::csv::{self, Dialect, ScanEnd};
 use crate::csv_rows::{self, RecordIndex};
+use crate::decompress::{self, Archive, Kind, Packer};
 use crate::encoding::Codec;
 use crate::file::{OpenMode, Source};
 use crate::index;
-use crate::jobs::CancelToken;
+use crate::jobs::{CancelToken, Progress};
 use crate::text::rows::SEG;
 use crate::text::TextBuf;
 
@@ -341,5 +343,172 @@ fn redaction_survives_any_line() {
         let line = noise_upto(&mut rng, pieces, 400);
         let mut out = Vec::new();
         r.line(&line, &mut out);
+    }
+}
+
+/// Runs one case on its own thread: a panic fails the test with the case named, and so does a
+/// case still running after a minute (a decoder going round in a loop).
+fn guarded(what: String, f: impl FnOnce() + Send + 'static) {
+    use std::sync::mpsc::RecvTimeoutError;
+    let (done, wait) = std::sync::mpsc::channel();
+    let t = std::thread::spawn(move || {
+        f();
+        let _ = done.send(());
+    });
+    match wait.recv_timeout(std::time::Duration::from_secs(60)) {
+        Ok(()) => t.join().unwrap(),
+        Err(RecvTimeoutError::Disconnected) => panic!("{what}: panicked"),
+        Err(RecvTimeoutError::Timeout) => panic!("{what}: still running after a minute"),
+    }
+}
+
+/// A writer that takes this many bytes and then fails, like a full disk: a damaged length field
+/// must not fill memory or the disk.
+struct Capped(usize);
+
+impl Write for Capped {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        if b.len() > self.0 {
+            return Err(std::io::Error::other("more than the test takes"));
+        }
+        self.0 -= b.len();
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// `packed` with a few bytes changed, cut short, or both. Half the changes fall near the start
+/// or the end, where the headers, sizes and checksums are.
+fn damage(r: &mut Rng, packed: &[u8]) -> Vec<u8> {
+    let mut v = packed.to_vec();
+    let how = r.below(3);
+    if how != 1 {
+        for _ in 0..=r.below(4) {
+            let n = v.len() as u64;
+            if n == 0 {
+                break;
+            }
+            let i = match r.below(4) {
+                0 => r.below(n.min(64)),
+                1 => n - 1 - r.below(n.min(32)),
+                _ => r.below(n),
+            } as usize;
+            v[i] = if r.below(2) == 0 {
+                v[i] ^ (1 << r.below(8))
+            } else {
+                r.next() as u8
+            };
+        }
+    }
+    if how != 0 {
+        let cut = r.below(v.len() as u64) as usize;
+        v.truncate(cut);
+    }
+    v
+}
+
+fn pack(data: &[u8], kind: Option<Kind>) -> Vec<u8> {
+    let mut p = Packer::new(Vec::new(), kind).unwrap();
+    p.write_all(data).unwrap();
+    p.finish().unwrap()
+}
+
+#[test]
+fn damaged_compressed_files_fail_cleanly() {
+    let dir = tempfile::tempdir().unwrap();
+    for seed in 1..=rounds(4) {
+        let mut r = Rng(seed * 0x6A09_E667);
+        let text = noise_upto(&mut r, LOG_PIECES, 20_000);
+        for kind in Kind::ALL {
+            let packed = pack(&text, Some(kind));
+            for v in 0..8 {
+                let path = dir
+                    .path()
+                    .join(format!("{seed}-{v}.log.{}", kind.extension()));
+                std::fs::write(&path, damage(&mut r, &packed)).unwrap();
+                guarded(format!("{} seed {seed} case {v}", kind.name()), move || {
+                    let _ = decompress::detect(&path);
+                    let _ = decompress::estimate_unpacked(&path, kind);
+                    let _ = decompress::unpack_to(
+                        &path,
+                        kind,
+                        &mut Capped(8 << 20),
+                        &CancelToken::new(),
+                        &Progress::default(),
+                    );
+                });
+            }
+        }
+    }
+}
+
+fn zip_of(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, data) in files {
+        z.start_file(*name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        z.write_all(data).unwrap();
+    }
+    z.finish().unwrap().into_inner()
+}
+
+fn tar_of(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let mut b = tar::Builder::new(Vec::new());
+    for (name, data) in files {
+        let mut h = tar::Header::new_gnu();
+        h.set_size(data.len() as u64);
+        h.set_mode(0o644);
+        h.set_mtime(1_700_000_000);
+        h.set_cksum();
+        b.append_data(&mut h, name, &data[..]).unwrap();
+    }
+    b.into_inner().unwrap()
+}
+
+#[test]
+fn damaged_archives_fail_cleanly() {
+    let dir = tempfile::tempdir().unwrap();
+    for seed in 1..=rounds(3) {
+        let mut r = Rng(seed * 0xBB67_AE85);
+        let files = [
+            ("logs/app.log", noise_upto(&mut r, LOG_PIECES, 6000)),
+            ("logs/old/db.log", noise_upto(&mut r, LOG_PIECES, 6000)),
+        ];
+        let tar = tar_of(&files);
+        let mut archives = vec![("bundle.zip".to_string(), Archive::Zip, zip_of(&files))];
+        for kind in [None].into_iter().chain(Kind::ALL.map(Some)) {
+            let name = match kind {
+                None => "bundle.tar".to_string(),
+                Some(k) => format!("bundle.tar.{}", k.extension()),
+            };
+            archives.push((name, Archive::Tar(kind), pack(&tar, kind)));
+        }
+        for (name, archive, bytes) in archives {
+            for v in 0..6 {
+                let path = dir.path().join(format!("{seed}-{v}-{name}"));
+                std::fs::write(&path, damage(&mut r, &bytes)).unwrap();
+                guarded(format!("{name} seed {seed} case {v}"), move || {
+                    let cancel = CancelToken::new();
+                    let progress = Progress::default();
+                    let _ = decompress::detect_archive(&path);
+                    let listed = decompress::list_members(&path, archive, &cancel, &progress);
+                    let mut names: Vec<String> = match listed {
+                        Ok(Some(m)) => m.into_iter().take(3).map(|m| m.name).collect(),
+                        _ => Vec::new(),
+                    };
+                    names.push("logs/app.log".into());
+                    for name in names {
+                        let unpacked =
+                            decompress::unpack_member(&path, archive, &name, &cancel, &progress);
+                        if let Ok(Some(out)) = unpacked {
+                            decompress::remove_temp(&out);
+                            assert!(!out.exists(), "{} left behind", out.display());
+                        }
+                    }
+                });
+            }
+        }
     }
 }

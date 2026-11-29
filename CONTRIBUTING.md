@@ -118,7 +118,7 @@ src/
   remote.rs         HTTP(S)/S3 range reads and files over ssh, read in parts
   headless.rs       bigtext-cli commands (filter, count, split, stats, query, redact, ...)
   update.rs         update check and self-update from GitHub releases
-  robustness.rs     seeded random/broken input for the parsers (tests only)
+  robustness.rs     seeded random/broken input for the parsers and decompressors (tests only)
   app/              egui shell: tabs, menus, search panel, results list, dialogs, save protocol,
                     session/recent files, compare panel, the tool panels and translations (i18n_*.rs)
   view/             custom virtualized text view, CSV table view, hex view, syntax highlighting
@@ -197,7 +197,8 @@ cargo test --lib --bins              # the unit tests: index, piece table, rows,
 cargo test --lib headless            # the bigtext-cli commands (src/headless.rs), on temp files
 cargo test --lib update -- --ignored # downloads and unpacks the latest release (needs the network)
 BIGTEXT_FUZZ_ROUNDS=50 cargo test --release --lib robustness
-                                     # random and broken input for the file parsers, 50 times as many
+                                     # random and broken input for the file parsers and compressed
+                                     # files, 50 times as many
 target/release/bigtext --self-test --report report.txt [--screenshot shots/x.png]
                                      # GUI checks with synthetic mouse/keyboard/clipboard input; PASS/FAIL per check in the report
 scripts/gen-testfiles.ps1            # or scripts/gen-testfiles.sh; -SkipBig / --skip-big avoids the 10 GB file
