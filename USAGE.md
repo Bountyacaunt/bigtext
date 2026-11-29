@@ -62,6 +62,8 @@ bigtext-cli gaps FILE [--min 30s]                              time gaps, with l
 bigtext-cli patterns FILE [--top N] [--rare] [-o OUT]          message templates with counts
 ```
 
+`bigtext-cli --help` lists every command; `bigtext-cli COMMAND --help` (or `-h`) prints only that
+command's part.
 `--json` gives one JSON record per line on filter, levels, grep, count, stats, replace and saved
 (`{file, line, offset, text}`, errors as `{"error": …}`).
 `filter`, `count` and `levels` take several files, `*.log` patterns (expanded on Windows too) and

@@ -26,6 +26,7 @@ use crate::timestamp;
 
 pub const USAGE: &str = "\
 bigtext-cli: BigText's tools for scripts (bigtext --COMMAND works too)
+COMMAND --help (or -h) prints only that command's part of this help.
 
   filter [-v] [-i] [-w] [-E] [CONTEXT] PATTERN FILE [-o OUT]
         Lines with a match (-v: without one; -i: ignore case; -w: whole words;
@@ -35,18 +36,18 @@ bigtext-cli: BigText's tools for scripts (bigtext --COMMAND works too)
         --not PAT (must not match); all can be repeated.
   levels ERROR,WARN,INFO,DEBUG [CONTEXT] FILE [-o OUT]
         Lines of these log levels.
-        CONTEXT: -A N / -B N / -C N lines after / before / around each line,
-        --entries the whole log entry (a stack trace under the line), -n line
-        numbers (\"12:\" a match, \"13-\" context); \"--\" between groups;
-        --from TIME / --to TIME only the lines between those times (\"14:30\",
-        \"2024-05-01 14:30:00\"; --to includes its second).
+  CONTEXT of filter and levels: -A N / -B N / -C N lines after / before /
+    around each line, --entries the whole log entry (a stack trace under the
+    line), -n line numbers (\"12:\" a match, \"13-\" context); \"--\" between
+    groups; --from TIME / --to TIME only the lines between those times
+    (\"14:30\", \"2024-05-01 14:30:00\"; --to includes its second).
   extract [-i] [-w] [-E] [-g N] [--count] PATTERN FILE [-o OUT]
         Only the matched texts (or capture group N), one per line; with
         --count, each different one with how often it matched, most first.
   count [-v] [-i] [-w] [-E] PATTERN FILE
         The number of lines with a match.
   split (--size 100MB | --lines 1000000) FILE [--out-dir DIR]
-        [--gz|--zst|--xz|--bz2]
+          [--gz|--zst|--xz|--bz2]
         Parts name.part001.ext, … cut at line breaks (compressed: .ext.gz,
         …); prints their paths. Sizes are binary: 100MB (or 100M, 100MiB) is
         100 × 1,048,576 bytes; KB, GB and TB likewise.
@@ -71,7 +72,7 @@ bigtext-cli: BigText's tools for scripts (bigtext --COMMAND works too)
         rows with the same key (COL: a header name or a 1-based number), as
         CSV; rows without a match get empty fields, or are left out (--inner).
   jsonl FILE [-q QUERY] [-v] [--fields a,b.c] [--to jsonl|csv] [--count]
-        [-o OUT]
+          [-o OUT]
   query FILE -q QUERY ... (the same)
         Lines that meet a field query: JSON Lines, logfmt (key=value), or a web
         server or syslog log by its columns (.status >= 500 and .method = POST).
@@ -119,23 +120,23 @@ bigtext-cli: BigText's tools for scripts (bigtext --COMMAND works too)
         filter, count and grep --saved NAME run one. Exit code 1 when there
         are none, 2 when FILE is not a BigText settings file.
   --json on filter, levels, grep, count, stats, replace (with -o or
-  --in-place), saved and csv stats gives one JSON record per line ({file,
-  line, offset, text, context}; errors as {\"error\": …}).
+    --in-place), saved and csv stats gives one JSON record per line ({file,
+    line, offset, text, context}; errors as {\"error\": …}).
   -- ends the options: a pattern after it may start with a dash.
 
   grep [-i] [-w] [-E] PATTERN FILES... | -r DIR [--names '*.log;*.gz']
         Find in files without a window: file:line:text for every line with a
         match, over files, *.log patterns or a folder (compressed files are
         unpacked on the way).
-  filter, count and levels take several FILES, patterns and -r DIR [--names]
-  too (file: before each output line; count gives each file's count and a
-  total), and --out-dir DIR for one name.filtered.ext per input.
+  filter, count and levels take several FILES, *.log names and -r DIR
+    [--names] too (file: before each output line; count gives each file's
+    count and a total), and --out-dir DIR for one name.filtered.ext per input.
 
   head [-n N] FILE [-o OUT]
   tail [-n N] FILE [-o OUT]
         The first or last N lines (10), read from that end only.
   slice FILE (--lines A-B | --bytes A-B | --from TIME [--to TIME])
-        [--with-header] [-o OUT]
+          [--with-header] [-o OUT]
         Lines A to B (1-based, inclusive), the lines around bytes A to B, or
         the lines from one time to another (inclusive to the second; a --to
         without a date is on --from's day), found by binary search in a time-
@@ -158,7 +159,7 @@ bigtext-cli: BigText's tools for scripts (bigtext --COMMAND works too)
         The table with a new last column computed per row, like {price} * {qty},
         substr({ts}, 0, 10) or if({status} = \"ok\", 1, 0).
   pivot FILE --rows COL --cols COL [--value COL --agg sum|mean|min|max]
-        [--by hour|day|month] [-o OUT]
+          [--by hour|day|month] [-o OUT]
         A pivot table as CSV: a row per value of --rows (or per hour, day or
         month of a time column), a column per value of --cols, row counts or
         the aggregated --value in the cells, and a total column.
@@ -261,6 +262,70 @@ pub fn is_command(arg: &str) -> bool {
         .is_some_and(|name| COMMANDS.contains(&name))
 }
 
+/// What [`Args::parse`] fails with on `-h` or `--help` (not after `--`, and not as an option's
+/// value): the command prints its part of the help instead.
+const HELP: &str = "\0help";
+
+/// The part of [`USAGE`] about `cmd`: its entry (with the commands that share one, as head and
+/// tail do), the notes that name it or no command, and the closing paragraphs. `None` for an
+/// unknown command.
+pub fn command_help(cmd: &str) -> Option<String> {
+    let depth = |l: &str| l.len() - l.trim_start_matches(' ').len();
+    // The command an entry's first line is about: `  filter [-v] …`.
+    let heads = |l: &str| depth(l) == 2 && l.split_whitespace().next() == Some(cmd);
+    let entry_start = |l: &str| {
+        depth(l) == 2
+            && l.split_whitespace()
+                .next()
+                .is_some_and(|w| COMMANDS.contains(&w))
+    };
+    let names = |b: &[&str], c: &str| {
+        b.iter().any(|l| {
+            l.split(|ch: char| !(ch.is_ascii_lowercase() || ch == '-'))
+                .any(|w| w == c)
+        })
+    };
+    // Blocks: a line two spaces in with the deeper lines under it (an entry or a note), or a
+    // paragraph at the margin. Synopsis lines go ten spaces in, descriptions eight.
+    let mut blocks: Vec<Vec<&str>> = Vec::new();
+    let mut after_blank = true;
+    for line in USAGE.lines() {
+        if line.trim().is_empty() {
+            after_blank = true;
+            continue;
+        }
+        let d = depth(line);
+        let joins = blocks.last().is_some_and(|b| match (depth(b[0]), d) {
+            (2, 3..) => true,
+            (0, 0) => !after_blank,
+            // An entry without a description shares the next one's (head and tail).
+            (2, 2) => entry_start(b[0]) && entry_start(line) && !b.iter().any(|l| depth(l) == 8),
+            _ => false,
+        });
+        match blocks.last_mut() {
+            Some(b) if joins => b.push(line),
+            _ => blocks.push(vec![line]),
+        }
+        after_blank = false;
+    }
+    let entry = blocks
+        .iter()
+        .find(|b| entry_start(b[0]) && b.iter().any(|l| heads(l)))?;
+    let mut out: Vec<&str> = entry.clone();
+    for b in &blocks {
+        let note = depth(b[0]) == 2 && !entry_start(b[0]);
+        if note && (names(b, cmd) || !COMMANDS.iter().any(|c| names(b, c))) {
+            out.extend(b);
+        }
+    }
+    // The paragraphs at the margin after the first (the title): -o OUT.gz and the exit codes.
+    for b in blocks.iter().filter(|b| depth(b[0]) == 0).skip(1) {
+        out.push("");
+        out.extend(b);
+    }
+    Some(out.join("\n") + "\n")
+}
+
 struct Fail(String);
 
 impl From<io::Error> for Fail {
@@ -302,6 +367,8 @@ impl Args {
                     .next()
                     .ok_or_else(|| Fail(format!("{x} needs a value")))?;
                 a.opts.push((x.clone(), v.clone()));
+            } else if x == "-h" || x == "--help" {
+                return fail(HELP);
             } else if x.starts_with('-') && x.len() > 1 && x.parse::<f64>().is_err() {
                 return fail(format!("unknown option {x}"));
             } else {
@@ -3088,6 +3155,10 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let _ = out.flush();
     match r {
         Ok(code) => code,
+        Err(Fail(m)) if m == HELP => {
+            let _ = write!(out, "{}", command_help(&cmd).unwrap_or_default());
+            0
+        }
         Err(Fail(m)) if json => {
             let _ = writeln!(out, "{}", serde_json::json!({"error": m}));
             2
@@ -4391,5 +4462,80 @@ x,-9
             "csv",
         ]);
         assert_eq!(out, "user,ms\nann,5\n");
+    }
+
+    #[test]
+    fn command_help_prints_that_commands_part() {
+        let (code, out, err) = run_args(&["filter", "--help"]);
+        assert_eq!((code, err.as_str()), (0, ""));
+        assert!(out.starts_with("  filter [-v]"), "{out}");
+        assert!(out.contains("More patterns: -e PAT"), "{out}");
+        // The notes that name filter, the ones that name no command, the closing paragraphs.
+        for part in [
+            "CONTEXT of filter",
+            "--json on",
+            "-- ends the options",
+            "several FILES",
+        ] {
+            assert!(out.contains(part), "{part}: {out}");
+        }
+        assert!(out.contains("-o OUT ending in .gz") && out.contains("Exit codes:"));
+        // Nothing about other commands, and not the title.
+        for other in [
+            "  split",
+            "  levels",
+            "  grep",
+            "bigtext-cli:",
+            "COMMAND --help",
+        ] {
+            assert!(!out.contains(other), "{other}: {out}");
+        }
+
+        // A note naming other commands is left out; one naming none is kept.
+        let (code, out, _) = run_args(&["split", "-h"]);
+        assert_eq!(code, 0);
+        assert!(out.starts_with("  split (--size"), "{out}");
+        assert!(out.contains("[--gz|--zst|--xz|--bz2]") && out.contains("Parts name"));
+        assert!(!out.contains("CONTEXT of") && !out.contains("--json on"));
+        assert!(out.contains("-- ends the options"));
+
+        // An entry without a description comes with the one that shares it.
+        for cmd in ["head", "tail"] {
+            let out = run_args(&[cmd, "--help"]).1;
+            assert!(out.contains("  head [-n N]") && out.contains("  tail [-n N]"));
+            assert!(out.contains("The first or last N lines"), "{out}");
+            assert!(!out.contains("  slice"), "{out}");
+        }
+        let out = run_args(&["query", "--help"]).1;
+        assert!(out.starts_with("  jsonl FILE") && out.contains("Lines that meet"));
+
+        // Every command has a part, the windowed program's --count form too, and --json does
+        // not turn the help into a record.
+        for cmd in COMMANDS {
+            let (code, out, err) = run_args(&[cmd, "--help"]);
+            assert_eq!((code, err.as_str()), (0, ""), "{cmd}");
+            assert!(out.lines().any(|l| l.starts_with(&format!("  {cmd} "))));
+            assert_eq!(run_args(&[&format!("--{cmd}"), "-h"]).1, out, "{cmd}");
+        }
+        assert!(run_args(&["count", "--json", "--help"])
+            .1
+            .starts_with("  count "));
+    }
+
+    #[test]
+    fn help_as_a_pattern_is_still_searched() {
+        let d = tempfile::tempdir().unwrap();
+        let a = file(&d, "a.txt", b"run with --help\nother\n");
+        // After `--`, and as an option's value, --help is text to find.
+        for args in [
+            vec!["filter", "--", "--help", &a],
+            vec!["filter", "-e", "--help", &a],
+        ] {
+            let (code, out, err) = run_args(&args);
+            assert_eq!((code, out.as_str()), (0, "run with --help\n"), "{err}");
+        }
+        // The whole usage is unchanged, and an unknown command is still an error.
+        assert_eq!(run_args(&["help"]).1, USAGE);
+        assert_eq!(run_args(&["nosuch", "--help"]).0, 2);
     }
 }

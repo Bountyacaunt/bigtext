@@ -3,6 +3,15 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Added
+
+- `bigtext-cli COMMAND --help` (or `-h`, also `bigtext --COMMAND --help`) prints only that
+  command's part of the help: its entry, the notes that apply to it (the `CONTEXT` options of
+  `filter` and `levels`, `--json`, several files) and the exit codes. After `--`, or as an
+  option's value (`filter -e --help`), `--help` is still text to find.
+
 ## 0.15.0 — 2026-11-26
 
 ### `bigtext-cli` made consistent before 1.0
