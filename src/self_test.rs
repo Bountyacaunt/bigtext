@@ -1154,12 +1154,16 @@ impl SelfTest {
                 // Left open for the screenshot.
                 app.welcome.after_start(true, Some("0.7.0"));
                 let older = app.welcome.whats_new.as_ref().map_or(0, |n| n.len());
+                // The note tells about the newest MAX_VERSIONS at most, so once more versions
+                // than that came after 0.7, both lists are the newest ones.
+                let max = crate::app::welcome::MAX_VERSIONS;
                 let ok = none_when_same
                     && versions.first() == Some(&current)
-                    && versions.last() == Some(&Version(0, 8, 0))
+                    && (versions.last() == Some(&Version(0, 8, 0)) || versions.len() == max)
+                    && versions.iter().all(|v| *v >= Version(0, 8, 0))
                     && versions.windows(2).all(|w| w[0] > w[1])
                     && notes.iter().all(|n| !n.1.is_empty())
-                    && older > versions.len();
+                    && (older > versions.len() || older == max);
                 check(
                     ok,
                     format!("since 0.7.x {versions:?}, since 0.7.0 {older} versions"),

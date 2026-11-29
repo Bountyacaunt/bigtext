@@ -36,7 +36,7 @@ pub struct Welcome {
 /// Settings without the version that saved them come from before 0.8.0, which began noting it.
 const FIRST_NOTING: Version = Version(0, 8, 0);
 /// The note tells about at most this many versions.
-const MAX_VERSIONS: usize = 8;
+pub(crate) const MAX_VERSIONS: usize = 8;
 
 impl Default for Welcome {
     fn default() -> Welcome {
