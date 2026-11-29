@@ -3,6 +3,17 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Fixed
+
+- BigText closed soon after **View → Structure (JSON / XML)** was opened when the interface was
+  in Russian or Uzbek: the panel's path row was wider than the panel (“Перейти” and “O'tish” are
+  wider than “Go”), so the panel grew a little every frame until the text beside it had no room
+  left, and the text view then stopped on an impossible position. The row now fits the panel,
+  the side panels (folder, structure, fields) take at most 60% of the width beside them, and
+  the text view no longer stops when it is left without room.
+
 ## 0.16.0 — 2026-11-29
 
 ### Added

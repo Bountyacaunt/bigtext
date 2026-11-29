@@ -6706,6 +6706,43 @@ impl SelfTest {
             }),
         );
         s(
+            "JSON structure in Russian: the side panel keeps its width (a row wider than the panel made it grow every frame until the text had no room, and BigText closed)",
+            Box::new(|app, c| {
+                use crate::app::i18n::{set_lang, Lang};
+                if c.first() {
+                    set_lang(Lang::Ru);
+                    app.json_open = false;
+                    app.toggle_json_panel();
+                    c.mark = 0;
+                    return Step::Wait;
+                }
+                if c.frames < 5 {
+                    return Step::Wait;
+                }
+                let Some((w, screen)) = app.ctx_clone().and_then(|ctx| {
+                    egui::containers::panel::PanelState::load(&ctx, egui::Id::new("json"))
+                        .map(|s| (s.size().x, ctx.content_rect().width()))
+                }) else {
+                    return Step::Fail("no panel state".into());
+                };
+                if c.mark == 0 {
+                    c.mark = w.max(1.0) as u64;
+                    return Step::Wait;
+                }
+                if c.frames < 40 {
+                    return Step::Wait;
+                }
+                let first = c.mark as f32;
+                set_lang(Lang::En);
+                app.json_open = false;
+                c.mark = 0;
+                check(
+                    w <= first + 1.0 && w <= screen * 0.6 + 1.0,
+                    format!("panel {w} px, {first} px at first, window {screen} px"),
+                )
+            }),
+        );
+        s(
             "compare JSON by structure: one changed value, key order ignored",
             Box::new(|app, c| {
                 if c.first() {

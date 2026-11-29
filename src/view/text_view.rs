@@ -231,6 +231,12 @@ pub(crate) fn digits(n: u64) -> usize {
     n.max(1).ilog10() as usize + 1
 }
 
+/// `v` kept between `lo` and `hi`, or `lo` when the area is too small to have both (a side panel
+/// or the bottom panels can leave the text no room; `f32::clamp` panics then).
+fn within(v: f32, lo: f32, hi: f32) -> f32 {
+    v.min(hi).max(lo)
+}
+
 pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
     let code = env.lang.is_code();
     let show_ws = env.show_ws.for_lang(env.lang);
@@ -1080,7 +1086,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             Rect::from_min_size(text_rect.min, egui::vec2(1.0, m.rh)),
             |r| {
                 r.translate(egui::vec2(
-                    r.left().clamp(text_rect.left(), text_rect.right()) - r.left(),
+                    within(r.left(), text_rect.left(), text_rect.right()) - r.left(),
                     0.0,
                 ))
             },
@@ -1732,7 +1738,7 @@ fn handle_mouse(
         }
         let clamped = pos2(
             pos.x.max(text_rect.left()),
-            pos.y.clamp(text_rect.top(), text_rect.bottom() - 1.0),
+            within(pos.y, text_rect.top(), text_rect.bottom() - 1.0),
         );
         if let (Some((row, col)), Some(b)) = (
             hit_cell(doc, rows, text_rect, m, clamped),
@@ -1783,7 +1789,7 @@ fn handle_mouse(
             }
             let clamped = pos2(
                 pos.x.max(text_rect.left()),
-                pos.y.clamp(text_rect.top(), text_rect.bottom() - 1.0),
+                within(pos.y, text_rect.top(), text_rect.bottom() - 1.0),
             );
             if let Some(off) = hit_test(doc, rows, text_rect, m, clamped) {
                 doc.view.caret = off.clamp(doc.min_caret(), doc.buf.len());
@@ -2516,4 +2522,19 @@ fn ensure_caret_visible(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::within;
+
+    #[test]
+    fn within_does_not_panic_when_the_text_has_no_room() {
+        assert_eq!(within(5.0, 0.0, 10.0), 5.0);
+        assert_eq!(within(-3.0, 0.0, 10.0), 0.0);
+        assert_eq!(within(30.0, 0.0, 10.0), 10.0);
+        // The crash: a side panel left the text area's left edge right of its right edge.
+        assert_eq!(within(1300.0, 1207.7958, 1186.0), 1207.7958);
+        assert_eq!(within(0.0, 1207.7958, 1186.0), 1207.7958);
+    }
 }

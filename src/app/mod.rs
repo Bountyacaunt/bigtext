@@ -584,6 +584,12 @@ pub struct FileChange {
 /// What opening a folder returns instead of a file: it goes to the side bar.
 const FOLDER: &str = "\u{1}folder";
 
+/// The widest a side panel (folder, structure, fields) may get: 60% of the width left beside it,
+/// so the text keeps room whatever the panel holds or how far it is dragged.
+fn side_panel_max(ui: &egui::Ui) -> f32 {
+    (ui.available_width() * 0.6).max(120.0)
+}
+
 fn open_worker(path: &Path, forced: Option<Encoding>, mode: OpenMode) -> Result<Opened, String> {
     let t = Instant::now();
     let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -1722,7 +1728,7 @@ impl BigTextApp {
         }
     }
 
-    fn ctx_clone(&self) -> Option<egui::Context> {
+    pub(crate) fn ctx_clone(&self) -> Option<egui::Context> {
         CTX.with(|c| c.borrow().clone())
     }
 
@@ -2662,6 +2668,7 @@ impl eframe::App for BigTextApp {
                     .resizable(true)
                     .default_size(240.0)
                     .min_size(120.0)
+                    .max_size(side_panel_max(ui))
                     .show(ui, |ui| self.folder_panel(ui));
             }
             egui::Panel::top("tabs").show(ui, |ui| self.tab_bar(ui));
@@ -2792,6 +2799,7 @@ impl eframe::App for BigTextApp {
             egui::Panel::left("json")
                 .resizable(true)
                 .default_size(320.0)
+                .max_size(side_panel_max(ui))
                 .show(ui, |ui| self.json_panel(ui));
         }
         if self.fields.open
@@ -2803,6 +2811,7 @@ impl eframe::App for BigTextApp {
             egui::Panel::left("fields")
                 .resizable(true)
                 .default_size(300.0)
+                .max_size(side_panel_max(ui))
                 .show(ui, |ui| self.fields_panel(ui));
         }
 

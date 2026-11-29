@@ -366,22 +366,26 @@ impl BigTextApp {
                     ui.spinner();
                 }
             });
+            // The button first, from the right, and the field in what is left: a row wider than
+            // the panel would make the panel grow every frame ("Go" is wider in some languages)
+            // until the text beside it had no room.
             ui.horizontal(|ui| {
-                let r = ui.add(
-                    egui::TextEdit::singleline(&mut t.path)
-                        .hint_text(if t.xml {
-                            "/catalog/item[1]/price"
-                        } else {
-                            "$.items[0].id"
-                        })
-                        .desired_width(ui.available_width() - 40.0)
-                        .font(egui::TextStyle::Monospace),
-                );
-                if (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-                    | ui.button(tr("Go")).clicked()
-                {
-                    goto = Some(t.path.clone());
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let go = ui.button(tr("Go")).clicked();
+                    let r = ui.add(
+                        egui::TextEdit::singleline(&mut t.path)
+                            .hint_text(if t.xml {
+                                "/catalog/item[1]/price"
+                            } else {
+                                "$.items[0].id"
+                            })
+                            .desired_width(f32::INFINITY)
+                            .font(egui::TextStyle::Monospace),
+                    );
+                    if go || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+                        goto = Some(t.path.clone());
+                    }
+                });
             });
             ui.horizontal(|ui| {
                 if ui.button(tr("Copy path at caret")).clicked() {
