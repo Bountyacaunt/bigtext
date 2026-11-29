@@ -26,7 +26,8 @@ use crate::timestamp;
 
 pub const USAGE: &str = "\
 bigtext-cli: BigText's tools for scripts (bigtext --COMMAND works too)
-COMMAND --help (or -h) prints only that command's part of this help.
+COMMAND --help (or -h) prints only that command's part of this help;
+--version (or -V) prints the version.
 
   filter [-v] [-i] [-w] [-E] [CONTEXT] PATTERN FILE [-o OUT]
         Lines with a match (-v: without one; -i: ignore case; -w: whole words;

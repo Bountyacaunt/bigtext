@@ -25,6 +25,7 @@ Usage: bigtext [OPTIONS] [FILE[:LINE] ...]
   --new-window     open a window of its own (files otherwise open in the
                    BigText already running)
   -h, --help       show this help
+  -V, --version    print the version
 
 Script commands run without a window as  bigtext --COMMAND …  (bigtext-cli COMMAND …
 in scripts on Windows, where bigtext.exe is a windowed program); all commands:
@@ -38,6 +39,8 @@ pub struct UserArgs {
     pub follow: bool,
     pub stdin: bool,
     pub help: bool,
+    /// `--version`: print it and exit.
+    pub version: bool,
     /// Start a window of its own rather than opening the files in the one already running.
     pub new_window: bool,
 }
@@ -74,6 +77,7 @@ pub fn take(
 ) -> Result<(), String> {
     match arg {
         "-h" | "--help" | "/?" => args.help = true,
+        "-V" | "--version" => args.version = true,
         "-" => args.stdin = true,
         "-f" | "--follow" => args.follow = true,
         "--new-window" => args.new_window = true,
@@ -164,5 +168,10 @@ mod tests {
         assert!(parse(&["x", "--line", "five"], &["x"]).is_err());
         assert!(parse(&["--frobnicate"], &[]).is_err());
         assert!(parse(&["-h"], &[]).unwrap().help);
+        assert!(parse(&["--version"], &[]).unwrap().version);
+        assert!(parse(&["x.log", "-V"], &["x.log"]).unwrap().version);
+        assert!(USAGE.contains("-V, --version"));
+        // The editor's option, not a script command run without a window.
+        assert!(!bigtext::headless::is_command("--version"));
     }
 }

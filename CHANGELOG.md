@@ -7,6 +7,8 @@ All notable changes to BigText. Each release on
 
 ### Added
 
+- `bigtext --version` and `bigtext-cli --version` (or `-V`) print the version and exit with 0,
+  for package managers, bug reports and scripts.
 - `bigtext-cli COMMAND --help` (or `-h`, also `bigtext --COMMAND --help`) prints only that
   command's part of the help: its entry, the notes that apply to it (the `CONTEXT` options of
   `filter` and `levels`, `--json`, several files) and the exit codes. After `--`, or as an

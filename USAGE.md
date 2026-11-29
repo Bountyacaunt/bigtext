@@ -23,6 +23,7 @@ bigtext [OPTIONS] [FILE[:LINE] ...]
   --new-window     open a window of its own (files otherwise open in the
                    BigText already running)
   -h, --help       show this help
+  -V, --version    print the version
 ```
 
 ## Commands for scripts
