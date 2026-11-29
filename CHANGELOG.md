@@ -17,6 +17,11 @@ All notable changes to BigText. Each release on
   (`AKIA…`, `ASIA…`), Slack tokens (`xoxb-`, `xoxp-`, `xapp-`, `xwfp-`, rotating `xoxe.`),
   Stripe secret and restricted keys (`sk_live_`, `rk_test_`, …) and Google API keys (`AIza…`).
   Publishable Stripe keys (`pk_`) are public and stay.
+- More files open with colours: `.jsonc`, `.webmanifest` and Jupyter's `.ipynb` as JSON;
+  `.xsl`, `.xslt`, `.rss`, `.atom`, `.kml`, `.gpx`, `.resx` and `.nuspec` as XML;
+  `.editorconfig`, `.gitconfig`, `.gitmodules`, `.npmrc` and `.env` files (`.env.local`, …) as
+  INI; `.envrc` as shell. JSON's highlighting shows `//` and `/* */` comments (`.jsonc`,
+  `tsconfig.json`, VS Code's settings) as comments.
 
 ## 0.15.0 — 2026-11-26
 

@@ -208,7 +208,7 @@ keyboard shortcuts.
   with a note). Changes are kept across sessions.
 - **Bookmarks** (Ctrl+F2, F2 / Shift+F2) that stay on their lines while you edit.
 - **Split view** (Ctrl+\\): two panes over one document with independent scrolling.
-- **Syntax highlighting** for logs, JSON, XML/HTML, CSV/TSV, SQL, INI/TOML, YAML (keys, anchors,
+- **Syntax highlighting** for logs, JSON (with `//` and `/* */` comments too), XML/HTML, CSV/TSV, SQL, INI/TOML, YAML (keys, anchors,
   tags, block scalars), CSS/SCSS/Less, Markdown (headings, emphasis, links, fenced code),
   Dockerfiles and Makefiles (their commands as shell), and for
   code in Python, JavaScript, TypeScript, Java, Kotlin, Swift, Dart, C#, C/C++, Go, Rust, PHP, Ruby, Lua,

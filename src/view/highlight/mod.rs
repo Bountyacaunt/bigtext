@@ -222,8 +222,17 @@ impl Lang {
                 | ".zprofile"
                 | ".zshenv"
                 | "pkgbuild"
+                | ".envrc"
         ) {
             return Lang::Shell;
+        }
+        // Git's, EditorConfig's and npm's settings, and .env files (.env.local, …).
+        if matches!(
+            name.as_str(),
+            ".editorconfig" | ".gitconfig" | ".gitmodules" | ".npmrc" | ".env"
+        ) || name.starts_with(".env.")
+        {
+            return Lang::Ini;
         }
         if matches!(
             name.as_str(),
@@ -247,9 +256,12 @@ impl Lang {
             .unwrap_or_default();
         match ext.as_str() {
             "log" | "out" | "err" => Lang::Log,
-            "json" | "jsonl" | "ndjson" | "geojson" | "har" => Lang::Json,
+            "json" | "jsonl" | "ndjson" | "geojson" | "har" | "jsonc" | "webmanifest" | "ipynb" => {
+                Lang::Json
+            }
             "xml" | "html" | "htm" | "xhtml" | "svg" | "xaml" | "csproj" | "vcxproj" | "props"
-            | "config" | "plist" | "xsd" | "wsdl" => Lang::Xml,
+            | "config" | "plist" | "xsd" | "wsdl" | "xsl" | "xslt" | "rss" | "atom" | "kml"
+            | "gpx" | "resx" | "nuspec" => Lang::Xml,
             "csv" => Lang::Csv(b','),
             "tsv" | "tab" => Lang::Csv(b'\t'),
             "sql" | "ddl" | "dml" => Lang::Sql,
@@ -829,6 +841,18 @@ fn json_spans(t: &[u8], out: &mut Vec<(usize, usize, Kind)>) {
     let mut i = 0;
     while i < t.len() {
         let c = t[i];
+        // Comments of JSON with comments (.jsonc, tsconfig.json, VS Code's settings): // to the
+        // end of the line, /* */ within it. Plain JSON has no / outside strings.
+        if c == b'/' && t.get(i + 1) == Some(&b'/') {
+            out.push((i, t.len(), Kind::Comment));
+            break;
+        }
+        if c == b'/' && t.get(i + 1) == Some(&b'*') {
+            let (e, _) = close(t, i + 2, b"*/");
+            out.push((i, e, Kind::Comment));
+            i = e;
+            continue;
+        }
         if c == b'"' {
             let e = string_end(t, i, b'"', true);
             let mut k = e;
@@ -1104,6 +1128,61 @@ mod tests {
         assert!(k.contains(&("\"value\"".into(), Kind::Str)));
         assert!(k.contains(&("-1.5e3".into(), Kind::Number)));
         assert!(k.contains(&("true".into(), Kind::Keyword)));
+        // JSON with comments: the comment is one span, a // inside a string is not a comment.
+        let k = kinds(
+            Lang::Json,
+            r#"{"url": "http://a/b", /* port */ "n": 1} // "x": 42"#,
+        );
+        assert!(k.contains(&("\"http://a/b\"".into(), Kind::Str)), "{k:?}");
+        assert!(k.contains(&("/* port */".into(), Kind::Comment)), "{k:?}");
+        assert!(k.contains(&("1".into(), Kind::Number)), "{k:?}");
+        assert_eq!(k.last(), Some(&("// \"x\": 42".into(), Kind::Comment)));
+    }
+
+    #[test]
+    fn more_extensions_and_file_names() {
+        let lang = |name: &str| Lang::from_path(Some(Path::new(name)));
+        for (names, want) in [
+            (
+                &["site.webmanifest", "nb.ipynb", "tsconfig.jsonc"][..],
+                Lang::Json,
+            ),
+            (
+                &[
+                    "a.xsl",
+                    "a.xslt",
+                    "feed.rss",
+                    "feed.atom",
+                    "map.kml",
+                    "run.gpx",
+                    "R.resx",
+                    "p.nuspec",
+                ],
+                Lang::Xml,
+            ),
+            (
+                &[
+                    ".editorconfig",
+                    ".gitconfig",
+                    ".gitmodules",
+                    ".npmrc",
+                    ".env",
+                    ".env.local",
+                ],
+                Lang::Ini,
+            ),
+            (&[".envrc"], Lang::Shell),
+        ] {
+            for name in names {
+                assert_eq!(lang(name), want, "{name}");
+                assert_eq!(
+                    lang(&format!("dir/{}", name.to_uppercase())),
+                    want,
+                    "{name}"
+                );
+            }
+        }
+        assert_eq!(lang(".environment"), Lang::Plain);
     }
 
     #[test]
