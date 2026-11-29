@@ -29,7 +29,7 @@ DOCS = ROOT / "docs"
 BASE = "https://erkinbek.github.io/bigtext/"
 REPO = "https://github.com/Erkinbek/bigtext"
 RELEASES = REPO + "/releases/latest"
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 # When the demo animation (docs/img/demo.mp4) was last recorded.
 DEMO_DATE = "2026-11-12"
 
@@ -99,7 +99,7 @@ T = {
         "features_h2": "Everything you need for giant files",
         "features_intro": "Made for logs, CSV and SQL dumps, JSON exports and any text file that makes other editors hang.",
         "features": [
-            ("Opens files of any size", "Only the visible part is read: through memory-mapped windows on Windows, in blocks read on demand on Linux and macOS. Background work streams the rest, and on Windows network drives and USB sticks are read in cached blocks by a background loader, so a slow drive does not block the window."),
+            ("Opens files of any size", "Only the visible part is read: through memory-mapped windows on Windows, in blocks read on demand on Linux and macOS. Background work streams the rest, and network drives (on Linux and macOS NFS, SMB and sshfs mounts) and, on Windows, USB sticks are read in cached blocks by a background loader, so a slow drive does not block the window."),
             ("Instant go to line", "A sparse line index (8 bytes per 64 KB) is built in the background at 4–5 GB/s. "
              "Go to line and the scrollbar work immediately, even before indexing finishes."),
             ("Fast search and regex", "Plain text at over 4 GB/s and linear-time regular expressions with case, whole-word "
@@ -136,7 +136,7 @@ T = {
             ("Container and service logs", "Pick a Docker or Podman container, a Kubernetes pod or a systemd service from a list, on this computer or on a server over SSH, and open its log: the last lines or minutes, followed as it grows. A pod's restarts are shown, and its run before the last restart, where a crash's error is, opens too."),
             ("Alerts on new lines", "Give a followed log a few patterns, such as ERROR or a regular expression: each new line that matches is counted on the tab and announced with a system notification and a sound, at most one every ten seconds. On Windows a click on the notification goes to the line."),
             ("SQL dump tables", "The tables of a mysqldump, pg_dump or SQLite dump with their rows and sizes: a 1 GB dump is listed in about a second. Save one table as a file that restores on its own, or split the dump into a file per table that restores the whole database in the order of the names."),
-            ("Share safely", "File → Share safely… hides tokens, passwords, API keys, cookies, secrets in URLs and e-mail addresses (and on request IP addresses or your own patterns) in a selection or a whole file before you paste it into an issue. Each value becomes a label such as <email-3f9a2c>, and a preview shows exactly what will be written. The rules find common secrets, not every one, so look before you share. bigtext-cli redact does the same in scripts."),
+            ("Share safely", "File → Share safely… hides tokens (GitHub, AWS, Slack, Stripe and Google keys even with no name in front), passwords, API keys, cookies, secrets in URLs and e-mail addresses (and on request IP addresses or your own patterns) in a selection or a whole file before you paste it into an issue. Each value becomes a label such as <email-3f9a2c>, and a preview shows exactly what will be written. The rules find common secrets, not every one, so look before you share. bigtext-cli redact does the same in scripts."),
             ("One query for every log", "Switch the search bar to {} and the filter view keeps only the lines that match a query, such as .status >= 500 and .method = POST on an nginx log. Field queries read JSON Lines, logfmt and the columns of web server and syslog logs, with or, not, parentheses, in (a, b) and times such as .time >= 10:00. bigtext-cli query does the same in scripts."),
         ],
         "gallery_h2": "Screenshots",
@@ -264,7 +264,7 @@ T = {
         "features_h2": "Всё для работы с гигантскими файлами",
         "features_intro": "Для логов, дампов CSV и SQL, выгрузок JSON и любых текстовых файлов, на которых другие редакторы зависают.",
         "features": [
-            ("Файлы любого размера", "Читается только видимая часть: в Windows — через окна отображения файла в память, в Linux и macOS — блоками по запросу. Фоновые задачи читают остальное потоком, а в Windows сетевые диски и USB-флешки читаются кэшированными блоками фоновым загрузчиком, поэтому медленный диск не блокирует окно."),
+            ("Файлы любого размера", "Читается только видимая часть: в Windows — через окна отображения файла в память, в Linux и macOS — блоками по запросу. Фоновые задачи читают остальное потоком, а сетевые диски (в Linux и macOS — точки монтирования NFS, SMB и sshfs) и, в Windows, USB-флешки читаются кэшированными блоками фоновым загрузчиком, поэтому медленный диск не блокирует окно."),
             ("Мгновенный переход к строке", "Разреженный индекс строк (8 байт на 64 КБ) строится в фоне со скоростью "
              "4–5 ГБ/с. Переход к строке и полоса прокрутки работают сразу, ещё до конца индексации."),
             ("Быстрый поиск и регулярные выражения", "Обычный текст — больше 4 ГБ/с, регулярные выражения за линейное время, "
@@ -302,7 +302,7 @@ T = {
             ("Логи контейнеров и служб", "Выберите из списка контейнер Docker или Podman, под Kubernetes или службу systemd, на этом компьютере или на сервере по SSH, и откройте его лог: последние строки или минуты, с отслеживанием по мере роста. Для пода видны перезапуски, и можно открыть его запуск до последнего перезапуска — там, где ошибка падения."),
             ("Оповещения о новых строках", "Задайте отслеживаемому логу несколько шаблонов, например ERROR или регулярное выражение: каждая новая подходящая строка считается на вкладке и сопровождается системным уведомлением и звуком — не чаще раза в десять секунд. В Windows щелчок по уведомлению переходит к строке."),
             ("Таблицы дампа SQL", "Таблицы дампа mysqldump, pg_dump или SQLite с числом строк и размером: дамп в 1 ГБ читается примерно за секунду. Сохраните одну таблицу в файл, который восстанавливается сам по себе, или разбейте дамп на файлы по таблицам, которые в порядке имён восстанавливают всю базу."),
-            ("Поделиться безопасно", "Файл → Поделиться безопасно… скрывает токены, пароли, API-ключи, cookie, секреты в URL и адреса e-mail (а по желанию IP-адреса и ваши шаблоны) в выделении или во всём файле, прежде чем вы вставите его в issue. Каждое значение заменяется меткой вроде <email-3f9a2c>, а предпросмотр показывает ровно то, что будет записано. Правила находят распространённые секреты, но не все, поэтому проверьте текст перед отправкой. bigtext-cli redact делает то же в скриптах."),
+            ("Поделиться безопасно", "Файл → Поделиться безопасно… скрывает токены (ключи GitHub, AWS, Slack, Stripe и Google — даже без имени перед ними), пароли, API-ключи, cookie, секреты в URL и адреса e-mail (а по желанию IP-адреса и ваши шаблоны) в выделении или во всём файле, прежде чем вы вставите его в issue. Каждое значение заменяется меткой вроде <email-3f9a2c>, а предпросмотр показывает ровно то, что будет записано. Правила находят распространённые секреты, но не все, поэтому проверьте текст перед отправкой. bigtext-cli redact делает то же в скриптах."),
             ("Один запрос для любого лога", "Переключите строку поиска в режим {}, и режим фильтра оставит только строки, подходящие под запрос, например .status >= 500 and .method = POST в логе nginx. Запросы по полям читают JSON Lines, logfmt и столбцы логов веб-серверов и syslog; есть or, not, скобки, in (a, b) и время вроде .time >= 10:00. bigtext-cli query делает то же в скриптах."),
         ],
         "gallery_h2": "Скриншоты",
@@ -431,7 +431,7 @@ T = {
         "features_h2": "Ulkan fayllar bilan ishlash uchun hamma narsa",
         "features_intro": "Loglar, CSV va SQL damplar, JSON eksportlar va boshqa muharrirlarni qotiradigan har qanday matn fayli uchun.",
         "features": [
-            ("Istalgan hajmdagi fayllar", "Faqat ko'rinib turgan qism o'qiladi: Windows'da xotiraga akslantirilgan oynalar orqali, Linux va macOS'da kerak bo'lganda bloklab. Fon vazifalari qolganini oqim bilan o'qiydi, Windows'da esa tarmoq disklari va USB fleshkalar fon yuklovchisi orqali keshli bloklab o'qiladi, shuning uchun sekin disk oynani to'xtatmaydi."),
+            ("Istalgan hajmdagi fayllar", "Faqat ko'rinib turgan qism o'qiladi: Windows'da xotiraga akslantirilgan oynalar orqali, Linux va macOS'da kerak bo'lganda bloklab. Fon vazifalari qolganini oqim bilan o'qiydi, tarmoq disklari (Linux va macOS'da NFS, SMB va sshfs ulanmalari) va Windows'da USB fleshkalar esa fon yuklovchisi orqali keshli bloklab o'qiladi, shuning uchun sekin disk oynani to'xtatmaydi."),
             ("Satrga bir zumda o'tish", "Siyrak satr indeksi (har 64 KB ga 8 bayt) fonda 4–5 GB/s tezlikda quriladi. "
              "Satrga o'tish va aylantirish paneli indekslash tugashidan oldin ham darhol ishlaydi."),
             ("Tezkor qidiruv va regex", "Oddiy matn 4 GB/s dan tez, chiziqli vaqtli muntazam ifodalar, katta-kichik harf, "
@@ -469,7 +469,7 @@ T = {
             ("Konteyner va xizmat loglari", "Docker yoki Podman konteynerini, Kubernetes podini yoki systemd xizmatini ro'yxatdan tanlang — shu kompyuterda yoki SSH orqali serverda — va uning logini oching: oxirgi satrlar yoki daqiqalar, o'sib borgan sari kuzatib boriladi. Podning qayta ishga tushishlari ko'rinadi, oxirgi qayta ishga tushishdan oldingi ishini ham ochish mumkin — qulash xatosi o'sha yerda bo'ladi."),
             ("Yangi satrlar haqida ogohlantirish", "Kuzatilayotgan logga bir nechta naqsh bering, masalan ERROR yoki muntazam ifoda: mos kelgan har bir yangi satr varaqda sanaladi va tizim bildirishnomasi hamda ovoz bilan xabar qilinadi, o'n soniyada ko'pi bilan bir marta. Windows'da bildirishnoma bosilsa, o'sha satrga o'tadi."),
             ("SQL damp jadvallari", "mysqldump, pg_dump yoki SQLite dampidagi jadvallar qatorlar soni va hajmi bilan: 1 GB damp taxminan bir soniyada ro'yxatlanadi. Bitta jadvalni o'zi alohida tiklanadigan faylga saqlang yoki dampni har jadval uchun alohida fayllarga bo'ling: nomlari tartibida ular butun bazani tiklaydi."),
-            ("Xavfsiz ulashish", "Fayl → Xavfsiz ulashish… belgilangan qismni yoki butun faylni issue'ga qo'yishdan oldin undagi tokenlar, parollar, API kalitlari, cookie'lar, URL'lardagi sirlar va e-mail manzillarini (xohlasangiz IP manzillar va o'z shablonlaringizni ham) yashiradi. Har bir qiymat <email-3f9a2c> kabi belgiga aylanadi, oldindan ko'rish esa aynan nima yozilishini ko'rsatadi. Qoidalar keng tarqalgan sirlarni topadi, lekin hammasini emas, shuning uchun ulashishdan oldin tekshiring. bigtext-cli redact skriptlarda xuddi shuni qiladi."),
+            ("Xavfsiz ulashish", "Fayl → Xavfsiz ulashish… belgilangan qismni yoki butun faylni issue'ga qo'yishdan oldin undagi tokenlar (GitHub, AWS, Slack, Stripe va Google kalitlari oldida nomi bo'lmasa ham), parollar, API kalitlari, cookie'lar, URL'lardagi sirlar va e-mail manzillarini (xohlasangiz IP manzillar va o'z shablonlaringizni ham) yashiradi. Har bir qiymat <email-3f9a2c> kabi belgiga aylanadi, oldindan ko'rish esa aynan nima yozilishini ko'rsatadi. Qoidalar keng tarqalgan sirlarni topadi, lekin hammasini emas, shuning uchun ulashishdan oldin tekshiring. bigtext-cli redact skriptlarda xuddi shuni qiladi."),
             ("Har qanday log uchun bitta so'rov", "Qidiruv panelini {} rejimiga o'tkazing: filtr rejimi faqat so'rovga mos qatorlarni qoldiradi, masalan nginx logida .status >= 500 and .method = POST. Maydon so'rovlari JSON Lines, logfmt hamda veb-server va syslog loglarining ustunlarini o'qiydi; or, not, qavslar, in (a, b) va .time >= 10:00 kabi vaqtlar bor. bigtext-cli query skriptlarda xuddi shuni qiladi."),
         ],
         "gallery_h2": "Skrinshotlar",
