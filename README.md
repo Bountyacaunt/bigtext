@@ -95,6 +95,7 @@ With a package manager:
 | --- | --- |
 | [Scoop](https://scoop.sh/) (Windows) | `scoop bucket add bigtext https://github.com/Erkinbek/scoop-bigtext`, then `scoop install bigtext/bigtext` |
 | [Homebrew](https://brew.sh/) (macOS, Linux) | `brew install erkinbek/tap/bigtext`; the macOS app: `brew install --cask erkinbek/tap/bigtext-app` |
+| [AUR](https://aur.archlinux.org/packages/bigtext-bin) (Arch Linux) | `yay -S bigtext-bin`, or the same package with another AUR helper |
 | Cargo (any platform) | `cargo install bigtext` ([crates.io](https://crates.io/crates/bigtext); on Linux, first install the packages listed under [Building](CONTRIBUTING.md#linux)) |
 
 Or build it yourself (see [Building](CONTRIBUTING.md#building)).

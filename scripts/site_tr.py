@@ -142,6 +142,7 @@ T = {
     "dl_pm": "Paket yöneticisiyle kurun",
     "dl_pm_scoop": "Windows, Scoop ile:",
     "dl_pm_brew": "macOS ve Linux, Homebrew ile: komut satırı sürümü ya da --cask ile uygulama:",
+    "dl_pm_aur": "Arch Linux, AUR'dan yay ya da başka bir AUR yardımcısıyla:",
     "dl_source": "Cargo ile kurun",
     "dl_source_text": "Rust'ı rustup.rs'den kurun, ardından çalıştırın:",
     "dl_source_text2": "Ya da kaynaktan derleyin:",

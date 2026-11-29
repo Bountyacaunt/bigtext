@@ -127,6 +127,7 @@ T = {
     "dl_pm": "用包管理器安装",
     "dl_pm_scoop": "Windows，使用 Scoop：",
     "dl_pm_brew": "macOS 和 Linux，使用 Homebrew：命令行版本，或用 --cask 安装应用：",
+    "dl_pm_aur": "Arch Linux，从 AUR 安装，使用 yay 或其他 AUR 助手：",
     "dl_source": "用 Cargo 安装",
     "dl_source_text": "从 rustup.rs 安装 Rust，然后运行：",
     "dl_source_text2": "或从源代码构建：",

@@ -187,6 +187,7 @@ T = {
         "dl_pm": "Install with a package manager",
         "dl_pm_scoop": "Windows, with Scoop:",
         "dl_pm_brew": "macOS and Linux, with Homebrew: the command-line build, or the app with --cask:",
+        "dl_pm_aur": "Arch Linux, from the AUR with yay or another AUR helper:",
         "dl_source": "Install with Cargo",
         "dl_source_text": "Install Rust from rustup.rs, then run:",
         "dl_source_text2": "Or build it from source:",
@@ -353,6 +354,7 @@ T = {
         "dl_pm": "Установка через менеджер пакетов",
         "dl_pm_scoop": "Windows, через Scoop:",
         "dl_pm_brew": "macOS и Linux, через Homebrew: сборка для командной строки или приложение с --cask:",
+        "dl_pm_aur": "Arch Linux, из AUR через yay или другой AUR-помощник:",
         "dl_source": "Установка через Cargo",
         "dl_source_text": "Установите Rust с rustup.rs и выполните:",
         "dl_source_text2": "Или соберите из исходников:",
@@ -520,6 +522,7 @@ T = {
         "dl_pm": "Paket menejeri orqali o'rnatish",
         "dl_pm_scoop": "Windows, Scoop orqali:",
         "dl_pm_brew": "macOS va Linux, Homebrew orqali: buyruq qatori versiyasi yoki --cask bilan ilova:",
+        "dl_pm_aur": "Arch Linux, AUR'dan yay yoki boshqa AUR yordamchisi bilan:",
         "dl_source": "Cargo orqali o'rnatish",
         "dl_source_text": "rustup.rs dan Rust'ni o'rnating, so'ng bajaring:",
         "dl_source_text2": "Yoki manba koddan yig'ing:",
@@ -865,6 +868,8 @@ scoop install bigtext/bigtext</code></pre>
     <p>{e(t['dl_pm_brew'])}</p>
     <pre><code>brew install erkinbek/tap/bigtext
 brew install --cask erkinbek/tap/bigtext-app</code></pre>
+    <p>{e(t['dl_pm_aur'])}</p>
+    <pre><code>yay -S bigtext-bin</code></pre>
     <h3 class="src">{e(t['dl_source'])}</h3>
     <p>{e(t['dl_source_text'])}</p>
     <pre><code>cargo install bigtext</code></pre>

@@ -309,8 +309,10 @@ python scripts/make-demo.py
      under the repository owner, and it only updates a package that is already in winget: the
      first version is submitted by hand from the manifests in `packaging/winget/`, which pass
      `winget validate`. Until that submission is merged the job skips itself.
-   - **AUR** (the `aur` workflow, after the build) builds and checks the package `bigtext-bin`
-     and pushes it to the AUR once `AUR_PUBLISH` and `AUR_SSH_PRIVATE_KEY` are set
+   - **AUR**: [`bigtext-bin`](https://aur.archlinux.org/packages/bigtext-bin) picks up the new
+     version within a day or two. The `aur` workflow, after the build, builds
+     `packaging/aur/PKGBUILD` from the release in an Arch container and checks it; it pushes to
+     the AUR only once `AUR_PUBLISH` and `AUR_SSH_PRIVATE_KEY` are set
      ([packaging/README.md → AUR](packaging/README.md#aur)).
    - **Scoop and Homebrew** need nothing from the release: the bucket and the tap repositories
      (once they exist, see [packaging/README.md](packaging/README.md#scoop-and-homebrew)) pick

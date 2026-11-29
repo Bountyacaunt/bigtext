@@ -148,6 +148,7 @@ T = {
     "dl_pm": "Instalar com um gerenciador de pacotes",
     "dl_pm_scoop": "Windows, com Scoop:",
     "dl_pm_brew": "macOS e Linux, com Homebrew: a versão de linha de comando, ou o app com --cask:",
+    "dl_pm_aur": "Arch Linux, pelo AUR com yay ou outro assistente do AUR:",
     "dl_source": "Instalar com Cargo",
     "dl_source_text": "Instale o Rust pelo rustup.rs e execute:",
     "dl_source_text2": "Ou compile a partir do código-fonte:",

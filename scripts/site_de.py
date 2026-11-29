@@ -152,6 +152,7 @@ T = {
     "dl_pm": "Mit einem Paketmanager installieren",
     "dl_pm_scoop": "Windows, mit Scoop:",
     "dl_pm_brew": "macOS und Linux, mit Homebrew: die Kommandozeilen-Version oder die App mit --cask:",
+    "dl_pm_aur": "Arch Linux, aus dem AUR mit yay oder einem anderen AUR-Helfer:",
     "dl_source": "Mit Cargo installieren",
     "dl_source_text": "Rust von rustup.rs installieren, dann ausführen:",
     "dl_source_text2": "Oder aus dem Quellcode bauen:",

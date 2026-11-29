@@ -53,16 +53,26 @@ keep themselves up to date, so the copies here are only where they started:
 
 ## AUR
 
-`aur/PKGBUILD` is the package `bigtext-bin` (the Linux release binaries). The workflow
-`.github/workflows/aur.yml` sets its version and checksums after each release (or by hand from
-the Actions tab), builds it in an Arch Linux container, installs and runs it, and pushes it to
-the AUR when the repository variable `AUR_PUBLISH` is `true` and the secret
-`AUR_SSH_PRIVATE_KEY` holds a key added to the AUR account. One-time setup:
+[`bigtext-bin`](https://aur.archlinux.org/packages/bigtext-bin) is on the AUR since 2026-11-24:
+`yay -S bigtext-bin`, or the same package with another AUR helper. It installs the release's
+`bigtext-linux-x64.tar.gz`, and the AUR account that submitted it updates it a day or two after
+each release, so a release needs nothing from this repository.
+
+`aur/PKGBUILD` is the fuller version of the same package: besides the two binaries and the
+license it installs the desktop entry, the icon and the docs, and it lists the window-system
+libraries the binary loads at run time. The workflow `.github/workflows/aur.yml` sets its version
+and checksums after each release (or by hand from the Actions tab), builds it in an Arch Linux
+container, installs it and runs `bigtext-cli`, so every release is checked on Arch. It pushes to
+the AUR only when the repository variable `AUR_PUBLISH` is `true` and the secret
+`AUR_SSH_PRIVATE_KEY` holds the key of an AUR account that may push to `bigtext-bin`. To set that
+up:
 
 1. Make an account on [aur.archlinux.org](https://aur.archlinux.org/register) and add the public
    half of an SSH key (`ssh-keygen -t ed25519 -f aur -C bigtext-aur`) under *My Account*.
-2. `gh secret set AUR_SSH_PRIVATE_KEY < aur` and `gh variable set AUR_PUBLISH --body true`.
-3. Run the `aur` workflow by hand once: the first push creates the package.
+2. Ask on the [package page](https://aur.archlinux.org/packages/bigtext-bin) to be added as a
+   co-maintainer: only the maintainer can add one.
+3. `gh secret set AUR_SSH_PRIVATE_KEY < aur` and `gh variable set AUR_PUBLISH --body true`, then
+   run the `aur` workflow by hand once.
 
 ## VS Code extension
 
