@@ -19,7 +19,8 @@ use crate::text::TextBuf;
 /// Which kinds of data are hidden.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
-    /// Bearer and Basic credentials, JWTs, Authorization, API key and Cookie headers.
+    /// Bearer and Basic credentials, JWTs, Authorization, API key and Cookie headers, and
+    /// GitHub, AWS, Slack, Stripe and Google keys by their prefix.
     pub tokens: bool,
     /// Secrets in URLs: `?token=…`, `&api_key=…`, `&sig=…`.
     pub urls: bool,
@@ -90,6 +91,30 @@ impl Redactor {
                 "token",
                 r"\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}",
             )?);
+            // Tokens that their prefix gives away, also without a name in front (the formats
+            // as the vendors document them, 2026-11). GitHub's personal, OAuth, App user and
+            // refresh tokens: 36 characters after the prefix so far, but they may grow.
+            rules.push(rule(
+                "token",
+                r"\b(?:ghp|gho|ghu|ghr|github_pat)_[A-Za-z0-9_]{36,}",
+            )?);
+            // GitHub App installation tokens, since 2026 also a JWT (dots, ~520 characters).
+            rules.push(rule("token", r"\bghs_[A-Za-z0-9._-]{35,}[A-Za-z0-9_-]")?);
+            // AWS access key ids: long-term (AKIA) and temporary (ASIA).
+            rules.push(rule("token", r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b")?);
+            // Slack bot, user, app-level and refresh tokens (xoxe. when they rotate; xoxa, xoxr,
+            // xoxs and xoxo are older kinds), which go on with a number, and workflow tokens.
+            rules.push(rule(
+                "token",
+                r"\b(?:xoxe\.)?(?:xox[abposre]|xapp)-[0-9]+-[A-Za-z0-9-]{8,}|\bxwfp-[A-Za-z0-9-]{10,}",
+            )?);
+            // Stripe secret and restricted keys (publishable pk_ keys are public).
+            rules.push(rule(
+                "token",
+                r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}",
+            )?);
+            // Google API keys: AIza and 35 more.
+            rules.push(rule("token", r"\bAIza[0-9A-Za-z_-]{35,}")?);
         }
         if opts.urls {
             rules.push(rule(
@@ -375,6 +400,57 @@ mod tests {
             [0; 16]
         )
         .is_err());
+    }
+
+    #[test]
+    fn hides_tokens_known_by_their_prefix() {
+        let o = Options::default();
+        // Made up and built at run time, so the source holds nothing a secret scanner (GitHub's
+        // push protection) takes for a real token. AWS's key is its documented example.
+        let tokens = [
+            format!("ghp_{}", "aB3d".repeat(9)),
+            format!("gho_{}", "Zx9_".repeat(10)),
+            format!("ghu_{}", "u".repeat(36)),
+            format!("ghr_{}", "R7".repeat(20)),
+            format!("github_{}_{}", "pat", "11AbCdEf_".repeat(9)),
+            format!("ghs_{}", "q".repeat(36)),
+            format!("ghs_eyJ0eXAi.{}.s1g-_", "x".repeat(60)),
+            "AKIAIOSFODNN7EXAMPLE".to_string(),
+            format!("ASIA{}", "Q2".repeat(8)),
+            format!("xoxb-1234-5678-{}", "a".repeat(24)),
+            format!("xoxp-111-222-333-{}", "d6bc".repeat(8)),
+            format!("xoxe.xoxp-1-1234-{}", "Ab1".repeat(10)),
+            format!("xoxe-1-{}", "Zz9".repeat(10)),
+            format!("xapp-1-{}", "A1".repeat(10)),
+            format!("xwfp-{}", "w0".repeat(10)),
+            format!("sk_{}_{}", "live", "4eC39HqLyjWDarjt".repeat(2)),
+            format!("rk_{}_{}", "test", "b".repeat(24)),
+            format!("AIza{}", "Sy-_".repeat(8) + "abc"),
+        ];
+        for t in &tokens {
+            assert_eq!(masked(&hide(&o, t)), "<token>", "{t}");
+            let line = format!("push failed for {t}, retrying");
+            assert_eq!(
+                masked(&hide(&o, &line)),
+                "push failed for <token>, retrying",
+                "{t}"
+            );
+        }
+        // Look-alikes stay: too short, inside a word, ordinary words, public keys.
+        let keep = [
+            "ghp_short".to_string(),
+            "the ghp_ prefix".to_string(),
+            "XAKIAIOSFODNN7EXAMPLE".to_string(),
+            "AKIAIOSFODNN7EXAMPLEX".to_string(),
+            "AKIA1234 ASIA/Tashkent".to_string(),
+            "xoxo-hugs-and-kisses".to_string(),
+            format!("pk_{}_{}", "live", "c".repeat(24)),
+            "sk_live_short".to_string(),
+            "AIzaShort".to_string(),
+        ];
+        for k in &keep {
+            assert_eq!(hide(&o, k), *k);
+        }
     }
 
     #[test]

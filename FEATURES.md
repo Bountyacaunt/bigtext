@@ -246,8 +246,9 @@ keyboard shortcuts.
   edit (Ctrl+Z); larger files are rewritten on disk like Replace All (temp file, atomic swap,
   optional `.bak`) in one streaming pass with bounded memory.
 - **Share safely** (File menu): the selection, or the whole document, with secrets and personal
-  data hidden before it goes into an issue or a ticket: tokens (Bearer, Basic, JWT),
-  Authorization, API key and Cookie headers, secrets in URLs (`?token=`, `&sig=`), named
+  data hidden before it goes into an issue or a ticket: tokens (Bearer, Basic, JWT, and
+  GitHub tokens, AWS access key ids, Slack tokens, Stripe secret keys and Google API keys even
+  with no name in front), Authorization, API key and Cookie headers, secrets in URLs (`?token=`, `&sig=`), named
   secrets (`password=`, `"secret": "…"`; the name stays), e-mail addresses, and on request IP
   addresses and your own regular expressions (the first group, or the match). Each value
   becomes a label like `<email-3f9a2c>`: the same for the same value within one export, so

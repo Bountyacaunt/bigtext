@@ -331,6 +331,14 @@ fn redaction_survives_any_line() {
         b"Authorization: ",
         b"a",
         b"1",
+        b"ghs_",
+        b"github_pat_",
+        b"AKIA",
+        b"xoxe.xoxb-1-",
+        b"sk_live_",
+        b"AIza",
+        b"-",
+        b"_",
     ];
     let opts = crate::redact::Options {
         ips: true,

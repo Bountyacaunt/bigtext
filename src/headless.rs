@@ -178,7 +178,8 @@ COMMAND --help (or -h) prints only that command's part of this help.
         --slow (the 1,000 slowest requests with their line numbers).
   redact FILE [-o OUT] [--ips] [--pattern RE]... [--no-tokens] [--no-urls]
           [--no-keys] [--no-emails]
-        The file with secrets and personal data hidden, to share it: tokens,
+        The file with secrets and personal data hidden, to share it: tokens
+        (also GitHub, AWS, Slack, Stripe and Google keys on their own),
         Authorization and Cookie headers, secrets in URLs, password= and
         \"secret\": values, e-mail addresses, with --ips IP addresses, with
         --pattern more (its first group, or the match). Each becomes a label

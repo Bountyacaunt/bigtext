@@ -11,6 +11,12 @@ All notable changes to BigText. Each release on
   command's part of the help: its entry, the notes that apply to it (the `CONTEXT` options of
   `filter` and `levels`, `--json`, several files) and the exit codes. After `--`, or as an
   option's value (`filter -e --help`), `--help` is still text to find.
+- **Share safely** and `bigtext-cli redact` hide tokens that their prefix gives away, also alone
+  in a line with no name in front: GitHub tokens (`ghp_`, `gho_`, `ghu_`, `ghs_` including the
+  longer JWT kind GitHub has issued since 2026, `ghr_`, `github_pat_`), AWS access key ids
+  (`AKIA…`, `ASIA…`), Slack tokens (`xoxb-`, `xoxp-`, `xapp-`, `xwfp-`, rotating `xoxe.`),
+  Stripe secret and restricted keys (`sk_live_`, `rk_test_`, …) and Google API keys (`AIza…`).
+  Publishable Stripe keys (`pk_`) are public and stay.
 
 ## 0.15.0 — 2026-11-26
 
