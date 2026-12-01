@@ -44,15 +44,22 @@ jobs:
       # The container is a bare ubuntu:22.04 running as root (no sudo), so besides the libraries
       # it needs the compiler, git for checkout, curl for rustup and appimagetool, zstd for the
       # cache; patchelf and libxkbcommon-x11-0 are for the AppImage, which carries that library.
+      # The Ubuntu archive is sometimes unreachable from the runner for a few minutes, and
+      # "apt-get update" only warns then, so the whole step is retried with growing pauses.
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends build-essential pkg-config git curl ca-certificates \
-            file zstd patchelf libxkbcommon-x11-0 libxkbcommon-dev libwayland-dev libxcb-render0-dev \
-            libxcb-shape0-dev libxcb-xfixes0-dev libgl1-mesa-dev libegl1-mesa-dev
+          for attempt in 1 2 3 4 5; do
+            if apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config \
+              git curl ca-certificates file zstd patchelf libxkbcommon-x11-0 libxkbcommon-dev \
+              libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libgl1-mesa-dev \
+              libegl1-mesa-dev; then break; fi
+            [ "$attempt" = 5 ] && exit 1
+            echo "apt failed (attempt $attempt), retrying in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
 
       - uses: actions/checkout@v7
 
@@ -190,13 +197,19 @@ jobs:
           path: dist
 
       # The list the catalog's test installs ("packages:" in its log), minus OCR and sound.
+      # Retried like the build's apt step: the Ubuntu archive is sometimes briefly unreachable.
       - name: The packages of the catalog's test system
         run: |
-          apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-            sudo imagemagick desktop-file-utils xmlstarlet xsel xterm xvfb icewm x11-utils x11-apps \
-            netpbm xdotool libgl1-mesa-dri libgl1-mesa-dev mesa-utils libosmesa6 libsdl1.2-dev \
-            libsdl2-2.0-0 fonts-wqy-microhei libfile-mimeinfo-perl >/dev/null
+          for attempt in 1 2 3 4 5; do
+            if apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+              --no-install-recommends sudo imagemagick desktop-file-utils xmlstarlet xsel xterm xvfb \
+              icewm x11-utils x11-apps netpbm xdotool libgl1-mesa-dri libgl1-mesa-dev mesa-utils \
+              libosmesa6 libsdl1.2-dev libsdl2-2.0-0 fonts-wqy-microhei libfile-mimeinfo-perl \
+              >/dev/null; then break; fi
+            [ "$attempt" = 5 ] && exit 1
+            echo "apt failed (attempt $attempt), retrying in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
 
       - name: Start it and look at the window
         run: |
@@ -321,9 +334,14 @@ jobs:
 
       - name: Install Linux dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libwayland-dev libxcb-render0-dev \
-            libxcb-shape0-dev libxcb-xfixes0-dev libgl1-mesa-dev libegl1-mesa-dev
+          for attempt in 1 2 3 4 5; do
+            if sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev \
+              libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libgl1-mesa-dev \
+              libegl1-mesa-dev; then break; fi
+            [ "$attempt" = 5 ] && exit 1
+            echo "apt failed (attempt $attempt), retrying in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
 
       - uses: rust-lang/crates-io-auth-action@v1
         id: auth
