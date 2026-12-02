@@ -145,7 +145,8 @@ T = {
         ("Linux x64", "Ein AppImage, das auf den meisten Distributionen läuft, ein .deb-Paket für Debian und Ubuntu "
          "oder ein portables .tar.gz.",
          [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
-        ("macOS", "BigText.app für Apple Silicon und Intel. Die App ist nicht signiert: beim ersten Start Rechtsklick → Öffnen.",
+        ("macOS", "BigText.app für Apple Silicon und Intel. Die App ist nicht von Apple notarisiert: beim ersten Start "
+         "Systemeinstellungen → Datenschutz & Sicherheit öffnen und auf „Dennoch öffnen“ klicken (oder xattr -dr com.apple.quarantine /Applications/BigText.app ausführen).",
          [("Apple Silicon", "bigtext-macos-arm64.app.zip"), ("Intel", "bigtext-macos-x64.app.zip")]),
     ],
     "dl_all": "Alle Releases und Versionshinweise",

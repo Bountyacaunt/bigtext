@@ -135,7 +135,8 @@ T = {
          [("Yükleyici (.exe)", "bigtext-setup-windows-x64.exe"), ("Taşınabilir (.zip)", "bigtext-windows-x64.zip")]),
         ("Linux x64", "Çoğu dağıtımda çalışan bir AppImage, Debian ve Ubuntu için bir .deb paketi ya da taşınabilir bir .tar.gz.",
          [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
-        ("macOS", "Apple Silicon ve Intel için BigText.app. Uygulama imzalı değil: ilk açılışta sağ tık → Aç.",
+        ("macOS", "Apple Silicon ve Intel için BigText.app. Uygulama Apple tarafından onaylanmadı (notarize edilmedi): "
+         "ilk açılışta Sistem Ayarları → Gizlilik ve Güvenlik'i açıp “Yine de Aç”a tıklayın (ya da xattr -dr com.apple.quarantine /Applications/BigText.app komutunu çalıştırın).",
          [("Apple Silicon", "bigtext-macos-arm64.app.zip"), ("Intel", "bigtext-macos-x64.app.zip")]),
     ],
     "dl_all": "Tüm sürümler ve sürüm notları",

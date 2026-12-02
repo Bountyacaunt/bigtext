@@ -120,7 +120,8 @@ T = {
          [("安装程序 (.exe)", "bigtext-setup-windows-x64.exe"), ("便携版 (.zip)", "bigtext-windows-x64.zip")]),
         ("Linux x64", "可在大多数发行版上运行的 AppImage、适用于 Debian 和 Ubuntu 的 .deb 包，或便携的 .tar.gz。",
          [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
-        ("macOS", "适用于 Apple Silicon 和 Intel 的 BigText.app。应用未签名：首次启动时请右键 → 打开。",
+        ("macOS", "适用于 Apple Silicon 和 Intel 的 BigText.app。应用未经 Apple 公证：首次启动时请打开“系统设置 → "
+         "隐私与安全性”，点击“仍要打开”（或运行 xattr -dr com.apple.quarantine /Applications/BigText.app）。",
          [("Apple Silicon", "bigtext-macos-arm64.app.zip"), ("Intel", "bigtext-macos-x64.app.zip")]),
     ],
     "dl_all": "所有版本及发行说明",

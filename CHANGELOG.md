@@ -3,6 +3,21 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## 0.16.2 — 2026-12-02
+
+### Fixed
+
+- **BigText.app** downloaded with a browser no longer opens as “damaged” on Apple Silicon Macs,
+  with only **Move to Trash** offered. The app is now signed as a whole (ad hoc: it is still not
+  notarized by Apple), so the first launch can be allowed under **System Settings → Privacy &
+  Security → Open Anyway**. If macOS still calls it damaged,
+  `xattr -dr com.apple.quarantine /Applications/BigText.app` opens it.
+- A file opened while BigText was minimized (a double-click in Explorer, `bigtext FILE`) now
+  brings the window back and opens in a tab. Before, nothing happened until the window was
+  restored by hand.
+- With more tabs than the window holds, the tab bar's scroll bar no longer covers the tab
+  names: it has a strip of its own under them.
+
 ## 0.16.1 — 2026-11-29
 
 ### Fixed

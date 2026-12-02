@@ -29,7 +29,7 @@ DOCS = ROOT / "docs"
 BASE = "https://erkinbek.github.io/bigtext/"
 REPO = "https://github.com/Erkinbek/bigtext"
 RELEASES = REPO + "/releases/latest"
-VERSION = "0.16.1"
+VERSION = "0.16.2"
 # When the demo animation (docs/img/demo.mp4) was last recorded.
 DEMO_DATE = "2026-11-12"
 
@@ -180,7 +180,8 @@ T = {
              [("Installer (.exe)", "bigtext-setup-windows-x64.exe"), ("Portable (.zip)", "bigtext-windows-x64.zip")]),
             ("Linux x64", "An AppImage that runs on most distributions, a .deb package for Debian and Ubuntu, or a portable .tar.gz.",
              [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
-            ("macOS", "BigText.app for Apple Silicon and Intel. The app is not signed: right-click → Open on first launch.",
+            ("macOS", "BigText.app for Apple Silicon and Intel. It is not notarized by Apple: on first launch open System "
+             "Settings → Privacy & Security and click Open Anyway (or run xattr -dr com.apple.quarantine /Applications/BigText.app).",
              [("Apple Silicon", "bigtext-macos-arm64.app.zip"), ("Intel", "bigtext-macos-x64.app.zip")]),
         ],
         "dl_all": "All releases and release notes",
@@ -347,7 +348,8 @@ T = {
              [("Установщик (.exe)", "bigtext-setup-windows-x64.exe"), ("Портативная (.zip)", "bigtext-windows-x64.zip")]),
             ("Linux x64", "AppImage для большинства дистрибутивов, пакет .deb для Debian и Ubuntu или портативный архив .tar.gz.",
              [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
-            ("macOS", "BigText.app для Apple Silicon и Intel. Приложение не подписано: при первом запуске — правый щелчок → Открыть.",
+            ("macOS", "BigText.app для Apple Silicon и Intel. Приложение не нотаризовано Apple: при первом запуске откройте "
+             "Системные настройки → Конфиденциальность и безопасность и нажмите «Все равно открыть» (или выполните xattr -dr com.apple.quarantine /Applications/BigText.app).",
              [("Apple Silicon", "bigtext-macos-arm64.app.zip"), ("Intel", "bigtext-macos-x64.app.zip")]),
         ],
         "dl_all": "Все релизы и примечания к ним",
@@ -515,7 +517,8 @@ T = {
              [("O'rnatuvchi (.exe)", "bigtext-setup-windows-x64.exe"), ("Portativ (.zip)", "bigtext-windows-x64.zip")]),
             ("Linux x64", "Ko'pchilik distributivlarda ishlaydigan AppImage, Debian va Ubuntu uchun .deb paket yoki portativ .tar.gz arxiv.",
              [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
-            ("macOS", "Apple Silicon va Intel uchun BigText.app. Ilova imzolanmagan: birinchi ishga tushirishda o'ng tugma → Open.",
+            ("macOS", "Apple Silicon va Intel uchun BigText.app. Ilova Apple tomonidan notarizatsiya qilinmagan: birinchi "
+             "ishga tushirishda System Settings → Privacy & Security'ni ochib, Open Anyway'ni bosing (yoki xattr -dr com.apple.quarantine /Applications/BigText.app buyrug'ini bajaring).",
              [("Apple Silicon", "bigtext-macos-arm64.app.zip"), ("Intel", "bigtext-macos-x64.app.zip")]),
         ],
         "dl_all": "Barcha relizlar va ular haqida",
