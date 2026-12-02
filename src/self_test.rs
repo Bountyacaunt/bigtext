@@ -9068,9 +9068,45 @@ impl SelfTest {
         );
         s("screenshot: many tabs", shot_step("selftest-tabs.png"));
         s(
+            "many tabs: the newest tab is scrolled into view, and the first one when Ctrl+1 picks it (the bar stayed where it was)",
+            Box::new(|app, c| {
+                let title = app
+                    .docs
+                    .get(app.active)
+                    .map(|d| d.title.clone())
+                    .unwrap_or_default();
+                let seen = app.tab_bar_seen.active_in_view;
+                if c.mark == 0 {
+                    if title != "tab-39-many-tabs.log" || !seen {
+                        return if c.waited() > Duration::from_secs(3) {
+                            Step::Fail(format!("active {title:?}, in view {seen}"))
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    c.mark = 1;
+                    c.mark_time = Instant::now();
+                    c.key(Key::Num1, CTRL);
+                    return Step::Wait;
+                }
+                if app.active == 0 && seen {
+                    c.mark = 0;
+                    return Step::Next;
+                }
+                if c.mark_time.elapsed() > Duration::from_secs(3) {
+                    c.mark = 0;
+                    return Step::Fail(format!(
+                        "after Ctrl+1: active {} ({title:?}), in view {seen}",
+                        app.active
+                    ));
+                }
+                Step::Wait
+            }),
+        );
+        s(
             "many tabs: the tab bar's scroll bar has a strip of its own under the names (it was drawn over them)",
             Box::new(|app, c| {
-                let room = app.tab_bar_room;
+                let room = app.tab_bar_seen.room;
                 let extra: Vec<u64> = app
                     .docs
                     .iter()

@@ -486,8 +486,7 @@ pub struct BigTextApp {
     instance: Option<crate::instance::Server>,
     /// A later launch handed over its files: [`eframe::App::logic`] brings the window back.
     to_front: Arc<AtomicBool>,
-    /// While the tabs do not fit: the room under their names for the scroll bar, last frame.
-    pub(crate) tab_bar_room: Option<f32>,
+    pub(crate) tab_bar_seen: tabs::TabBarSeen,
     pub clips: clipboard::ClipHistory,
     pub files: find_in_files::FilesUi,
     /// File → Open folder: the side bar's tree.
@@ -934,7 +933,7 @@ impl BigTextApp {
             column_editor: None,
             instance: None,
             to_front: Arc::new(AtomicBool::new(false)),
-            tab_bar_room: None,
+            tab_bar_seen: tabs::TabBarSeen::default(),
             clips: clipboard::ClipHistory::default(),
             files: find_in_files::FilesUi::default(),
             folder: folder_tree::FolderUi::default(),

@@ -15,6 +15,17 @@ pub struct TabSwitcher {
     pub selected: usize,
 }
 
+/// What the tab bar showed last frame (the self-test reads it too).
+#[derive(Default)]
+pub struct TabBarSeen {
+    /// The active document, to see when another one becomes active.
+    pub active: Option<u64>,
+    /// While the tabs do not fit: the room under their names for the scroll bar.
+    pub room: Option<f32>,
+    /// The active tab, with its × button, was wholly inside the visible part of the bar.
+    pub active_in_view: bool,
+}
+
 impl BigTextApp {
     /// Keeps `mru` in step with the active tab and the open documents.
     pub(super) fn track_mru(&mut self) {
@@ -234,6 +245,10 @@ impl BigTextApp {
             dormant_handle_opacity: 0.4,
             ..egui::style::ScrollStyle::solid()
         };
+        // A tab that has just become the active one (opened, picked with Ctrl+Tab or a click on
+        // its cut-off edge) is scrolled into view, with its × button; scrolling by hand is kept.
+        let reveal = active_id.is_some() && active_id != self.tab_bar_seen.active;
+        let mut active_rect = None;
         let out = egui::ScrollArea::horizontal().show(ui, |ui| {
             ui.horizontal(|ui| {
                 for (i, d) in self.docs.iter().enumerate() {
@@ -272,6 +287,9 @@ impl BigTextApp {
                         egui::Button::selectable(i == self.active, label)
                             .sense(egui::Sense::click_and_drag()),
                     );
+                    if i == self.active {
+                        active_rect = Some(r.rect);
+                    }
                     r.dnd_set_drag_payload(i);
                     if r.dnd_hover_payload::<usize>()
                         .is_some_and(|from| *from != i)
@@ -330,16 +348,32 @@ impl BigTextApp {
                             item(ui, "Open with the default app");
                         }
                     });
-                    if !d.pinned && ui.small_button("×").clicked() {
-                        close = Some(d.id);
+                    if !d.pinned {
+                        let x = ui.small_button("×");
+                        if x.clicked() {
+                            close = Some(d.id);
+                        }
+                        if i == self.active {
+                            active_rect = active_rect.map(|a| a.union(x.rect));
+                        }
+                    }
+                    if i == self.active && reveal {
+                        if let Some(a) = active_rect {
+                            ui.scroll_to_rect(a, None);
+                        }
                     }
                     ui.separator();
                 }
             });
         });
         // The names end where the bar's strip starts (`inner_rect` leaves the bar out).
-        self.tab_bar_room = (out.content_size.x > out.inner_rect.width() + 0.5)
-            .then(|| ui.min_rect().bottom() - out.inner_rect.bottom());
+        self.tab_bar_seen = TabBarSeen {
+            active: active_id,
+            room: (out.content_size.x > out.inner_rect.width() + 0.5)
+                .then(|| ui.min_rect().bottom() - out.inner_rect.bottom()),
+            active_in_view: active_rect
+                .is_some_and(|a| out.inner_rect.expand(0.5).contains_rect(a)),
+        };
         if let Some(i) = activate {
             self.active = i;
         }
