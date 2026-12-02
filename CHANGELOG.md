@@ -3,6 +3,30 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## 0.16.3 — 2026-12-02
+
+### Fixed
+
+- With more tabs than the window holds, the tab bar scrolls to the tab that becomes active: a
+  newly opened file, a tab picked with Ctrl+Tab or Ctrl+1…9, or one clicked while partly out of
+  sight. Before, a new file's tab was added out of sight at the end of the bar. Scrolling the
+  bar by hand is left alone until another tab becomes active.
+- In the light theme the table view's toolbar (Delimiter, First row is header, the column
+  count) was a near-black strip with dark grey text on it. It is light now and easy to read.
+- The Ctrl+Tab list fits in the window and keeps the picked tab in view. With twenty-odd tabs
+  it ran past the bottom of the window. While the list is open, Ctrl+Shift+Tab steps back; it
+  stepped forward.
+- F4 and Shift+F4 scroll the Find All results, the filter view and the Find in files list to
+  the current entry, which went out of sight after a screenful of steps. Find in files marks
+  the current hit, and a new search starts F4 from its first hit instead of the old list's
+  position. The arrow keys scroll the archive file picker the same way.
+- A long notice in the status bar (such as “Saved the differences as … Compressed to 174 B.”
+  with Open and Show in folder) no longer covers the line, selection and encoding fields: it is
+  cut short with “…” and shows in full on hover.
+- In a table with a header row, the vertical scroll bar's thumb fills its track when every row
+  is on screen, and a click on the track no longer shows the header row as a data row.
+- An untitled tab no longer shows an empty tooltip.
+
 ## 0.16.2 — 2026-12-02
 
 ### Fixed
