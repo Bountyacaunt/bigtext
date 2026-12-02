@@ -54,6 +54,9 @@ pub struct Ctx {
     log: Vec<String>,
     shot: Option<PathBuf>,
     pending_shot: Option<PathBuf>,
+    /// Modifiers held down on frames without queued input (a step waits for the queue to be
+    /// empty, so a key held over queued frames was let go before the step could look).
+    hold: Modifiers,
     /// Theme to switch to on the next frame.
     theme: Option<crate::app::theme::Theme>,
     /// Demo recording (`--demo`): frames are captured while this is on.
@@ -9104,6 +9107,53 @@ impl SelfTest {
             }),
         );
         s(
+            "many tabs: Ctrl+Shift+Tab's list stays inside the window and shows the pick, the oldest tab at the bottom (it ran past the window's edge)",
+            Box::new(|app, c| {
+                if c.first() {
+                    // Ctrl stays down after the key, as a hand holds it.
+                    c.hold = CTRL;
+                    c.key(Key::Tab, CTRL | SHIFT);
+                    return Step::Wait;
+                }
+                if c.mark == 0 {
+                    if c.frames < 6 {
+                        return Step::Wait;
+                    }
+                    let Some(ctx) = app.test_ctx() else {
+                        return Step::Fail("no context".into());
+                    };
+                    let screen = ctx.content_rect();
+                    let area = ctx.memory(|m| m.area_rect(egui::Id::new("tab-switcher")));
+                    let shown = app.switcher.as_ref().map(|s| s.selected_in_view);
+                    let fits = area.is_some_and(|a| a.bottom() <= screen.bottom() + 0.5);
+                    // The list scrolls to the pick with egui's animation (up to 0.3 s).
+                    if !(fits && shown == Some(true)) && c.waited() < Duration::from_secs(2) {
+                        return Step::Wait;
+                    }
+                    if !(fits && shown == Some(true)) {
+                        c.hold = NONE;
+                        return Step::Fail(format!(
+                            "list {area:?}, window {screen:?}, pick in view {shown:?}, {} tabs",
+                            app.docs.len()
+                        ));
+                    }
+                    c.hold = NONE;
+                    c.mark = 1;
+                    return Step::Wait;
+                }
+                // Ctrl let go: the switcher closes on the pick.
+                if app.switcher.is_none() {
+                    c.mark = 0;
+                    Step::Next
+                } else if c.waited() > Duration::from_secs(5) {
+                    c.mark = 0;
+                    Step::Fail("the switcher stayed open".into())
+                } else {
+                    Step::Wait
+                }
+            }),
+        );
+        s(
             "many tabs: the tab bar's scroll bar has a strip of its own under the names (it was drawn over them)",
             Box::new(|app, c| {
                 let room = app.tab_bar_seen.room;
@@ -9865,6 +9915,7 @@ impl SelfTest {
                 log: Vec::new(),
                 shot: shot_dir,
                 pending_shot: None,
+                hold: NONE,
                 theme: None,
                 recording: false,
                 caption: None,
@@ -9904,7 +9955,7 @@ impl SelfTest {
         let next = self.ctx.queue.pop_front();
         // Modifiers last for the whole frame, so they are set per injected frame and released
         // on the first frame without queued input.
-        let mods = next.as_ref().map(|n| n.1).unwrap_or(NONE);
+        let mods = next.as_ref().map(|n| n.1).unwrap_or(self.ctx.hold);
         if mods != self.mods {
             raw.events.insert(0, Event::ModifiersChanged(mods));
             self.mods = mods;

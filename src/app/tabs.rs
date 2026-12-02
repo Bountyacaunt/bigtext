@@ -13,6 +13,8 @@ pub struct TabSwitcher {
     /// Document ids, most recently used first.
     pub order: Vec<u64>,
     pub selected: usize,
+    /// The picked tab's row was wholly inside the list last frame (the self-test reads it).
+    pub selected_in_view: bool,
 }
 
 /// What the tab bar showed last frame (the self-test reads it too).
@@ -69,6 +71,7 @@ impl BigTextApp {
                 self.switcher = Some(TabSwitcher {
                     order: self.mru.clone(),
                     selected: if forward { 1 } else { n - 1 },
+                    selected_in_view: false,
                 })
             }
         }
@@ -79,10 +82,12 @@ impl BigTextApp {
         if self.switcher.is_none() {
             return;
         }
-        let (next, prev, up, down, enter, esc, ctrl) = ctx.input_mut(|i| {
+        let (prev, next, up, down, enter, esc, ctrl) = ctx.input_mut(|i| {
             (
-                i.consume_key(Modifiers::CTRL, Key::Tab),
+                // Ctrl+Shift+Tab first: egui ignores an extra Shift, so Ctrl+Tab took it too and
+                // stepped forward.
                 i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::Tab),
+                i.consume_key(Modifiers::CTRL, Key::Tab),
                 i.consume_key(Modifiers::NONE, Key::ArrowUp)
                     || i.consume_key(Modifiers::CTRL, Key::ArrowUp),
                 i.consume_key(Modifiers::NONE, Key::ArrowDown)
@@ -113,6 +118,9 @@ impl BigTextApp {
     pub(super) fn switcher_window(&mut self, ctx: &egui::Context) {
         let Some(s) = &self.switcher else { return };
         let mut pick = None;
+        let mut in_view = false;
+        // Below the switcher's 80 px from the top: its header, margins and a gap at the bottom.
+        let max_h = (ctx.content_rect().height() - 160.0).max(120.0);
         egui::Area::new(egui::Id::new("tab-switcher"))
             .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 80.0))
             .order(egui::Order::Foreground)
@@ -121,24 +129,46 @@ impl BigTextApp {
                     ui.set_min_width(360.0);
                     ui.weak(tr("Hold Ctrl, press Tab to step, release to switch"));
                     ui.separator();
-                    for (k, id) in s.order.iter().enumerate() {
-                        let Some(d) = self.docs.iter().find(|d| d.id == *id) else {
-                            continue;
-                        };
-                        let mut label = d.title.clone();
-                        if d.is_modified() {
-                            label.push_str(" *");
-                        }
-                        let r = ui.selectable_label(k == s.selected, RichText::new(label).strong());
-                        if r.clicked() {
-                            pick = Some(*id);
-                        }
-                        if let Some(p) = d.path.as_deref() {
-                            ui.weak(file::display_path(p));
-                        }
-                    }
+                    // Many tabs ran past the bottom of the window, the picked one out of sight:
+                    // the list scrolls within the window and follows the pick.
+                    let out = egui::ScrollArea::vertical()
+                        .max_height(max_h)
+                        .show(ui, |ui| {
+                            let mut picked = None;
+                            for (k, id) in s.order.iter().enumerate() {
+                                let Some(d) = self.docs.iter().find(|d| d.id == *id) else {
+                                    continue;
+                                };
+                                let mut label = d.title.clone();
+                                if d.is_modified() {
+                                    label.push_str(" *");
+                                }
+                                let r = ui.selectable_label(
+                                    k == s.selected,
+                                    RichText::new(label).strong(),
+                                );
+                                if r.clicked() {
+                                    pick = Some(*id);
+                                }
+                                let mut rect = r.rect;
+                                if let Some(p) = d.path.as_deref() {
+                                    rect = rect.union(ui.weak(file::display_path(p)).rect);
+                                }
+                                if k == s.selected {
+                                    ui.scroll_to_rect(rect, None);
+                                    picked = Some(rect);
+                                }
+                            }
+                            picked
+                        });
+                    in_view = out
+                        .inner
+                        .is_some_and(|r| out.inner_rect.expand(0.5).contains_rect(r));
                 });
             });
+        if let Some(s) = &mut self.switcher {
+            s.selected_in_view = in_view;
+        }
         if let Some(id) = pick {
             self.switcher = None;
             self.activate(id);
@@ -314,12 +344,11 @@ impl BigTextApp {
                     if r.middle_clicked() && !d.pinned {
                         close = Some(d.id);
                     }
-                    let r = r.on_hover_text(
-                        d.path
-                            .as_deref()
-                            .map(file::display_path)
-                            .unwrap_or_default(),
-                    );
+                    // An untitled tab has no path, and an empty tooltip is a bare box.
+                    let r = match d.path.as_deref() {
+                        Some(p) => r.on_hover_text(file::display_path(p)),
+                        None => r,
+                    };
                     let link_here = active_id != Some(d.id) && d.is_ready() && !d.hex && !d.table;
                     let linked_here = active_link == Some(d.id);
                     r.context_menu(|ui| {
