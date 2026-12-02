@@ -227,7 +227,14 @@ impl BigTextApp {
             .get(self.active)
             .and_then(|d| d.link.as_ref())
             .map(|l| l.partner);
-        egui::ScrollArea::horizontal().show(ui, |ui| {
+        // Once the tabs no longer fit, the scroll bar gets a strip of its own under the names:
+        // egui's default floating bar is drawn over them. Its handle stays faintly visible, so
+        // the strip shows there are more tabs than the window holds.
+        ui.spacing_mut().scroll = egui::style::ScrollStyle {
+            dormant_handle_opacity: 0.4,
+            ..egui::style::ScrollStyle::solid()
+        };
+        let out = egui::ScrollArea::horizontal().show(ui, |ui| {
             ui.horizontal(|ui| {
                 for (i, d) in self.docs.iter().enumerate() {
                     let mut label = if d.pinned {
@@ -330,6 +337,9 @@ impl BigTextApp {
                 }
             });
         });
+        // The names end where the bar's strip starts (`inner_rect` leaves the bar out).
+        self.tab_bar_room = (out.content_size.x > out.inner_rect.width() + 0.5)
+            .then(|| ui.min_rect().bottom() - out.inner_rect.bottom());
         if let Some(i) = activate {
             self.active = i;
         }

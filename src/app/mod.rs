@@ -483,6 +483,8 @@ pub struct BigTextApp {
     pub column_editor: Option<column_editor::ColumnEditor>,
     /// Listening for other launches (dropped on exit, removing the lock).
     instance: Option<crate::instance::Server>,
+    /// While the tabs do not fit: the room under their names for the scroll bar, last frame.
+    pub(crate) tab_bar_room: Option<f32>,
     pub clips: clipboard::ClipHistory,
     pub files: find_in_files::FilesUi,
     /// File → Open folder: the side bar's tree.
@@ -928,6 +930,7 @@ impl BigTextApp {
             text_result: None,
             column_editor: None,
             instance: None,
+            tab_bar_room: None,
             clips: clipboard::ClipHistory::default(),
             files: find_in_files::FilesUi::default(),
             folder: folder_tree::FolderUi::default(),

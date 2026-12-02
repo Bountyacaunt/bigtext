@@ -9038,6 +9038,59 @@ impl SelfTest {
             c.mark = 0;
             check(following && ended, format!("{got}; after Dark: {:?} {:?} {:?}", st.theme_system, st.theme, ctx.options(|o| o.theme_preference)))
         }));
+        s(
+            "many tabs: forty files open",
+            Box::new(|app, c| {
+                if c.first() {
+                    c.copied = vec![app.active.to_string()];
+                    for i in 0..40 {
+                        let p = c.file(&format!("tab-{i:02}-many-tabs.log"));
+                        if let Err(e) = std::fs::write(&p, "a line\n") {
+                            return Step::Fail(format!("{}: {e}", p.display()));
+                        }
+                        app.open_path(p);
+                    }
+                    return Step::Wait;
+                }
+                let n = app
+                    .docs
+                    .iter()
+                    .filter(|d| d.title.ends_with("-many-tabs.log") && d.is_ready())
+                    .count();
+                if n == 40 && c.frames > 5 {
+                    Step::Next
+                } else if c.waited() > Duration::from_secs(10) {
+                    Step::Fail(format!("{n} of 40 tabs open"))
+                } else {
+                    Step::Wait
+                }
+            }),
+        );
+        s("screenshot: many tabs", shot_step("selftest-tabs.png"));
+        s(
+            "many tabs: the tab bar's scroll bar has a strip of its own under the names (it was drawn over them)",
+            Box::new(|app, c| {
+                let room = app.tab_bar_room;
+                let extra: Vec<u64> = app
+                    .docs
+                    .iter()
+                    .filter(|d| d.title.ends_with("-many-tabs.log"))
+                    .map(|d| d.id)
+                    .collect();
+                for id in extra {
+                    app.test_close(id);
+                }
+                if let Some(a) = c.copied.first().and_then(|a| a.parse::<usize>().ok()) {
+                    app.active = a.min(app.docs.len().saturating_sub(1));
+                }
+                c.copied.clear();
+                // egui's solid bar: 6 px with 4 px above it; the floating one left 0.
+                check(
+                    room.is_some_and(|r| r >= 6.0),
+                    format!("room under the names {room:?}"),
+                )
+            }),
+        );
         SelfTest::build(steps, report, dir, shot_dir)
     }
 
