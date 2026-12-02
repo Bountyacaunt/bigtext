@@ -703,9 +703,28 @@ pub fn cvd_syntax(kind: crate::view::highlight::Kind, dark: bool) -> (u8, u8, u8
     }
 }
 
+/// egui's faint accent over the view's own background, always opaque. In the light theme the
+/// accent alone is additive (it adds a little light to what is under it), and the document area
+/// has no panel fill under it, only the dark clear colour: a bar filled with it was near black,
+/// with dark text on it.
+pub fn faint_fill(v: &Visuals) -> Color32 {
+    v.extreme_bg_color.blend(v.faint_bg_color)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_faint_fill_is_opaque_and_follows_the_theme() {
+        for t in Theme::ALL {
+            let v = t.visuals();
+            let f = faint_fill(&v);
+            assert_eq!(f.a(), 255, "{t:?}");
+            // Light themes get a light bar under their dark text, dark themes a dark one.
+            assert_eq!(f.intensity() > 0.5, !t.is_dark(), "{t:?}: {f:?}");
+        }
+    }
 
     #[test]
     fn ids_round_trip_and_flip_keeps_contrast() {

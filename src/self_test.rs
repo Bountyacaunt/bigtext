@@ -9127,6 +9127,92 @@ impl SelfTest {
                 )
             }),
         );
+        // The light theme over the document views: bars painted only with egui's faint accent
+        // (an additive colour) came out near black, over the dark clear colour.
+        s(
+            "light theme: a CSV table",
+            Box::new(|app, c| {
+                if c.first() {
+                    c.theme = Some(crate::app::theme::Theme::Light);
+                    app.open_path(c.file("cities.csv"));
+                    return Step::Wait;
+                }
+                if wait_ready(app) && doc(app).table && c.frames > 5 {
+                    Step::Next
+                } else if c.waited() > Duration::from_secs(5) {
+                    Step::Fail(format!("table {}", doc(app).table))
+                } else {
+                    Step::Wait
+                }
+            }),
+        );
+        s(
+            "screenshot: light table",
+            shot_step("selftest-light-table.png"),
+        );
+        s(
+            "light theme: a binary file's banner",
+            Box::new(|app, c| {
+                if c.first() {
+                    app.open_path(c.file("nul.bin"));
+                    return Step::Wait;
+                }
+                if wait_ready(app) && doc(app).banner == Some(Banner::Binary) && c.frames > 5 {
+                    Step::Next
+                } else if c.waited() > Duration::from_secs(5) {
+                    Step::Fail(format!("banner {:?}", doc(app).banner))
+                } else {
+                    Step::Wait
+                }
+            }),
+        );
+        s(
+            "screenshot: light banner",
+            shot_step("selftest-light-banner.png"),
+        );
+        s(
+            "light theme: hex view",
+            Box::new(|app, c| {
+                if c.first() {
+                    doc(app).hex = true;
+                    return Step::Wait;
+                }
+                if c.frames > 5 {
+                    Step::Next
+                } else {
+                    Step::Wait
+                }
+            }),
+        );
+        s("screenshot: light hex", shot_step("selftest-light-hex.png"));
+        s(
+            "light theme: a text file with long lines",
+            Box::new(|app, c| {
+                if c.first() {
+                    doc(app).hex = false;
+                    app.open_path(c.file("access.log"));
+                    return Step::Wait;
+                }
+                if wait_ready(app) && c.frames > 5 {
+                    Step::Next
+                } else if c.waited() > Duration::from_secs(5) {
+                    Step::Fail("access.log did not open".into())
+                } else {
+                    Step::Wait
+                }
+            }),
+        );
+        s(
+            "screenshot: light text",
+            shot_step("selftest-light-text.png"),
+        );
+        s(
+            "light theme off",
+            Box::new(|_app, c| {
+                c.theme = Some(crate::app::theme::Theme::Dark);
+                Step::Next
+            }),
+        );
         SelfTest::build(steps, report, dir, shot_dir)
     }
 

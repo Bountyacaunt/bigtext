@@ -806,7 +806,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
 
     // Toolbar (it may ask to delete the selected columns), and the Delete key.
     ui.painter()
-        .rect_filled(toolbar_rect, 0.0, visuals.faint_bg_color);
+        .rect_filled(toolbar_rect, 0.0, crate::app::theme::faint_fill(&visuals));
     let can_delete = !selected.is_empty() && selected.len() < ncols && doc.editable();
     let request = toolbar(ui, doc, toolbar_rect, ncols, can_delete) || (delete_key && can_delete);
     if request {
