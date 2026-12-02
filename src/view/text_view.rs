@@ -1185,7 +1185,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
 
     // Scrollbars.
     if doc.is_ready() {
-        vertical_scrollbar(ui, doc, id, vbar, &rows, wrap);
+        vertical_scrollbar(ui, doc, id, vbar, &rows, wrap, 0);
         if show_h {
             horizontal_scrollbar(ui, doc, id, hbar, m, text_rect.width());
         }
@@ -1295,6 +1295,19 @@ fn control_glyph(c: char) -> char {
     }
 }
 
+/// A vertical scroll bar's thumb: its height and how far down the track it is (0–1). `start` is
+/// the first offset the view can show (a table's first data row: the header row is drawn apart,
+/// and counting it made a table that fits look scrollable), `top` the view's first offset and
+/// `end` the end of the last row drawn.
+fn thumb_geometry(track_h: f32, start: u64, top: u64, end: u64, len: u64) -> (f32, f64) {
+    let start = start.min(len);
+    let span = (len - start).max(1);
+    let visible = end.saturating_sub(top).max(1);
+    let thumb_h =
+        (track_h * (visible as f64 / span as f64) as f32).clamp(24.0_f32.min(track_h), track_h);
+    (thumb_h, top.saturating_sub(start) as f64 / span as f64)
+}
+
 pub(crate) fn vertical_scrollbar(
     ui: &mut Ui,
     doc: &mut Document,
@@ -1302,18 +1315,17 @@ pub(crate) fn vertical_scrollbar(
     bar: Rect,
     rows: &[Row],
     wrap: Option<usize>,
+    start: u64,
 ) {
-    let len = doc.buf.len().max(1);
-    let visible = rows
+    let start = start.min(doc.buf.len());
+    // The part of the file the track stands for.
+    let len = (doc.buf.len() - start).max(1);
+    let end = rows
         .last()
         .map(|r| r.seg.next.max(r.end))
-        .unwrap_or(doc.view.top)
-        .saturating_sub(doc.view.top)
-        .max(1);
+        .unwrap_or(doc.view.top);
     let track_h = bar.height();
-    let thumb_h =
-        (track_h * (visible as f64 / len as f64) as f32).clamp(24.0_f32.min(track_h), track_h);
-    let frac = doc.view.top as f64 / len as f64;
+    let (thumb_h, frac) = thumb_geometry(track_h, start, doc.view.top, end, doc.buf.len());
     let thumb_y = bar.top() + (track_h - thumb_h) * frac as f32;
     let thumb = Rect::from_min_max(
         pos2(bar.left() + 2.0, thumb_y),
@@ -1342,9 +1354,9 @@ pub(crate) fn vertical_scrollbar(
         if let Some(p) = r.interact_pointer_pos() {
             let f = ((p.y - bar.top() - thumb_h / 2.0) / (track_h - thumb_h).max(1.0))
                 .clamp(0.0, 1.0) as f64;
-            let target = (f * len as f64) as u64;
+            let target = start + (f * len as f64) as u64;
             if let Ok(row) = rows::row_at(&doc.buf, target.min(doc.buf.len()), wrap) {
-                doc.view.top = row.start;
+                doc.view.top = row.start.max(start);
             }
             // Where the drag is: "~Ln 45,357,933 · 48 %" next to the pointer.
             let (line, exact) = doc.buf.line_of(doc.view.top);
@@ -1352,7 +1364,7 @@ pub(crate) fn vertical_scrollbar(
                 "{}Ln {} · {:.0} %",
                 if exact { "" } else { "~" },
                 crate::app::filter_panel::fmt_count(line + 1),
-                doc.view.top as f64 * 100.0 / len as f64
+                doc.view.top.saturating_sub(start) as f64 * 100.0 / len as f64
             );
             let tip = ui.ctx().layer_painter(egui::LayerId::new(
                 egui::Order::Tooltip,
@@ -2526,7 +2538,20 @@ fn ensure_caret_visible(
 
 #[cfg(test)]
 mod tests {
-    use super::within;
+    use super::{thumb_geometry, within};
+
+    #[test]
+    fn a_table_that_fits_has_a_full_thumb() {
+        // cities.csv: a 13-byte header row, 36 bytes, every data row on screen.
+        assert_eq!(thumb_geometry(600.0, 13, 13, 36, 36), (600.0, 0.0));
+        // Counting the header made the thumb 64% high and a third of the way down.
+        let (h, f) = thumb_geometry(600.0, 0, 13, 36, 36);
+        assert!(h < 400.0 && f > 0.3, "{h} {f}");
+        // Text: the start is 0, as before; half of a file shown from its middle.
+        assert_eq!(thumb_geometry(600.0, 0, 50, 100, 100), (300.0, 0.5));
+        // A tiny share of a huge file keeps a thumb that can be grabbed.
+        assert_eq!(thumb_geometry(600.0, 0, 0, 10, 1 << 40).0, 24.0);
+    }
 
     #[test]
     fn within_does_not_panic_when_the_text_has_no_room() {

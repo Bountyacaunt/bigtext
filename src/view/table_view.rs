@@ -1113,7 +1113,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
     }
 
     if doc.is_ready() {
-        text_view::vertical_scrollbar(ui, doc, id, vbar, &rows, None);
+        text_view::vertical_scrollbar(ui, doc, id, vbar, &rows, None, data_start);
         horizontal_scrollbar(ui, doc, id, hbar, total, body.width(), max_scroll);
     }
 }
