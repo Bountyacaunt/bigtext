@@ -14,6 +14,17 @@ use super::commands::Cmd;
 use super::i18n::{tr, trf};
 use super::{filter_panel, follow_id, marks, BigTextApp};
 
+/// How the status bar was laid out last frame (the self-test reads it too).
+#[derive(Default)]
+pub struct StatusSeen {
+    /// Width of the document's fields placed after the notice, right to left (without the
+    /// path, which takes what is left).
+    pub fields_w: f32,
+    /// Where the left group ends and the right group starts: they must not overlap.
+    pub left_end: f32,
+    pub right_start: f32,
+}
+
 /// Which fields the status bar shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StatusFields {
@@ -234,6 +245,7 @@ impl BigTextApp {
         let (line_tip, offset_tip) = (tip(Cmd::GotoLine), tip(Cmd::GotoOffset));
         let mut follow = None;
         let mut acts = Vec::new();
+        let (mut fields_w, mut left_end, mut right_start) = (0.0, 0.0, f32::MAX);
         // A horizontal layout's response only hovers: the scope takes the right-click.
         let bar = ui.scope_builder(egui::UiBuilder::new().sense(egui::Sense::click()), |ui| {
             ui.horizontal(|ui| {
@@ -313,7 +325,8 @@ impl BigTextApp {
                         }
                     }
                 }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                left_end = ui.min_rect().right();
+                let right = ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     // For trackpads, where a right-click is awkward.
                     field_menu(ui, "…", tr("Choose the fields of the status bar"), |ui| {
                         if let Some(f) = fields.menu(ui) {
@@ -322,6 +335,9 @@ impl BigTextApp {
                     });
                     self.tasks_status(ui);
                     let Some(d) = self.docs.get(self.active) else { return };
+                    // The fields from here on are measured, and the notice placed before them
+                    // leaves them that much room next frame (see `tasks_status`).
+                    let fields_from = ui.min_rect().left();
                     if let Some((p, c)) = &d.growing {
                         if ui.small_button(tr("Cancel")).on_hover_text(tr("Stop unpacking; what is unpacked stays open")).clicked() {
                             c.cancel();
@@ -435,6 +451,8 @@ impl BigTextApp {
                         ui.separator();
                         ui.label(trf("Indexed in {t}s", &[("t", &format!("{:.2}", t.as_secs_f32()))]));
                     }
+                    // The path takes what is left, so it is not counted.
+                    fields_w = fields_from - ui.min_rect().left();
                     if let Some(p) = d.unpacked_from.as_deref().or(d.path.as_deref()).filter(|_| fields.path) {
                         ui.separator();
                         let r = ui.add(egui::Label::new(file::display_path(p)).truncate().sense(egui::Sense::click()));
@@ -443,8 +461,14 @@ impl BigTextApp {
                         }
                     }
                 });
+                right_start = right.response.rect.left();
             });
         });
+        self.status_seen = StatusSeen {
+            fields_w,
+            left_end,
+            right_start,
+        };
         if let Some(t) = &self.announcement {
             crate::view::a11y::live_region(ui.ctx(), egui::Id::new("bigtext-announcement"), t);
         }

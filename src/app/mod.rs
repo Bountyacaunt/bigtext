@@ -487,6 +487,7 @@ pub struct BigTextApp {
     /// A later launch handed over its files: [`eframe::App::logic`] brings the window back.
     to_front: Arc<AtomicBool>,
     pub(crate) tab_bar_seen: tabs::TabBarSeen,
+    pub(crate) status_seen: status_bar::StatusSeen,
     pub clips: clipboard::ClipHistory,
     pub files: find_in_files::FilesUi,
     /// File → Open folder: the side bar's tree.
@@ -934,6 +935,7 @@ impl BigTextApp {
             instance: None,
             to_front: Arc::new(AtomicBool::new(false)),
             tab_bar_seen: tabs::TabBarSeen::default(),
+            status_seen: status_bar::StatusSeen::default(),
             clips: clipboard::ClipHistory::default(),
             files: find_in_files::FilesUi::default(),
             folder: folder_tree::FolderUi::default(),

@@ -218,7 +218,15 @@ impl BigTextApp {
                         clear = true;
                     }
                 }
-                ui.label(egui::RichText::new(&n.text).color(super::theme::ok_text(ui)));
+                // Only the room the fields after it leave (measured last frame): a long notice
+                // pushed them over the line and column on the left. Cut, it shows whole on hover.
+                let room = ui.available_width()
+                    - self.status_seen.fields_w
+                    - 2.0 * ui.spacing().item_spacing.x;
+                let text = egui::RichText::new(&n.text).color(super::theme::ok_text(ui));
+                ui.allocate_ui(egui::vec2(room.max(48.0), ui.available_height()), |ui| {
+                    ui.add(egui::Label::new(text).truncate());
+                });
                 ui.separator();
                 ui.ctx().request_repaint_after(Duration::from_millis(500));
             }

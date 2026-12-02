@@ -9207,6 +9207,35 @@ impl SelfTest {
             shot_step("selftest-light-text.png"),
         );
         s(
+            "status bar: a long notice with buttons leaves the line and selection fields alone (it was drawn over them)",
+            Box::new(|app, c| {
+                if c.first() {
+                    let d = doc(app);
+                    if let (Some(a), Some(b)) = (d.buf.line_start(0), d.buf.line_start(3)) {
+                        d.select(a.0, b.0);
+                    }
+                    let long = "Saved the differences as a-very-long-name-for-a-comparison-of-two-logs.diff.gz. Compressed to 174 B, and some more text so that it cannot fit.";
+                    app.notify(long.into(), Some(c.file("access.log")));
+                    return Step::Wait;
+                }
+                if c.frames < 6 {
+                    return Step::Wait;
+                }
+                let s = &app.status_seen;
+                check(
+                    s.left_end <= s.right_start + 0.5,
+                    format!(
+                        "left group ends at {}, right group starts at {} (fields {})",
+                        s.left_end, s.right_start, s.fields_w
+                    ),
+                )
+            }),
+        );
+        s(
+            "screenshot: status bar with a long notice",
+            shot_step("selftest-status-notice.png"),
+        );
+        s(
             "F4 through a long Find All list keeps the current match in the list's view",
             Box::new(|app, c| {
                 if c.first() {
