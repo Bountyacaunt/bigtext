@@ -6,7 +6,9 @@
 use std::io::{BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
+use std::sync::Arc;
 use std::time::Duration;
 
 use bigtext::search::Query;
@@ -213,14 +215,17 @@ pub fn serve(
     Ok(Server { lock, token })
 }
 
-/// The channel side of [`serve`] for the app: requests become messages.
+/// The channel side of [`serve`] for the app: requests become messages, and `to_front` asks
+/// the window to come back (the app reads its messages only while the window is shown).
 pub fn serve_app(
     lock: PathBuf,
     tx: Sender<crate::app::Msg>,
     waker: bigtext::jobs::Waker,
+    to_front: Arc<AtomicBool>,
 ) -> Option<Server> {
     serve(lock, move |start| {
         let _ = tx.send(crate::app::Msg::OpenRequest(Box::new(start)));
+        to_front.store(true, Ordering::Release);
         waker();
     })
     .ok()
@@ -274,5 +279,34 @@ mod tests {
         drop(server);
         assert!(!lock.exists());
         assert!(!try_send(&lock, &start));
+    }
+
+    #[test]
+    fn a_handed_over_file_asks_the_window_to_come_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let lock = dir.path().join("instance.lock");
+        let (tx, rx) = std::sync::mpsc::channel();
+        let woken = Arc::new(AtomicBool::new(false));
+        let to_front = Arc::new(AtomicBool::new(false));
+        let w = woken.clone();
+        let _server = serve_app(
+            lock.clone(),
+            tx,
+            Arc::new(move || w.store(true, Ordering::Release)),
+            to_front.clone(),
+        )
+        .unwrap();
+        let start = StartOptions {
+            files: vec![(PathBuf::from("/logs/a.log"), None)],
+            find: None,
+            follow: false,
+            stdin: None,
+        };
+        assert!(try_send(&lock, &start));
+        let msg = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(matches!(msg, crate::app::Msg::OpenRequest(_)));
+        // Set before the reply, which comes after `deliver`.
+        assert!(to_front.load(Ordering::Acquire));
+        assert!(woken.load(Ordering::Acquire));
     }
 }

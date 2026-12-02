@@ -83,6 +83,7 @@ pub mod welcome;
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -483,6 +484,8 @@ pub struct BigTextApp {
     pub column_editor: Option<column_editor::ColumnEditor>,
     /// Listening for other launches (dropped on exit, removing the lock).
     instance: Option<crate::instance::Server>,
+    /// A later launch handed over its files: [`eframe::App::logic`] brings the window back.
+    to_front: Arc<AtomicBool>,
     /// While the tabs do not fit: the room under their names for the scroll bar, last frame.
     pub(crate) tab_bar_room: Option<f32>,
     pub clips: clipboard::ClipHistory,
@@ -930,6 +933,7 @@ impl BigTextApp {
             text_result: None,
             column_editor: None,
             instance: None,
+            to_front: Arc::new(AtomicBool::new(false)),
             tab_bar_room: None,
             clips: clipboard::ClipHistory::default(),
             files: find_in_files::FilesUi::default(),
@@ -1573,17 +1577,8 @@ impl BigTextApp {
                     ok,
                 } => self.on_journaled(doc, version, add_len, ok),
                 Msg::LinesRemoved(l) => self.on_lines_removed(*l),
-                Msg::OpenRequest(s) => {
-                    self.apply_start(*s);
-                    // To the front, as far as the system lets it.
-                    if let Some(ctx) = self.ctx_clone() {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-                        ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
-                            egui::UserAttentionType::Informational,
-                        ));
-                    }
-                }
+                // The window came to the front in `logic` (see `to_front`).
+                Msg::OpenRequest(s) => self.apply_start(*s),
                 Msg::LinesTooMany {
                     doc,
                     version,
@@ -2534,7 +2529,12 @@ impl BigTextApp {
     }
     /// Takes the files of later launches (see `instance`).
     pub(crate) fn start_instance_server(&mut self, lock: PathBuf) {
-        self.instance = crate::instance::serve_app(lock, self.tx.clone(), self.waker.clone());
+        self.instance = crate::instance::serve_app(
+            lock,
+            self.tx.clone(),
+            self.waker.clone(),
+            self.to_front.clone(),
+        );
     }
 
     pub(crate) fn test_ctx(&self) -> Option<egui::Context> {
@@ -2558,6 +2558,22 @@ impl BigTextApp {
 }
 
 impl eframe::App for BigTextApp {
+    /// Runs before every `ui`, and also while the window is minimized, when eframe calls no
+    /// `ui` at all: messages wait for `ui`, so a file handed over by a later launch would wait
+    /// until the user brought the window back. Here the window comes back by itself, and the
+    /// next `ui` opens the file.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.to_front.swap(false, Ordering::AcqRel) {
+            // To the front, as far as the system lets it.
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
+                egui::UserAttentionType::Informational,
+            ));
+            ctx.request_repaint();
+        }
+    }
+
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         if let Some(t) = &mut self.self_test {
             t.inject(raw_input);
