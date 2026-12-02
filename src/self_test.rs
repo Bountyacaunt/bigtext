@@ -9207,6 +9207,72 @@ impl SelfTest {
             shot_step("selftest-light-text.png"),
         );
         s(
+            "F4 through a long Find All list keeps the current match in the list's view",
+            Box::new(|app, c| {
+                if c.first() {
+                    app.open_path(c.file("access.log"));
+                    return Step::Wait;
+                }
+                if c.mark == 0 {
+                    if !wait_ready(app) {
+                        return Step::Wait;
+                    }
+                    let Some(ctx) = app.test_ctx() else {
+                        return Step::Fail("no context".into());
+                    };
+                    doc(app).set_caret(0, false);
+                    app.search.query.pattern = "GET".into();
+                    app.run(&ctx, crate::app::commands::Cmd::FindAll);
+                    c.mark = 1;
+                    return Step::Wait;
+                }
+                let n = doc(app)
+                    .results
+                    .as_ref()
+                    .filter(|r| !r.is_running())
+                    .map(|r| r.data.lock().unwrap().matches.len())
+                    .unwrap_or(0);
+                if c.mark == 1 {
+                    if n < 100 || c.frames < 8 {
+                        return if c.waited() > Duration::from_secs(5) {
+                            c.mark = 0;
+                            Step::Fail(format!("{n} matches"))
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    // Down to match 40, below the list's first screen.
+                    for _ in 0..40 {
+                        c.key(Key::F4, NONE);
+                    }
+                    c.mark = 2;
+                    return Step::Wait;
+                }
+                // Every F4 handled, then a few frames for the list to move.
+                if !c.queue.is_empty() {
+                    c.mark_time = Instant::now();
+                    return Step::Wait;
+                }
+                if c.mark_time.elapsed() < Duration::from_millis(300) {
+                    return Step::Wait;
+                }
+                c.mark = 0;
+                let d = doc(app);
+                let caret = d.view.caret;
+                let cur = d.results.as_ref().and_then(|res| {
+                    let g = res.data.lock().unwrap();
+                    g.matches
+                        .iter()
+                        .position(|&(s, e)| caret >= s && caret <= e)
+                });
+                let shown = app.search.results_rows.shown();
+                check(
+                    cur == Some(39) && shown.contains(&39),
+                    format!("current match {cur:?}, the list shows {shown:?}, {n} matches"),
+                )
+            }),
+        );
+        s(
             "light theme off",
             Box::new(|_app, c| {
                 c.theme = Some(crate::app::theme::Theme::Dark);

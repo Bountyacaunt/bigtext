@@ -76,6 +76,9 @@ pub struct SearchUi {
     pub history: Vec<String>,
     /// Position while stepping through the history with the arrow keys.
     history_pos: Option<usize>,
+    /// Keep the current entry of the Find All and filter lists in view.
+    pub results_rows: super::keynav::RowReveal,
+    pub filter_rows: super::keynav::RowReveal,
     compiled: Option<(Query, Codec, Result<Arc<Matcher>, String>)>,
 }
 
@@ -726,24 +729,46 @@ impl BigTextApp {
         let data = r.data.clone();
         let buf = &d.buf;
         let caret = d.view.caret;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show_rows(ui, row_h, n, |ui, range| {
-                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+        // The match the caret is in (F4 steps through them) stays in view.
+        let cur = (!stale)
+            .then(|| {
                 let g = data.lock().unwrap();
-                for i in range {
-                    let Some(&(s, e)) = g.matches.get(i) else {
-                        break;
-                    };
-                    let (line, exact) = buf.line_of(s.min(buf.len()));
-                    let job = snippet_job(buf, s, e, line, exact, &font, ui.visuals(), stale);
-                    let sel = caret >= s && caret <= e;
-                    let resp = ui.selectable_label(sel, job);
-                    if resp.clicked() {
-                        jump = Some((s, e));
-                    }
+                let i = g
+                    .matches
+                    .partition_point(|&(s, _)| s <= caret)
+                    .checked_sub(1)?;
+                (caret <= g.matches[i].1).then_some(i)
+            })
+            .flatten();
+        let mut list = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        if let Some(y) = self
+            .search
+            .results_rows
+            .offset(cur, row_h + ui.spacing().item_spacing.y)
+        {
+            list = list.vertical_scroll_offset(y);
+        }
+        let mut drawn = 0..0;
+        let out = list.show_rows(ui, row_h, n, |ui, range| {
+            drawn = range.clone();
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+            let g = data.lock().unwrap();
+            for i in range {
+                let Some(&(s, e)) = g.matches.get(i) else {
+                    break;
+                };
+                let (line, exact) = buf.line_of(s.min(buf.len()));
+                let job = snippet_job(buf, s, e, line, exact, &font, ui.visuals(), stale);
+                let sel = caret >= s && caret <= e;
+                let resp = ui.selectable_label(sel, job);
+                if resp.clicked() {
+                    jump = Some((s, e));
                 }
-            });
+            }
+        });
+        self.search
+            .results_rows
+            .seen(drawn, out.inner_rect.height());
         if let Some((s, e)) = jump {
             if !stale {
                 d.select(s, e);

@@ -944,44 +944,57 @@ impl BigTextApp {
             let m = r.matcher.clone();
             let buf = &d.buf;
             let caret_line = d.line_bounds(d.view.caret, 64 * 1024).map(|b| b.0);
-            egui::ScrollArea::both()
-                .auto_shrink([false, false])
-                .show_rows(ui, row_h, n, |ui, range| {
-                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                    let (lines, kinds): (Vec<u64>, Vec<u8>) = {
-                        let g = data.lock().unwrap();
-                        let (a, b) = (range.start.min(g.lines.len()), range.end.min(g.lines.len()));
-                        (
-                            g.lines[a..b].to_vec(),
-                            (a..b)
-                                .map(|i| g.kinds.get(i).copied().unwrap_or(0))
-                                .collect(),
-                        )
-                    };
-                    for (i, (ls, k)) in lines.into_iter().zip(kinds).enumerate() {
-                        let job = line_job(
-                            buf,
-                            ls,
-                            Some(&m),
-                            &font,
-                            ui.visuals(),
-                            stale,
-                            k & KIND_CONTEXT != 0,
+            // The caret's line (F4 steps through the lines with a match) stays in view.
+            let cur = caret_line
+                .filter(|_| !stale)
+                .and_then(|l| data.lock().unwrap().lines.binary_search(&l).ok());
+            let mut list = egui::ScrollArea::both().auto_shrink([false, false]);
+            if let Some(y) = self
+                .search
+                .filter_rows
+                .offset(cur, row_h + ui.spacing().item_spacing.y)
+            {
+                list = list.vertical_scroll_offset(y);
+            }
+            let mut drawn = 0..0;
+            let out = list.show_rows(ui, row_h, n, |ui, range| {
+                drawn = range.clone();
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                let (lines, kinds): (Vec<u64>, Vec<u8>) = {
+                    let g = data.lock().unwrap();
+                    let (a, b) = (range.start.min(g.lines.len()), range.end.min(g.lines.len()));
+                    (
+                        g.lines[a..b].to_vec(),
+                        (a..b)
+                            .map(|i| g.kinds.get(i).copied().unwrap_or(0))
+                            .collect(),
+                    )
+                };
+                for (i, (ls, k)) in lines.into_iter().zip(kinds).enumerate() {
+                    let job = line_job(
+                        buf,
+                        ls,
+                        Some(&m),
+                        &font,
+                        ui.visuals(),
+                        stale,
+                        k & KIND_CONTEXT != 0,
+                    );
+                    let resp = ui.selectable_label(caret_line == Some(ls) && !stale, job);
+                    if k & KIND_GAP != 0 && range.start + i > 0 {
+                        let y = resp.rect.top() - 1.0;
+                        ui.painter().hline(
+                            resp.rect.x_range(),
+                            y,
+                            egui::Stroke::new(1.0, ui.visuals().weak_text_color()),
                         );
-                        let resp = ui.selectable_label(caret_line == Some(ls) && !stale, job);
-                        if k & KIND_GAP != 0 && range.start + i > 0 {
-                            let y = resp.rect.top() - 1.0;
-                            ui.painter().hline(
-                                resp.rect.x_range(),
-                                y,
-                                egui::Stroke::new(1.0, ui.visuals().weak_text_color()),
-                            );
-                        }
-                        if resp.clicked() {
-                            jump = Some(ls);
-                        }
                     }
-                });
+                    if resp.clicked() {
+                        jump = Some(ls);
+                    }
+                }
+            });
+            self.search.filter_rows.seen(drawn, out.inner_rect.height());
             if let (Some(ls), false) = (jump, stale) {
                 d.set_caret(ls.max(d.min_caret()), false);
                 d.view.center();

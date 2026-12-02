@@ -57,6 +57,8 @@ pub struct FilesUi {
     /// The hit opened last (F4 goes on from it).
     pub current: Option<usize>,
     focus: bool,
+    /// Keeps `current` in view in the list of hits.
+    pub rows: super::keynav::RowReveal,
 }
 
 impl Default for FilesUi {
@@ -69,6 +71,7 @@ impl Default for FilesUi {
             results: None,
             current: None,
             focus: false,
+            rows: Default::default(),
         }
     }
 }
@@ -257,6 +260,8 @@ impl BigTextApp {
             .collect();
         let data = Arc::new(Mutex::new(FilesData::default()));
         let (cancel, progress) = (CancelToken::new(), Progress::default());
+        // A new list: F4 starts from its first hit, not from the old list's position.
+        self.files.current = None;
         self.files.results = Some(FilesResults {
             query: query.clone(),
             dir: dir.clone(),
@@ -476,24 +481,34 @@ impl BigTextApp {
             drop(g);
             let data = r.data.clone();
             let dir = r.dir.clone();
-            egui::ScrollArea::both()
-                .auto_shrink([false, false])
-                .show_rows(ui, row_h, n, |ui, range| {
-                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                    let g = data.lock().unwrap();
-                    for i in range.start..range.end.min(g.hits.len()) {
-                        let (f, h) = &g.hits[i];
-                        let name = g.files[*f]
-                            .strip_prefix(&dir)
-                            .map(Path::to_path_buf)
-                            .unwrap_or_else(|_| g.files[*f].clone());
-                        let job =
-                            hit_job(&bigtext::file::display_path(&name), h, &font, ui.visuals());
-                        if ui.selectable_label(false, job).clicked() {
-                            jump = Some(i);
-                        }
+            // The hit opened last is marked and, when F4 moves on, kept in view.
+            let cur = self.files.current.filter(|&c| c < n);
+            let mut list = egui::ScrollArea::both().auto_shrink([false, false]);
+            if let Some(y) = self
+                .files
+                .rows
+                .offset(cur, row_h + ui.spacing().item_spacing.y)
+            {
+                list = list.vertical_scroll_offset(y);
+            }
+            let mut drawn = 0..0;
+            let out = list.show_rows(ui, row_h, n, |ui, range| {
+                drawn = range.clone();
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                let g = data.lock().unwrap();
+                for i in range.start..range.end.min(g.hits.len()) {
+                    let (f, h) = &g.hits[i];
+                    let name = g.files[*f]
+                        .strip_prefix(&dir)
+                        .map(Path::to_path_buf)
+                        .unwrap_or_else(|_| g.files[*f].clone());
+                    let job = hit_job(&bigtext::file::display_path(&name), h, &font, ui.visuals());
+                    if ui.selectable_label(cur == Some(i), job).clicked() {
+                        jump = Some(i);
                     }
-                });
+                }
+            });
+            self.files.rows.seen(drawn, out.inner_rect.height());
         }
         if let Some(i) = jump {
             self.open_files_hit(i);

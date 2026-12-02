@@ -18,6 +18,8 @@ pub struct ArchivePicker {
     pub filter: String,
     pub selected: Option<usize>,
     pub focus: bool,
+    /// Keeps `selected` in view in the list.
+    pub rows: super::keynav::RowReveal,
 }
 
 pub(crate) fn date(t: std::time::SystemTime) -> String {
@@ -55,6 +57,7 @@ impl BigTextApp {
             filter: String::new(),
             selected: None,
             focus: true,
+            rows: Default::default(),
         });
     }
 
@@ -190,32 +193,40 @@ impl BigTextApp {
                 }
                 ui.separator();
                 let row_h = ui.text_style_height(&egui::TextStyle::Body) + 4.0;
-                egui::ScrollArea::vertical()
+                // The arrow keys' pick stays in view.
+                let cur = p.selected.and_then(|s| shown.iter().position(|&i| i == s));
+                let mut list = egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
-                    .max_height(320.0)
-                    .show_rows(ui, row_h, shown.len(), |ui, range| {
-                        for &i in &shown[range] {
-                            let m = &p.members[i];
-                            ui.horizontal(|ui| {
-                                let r = ui.selectable_label(p.selected == Some(i), &m.name);
-                                if r.clicked() {
-                                    p.selected = Some(i);
-                                }
-                                if r.double_clicked() {
-                                    pick = Some(m.name.clone());
-                                }
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if let Some(t) = m.modified {
-                                            ui.weak(date(t));
-                                        }
-                                        ui.label(human_bytes(m.size));
-                                    },
-                                );
-                            });
-                        }
-                    });
+                    .max_height(320.0);
+                if let Some(y) = p.rows.offset(cur, row_h + ui.spacing().item_spacing.y) {
+                    list = list.vertical_scroll_offset(y);
+                }
+                let mut drawn = 0..0;
+                let out = list.show_rows(ui, row_h, shown.len(), |ui, range| {
+                    drawn = range.clone();
+                    for &i in &shown[range] {
+                        let m = &p.members[i];
+                        ui.horizontal(|ui| {
+                            let r = ui.selectable_label(p.selected == Some(i), &m.name);
+                            if r.clicked() {
+                                p.selected = Some(i);
+                            }
+                            if r.double_clicked() {
+                                pick = Some(m.name.clone());
+                            }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if let Some(t) = m.modified {
+                                        ui.weak(date(t));
+                                    }
+                                    ui.label(human_bytes(m.size));
+                                },
+                            );
+                        });
+                    }
+                });
+                p.rows.seen(drawn, out.inner_rect.height());
                 ui.separator();
                 ui.horizontal(|ui| {
                     let chosen = p.selected.map(|i| p.members[i].name.clone());
