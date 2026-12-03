@@ -9264,6 +9264,59 @@ impl SelfTest {
             }),
         );
         s(
+            "many tabs: the ▾ at the end of the tab bar lists every tab, opens on the active one, and a click picks one",
+            Box::new(|app, c| {
+                if c.first() {
+                    let Some(b) = app.tab_bar_seen.list_button else {
+                        return Step::Fail("no ▾ button".into());
+                    };
+                    c.click(b.center(), NONE);
+                    return Step::Wait;
+                }
+                let seen = &app.tab_bar_seen;
+                if c.mark == 0 {
+                    // The list scrolls to the active tab with egui's animation (up to 0.3 s); the
+                    // rows move until it ends.
+                    let active_shown = seen.list_rows.iter().any(|(i, _)| *i == app.active);
+                    if !(seen.list_open && active_shown) || c.waited() < Duration::from_millis(600)
+                    {
+                        return if c.waited() > Duration::from_secs(2) {
+                            Step::Fail(format!(
+                                "open {}, rows {:?}, active {} of {}",
+                                seen.list_open,
+                                seen.list_rows.iter().map(|r| r.0).collect::<Vec<_>>(),
+                                app.active,
+                                app.docs.len()
+                            ))
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    let Some(&(i, r)) = seen.list_rows.iter().find(|(i, _)| *i != app.active)
+                    else {
+                        return Step::Fail("no other tab in the list".into());
+                    };
+                    // copied[0] is the tab that was active before the forty were opened.
+                    c.copied.truncate(1);
+                    c.copied.push(i.to_string());
+                    c.click(r.center(), NONE);
+                    c.mark = 1;
+                    return Step::Wait;
+                }
+                let want = c.copied.get(1).and_then(|s| s.parse::<usize>().ok());
+                // The next step makes the tab active before the forty active again.
+                c.copied.truncate(1);
+                c.mark = 0;
+                check(
+                    want == Some(app.active) && !app.tab_bar_seen.list_open,
+                    format!(
+                        "picked {want:?}, active {}, open {}",
+                        app.active, app.tab_bar_seen.list_open
+                    ),
+                )
+            }),
+        );
+        s(
             "many tabs: the tab bar's scroll bar has a strip of its own under the names (it was drawn over them)",
             Box::new(|app, c| {
                 let room = app.tab_bar_seen.room;

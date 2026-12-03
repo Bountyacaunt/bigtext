@@ -1385,4 +1385,5 @@ pub static DE: &[(&str, &str)] = &[
     ("{file} changed on disk after it was opened (another program wrote to it). Saving replaces it with the text shown here, and what the other program wrote is lost.", "{file} wurde nach dem Öffnen auf dem Datenträger geändert (ein anderes Programm hat hineingeschrieben). Speichern ersetzt sie durch den hier gezeigten Text, und was das andere Programm geschrieben hat, geht verloren."),
     ("Save anyway", "Trotzdem speichern"),
     ("Unsaved edits from an earlier session could not be moved and stay in {dir}.", "Ungespeicherte Änderungen aus einer früheren Sitzung konnten nicht verschoben werden und bleiben in {dir}."),
+    ("All tabs", "Alle Tabs"),
 ];

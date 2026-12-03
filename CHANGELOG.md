@@ -5,6 +5,12 @@ All notable changes to BigText. Each release on
 
 ## Unreleased
 
+### Added
+
+- **▾ at the right end of the tab bar**: a list of every open tab, opened on the active one,
+  to pick a tab with the mouse when the bar cannot show them all. It works in the text and the
+  table view (suggested in discussion #20).
+
 ### Changed
 
 - In the table view the arrow keys move the caret from cell to cell, and the table scrolls to

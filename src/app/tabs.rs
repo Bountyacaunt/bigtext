@@ -26,6 +26,21 @@ pub struct TabBarSeen {
     pub room: Option<f32>,
     /// The active tab, with its × button, was wholly inside the visible part of the bar.
     pub active_in_view: bool,
+    /// The list of all tabs was open.
+    pub list_open: bool,
+    /// The ▾ button that opens it, and the rows of the list wholly in view (tab, row).
+    pub list_button: Option<egui::Rect>,
+    pub list_rows: Vec<(usize, egui::Rect)>,
+}
+
+/// The list of all tabs in this frame.
+#[derive(Default)]
+struct TabList {
+    was_open: bool,
+    open: bool,
+    button: Option<egui::Rect>,
+    rows: Vec<(usize, egui::Rect)>,
+    pick: Option<usize>,
 }
 
 impl BigTextApp {
@@ -257,6 +272,46 @@ impl BigTextApp {
         self.close_many(ids);
     }
 
+    /// The ▾ at the right end of the tab bar: every open tab in a list, to pick one with the
+    /// mouse when the bar cannot show them all. It opens on the active tab.
+    fn tab_list_button(&self, ui: &mut egui::Ui, list: &mut TabList) {
+        let r = ui.menu_button("▾", |ui| {
+            list.open = true;
+            let max_h = (ui.ctx().content_rect().height() - 160.0).max(120.0);
+            egui::ScrollArea::vertical()
+                .max_height(max_h)
+                .show(ui, |ui| {
+                    for (i, d) in self.docs.iter().enumerate() {
+                        let mut label = if d.pinned {
+                            format!("📌 {}", d.title)
+                        } else {
+                            d.title.clone()
+                        };
+                        if d.is_modified() {
+                            label.push_str(" *");
+                        }
+                        let r = ui.selectable_label(i == self.active, label);
+                        if i == self.active && !list.was_open {
+                            r.scroll_to_me(Some(egui::Align::Center));
+                        }
+                        if ui.clip_rect().contains_rect(r.rect) {
+                            list.rows.push((i, r.rect));
+                        }
+                        let r = match d.path.as_deref() {
+                            Some(p) => r.on_hover_text(file::display_path(p)),
+                            None => r,
+                        };
+                        if r.clicked() {
+                            list.pick = Some(i);
+                            ui.close();
+                        }
+                    }
+                });
+        });
+        list.button = Some(r.response.rect);
+        r.response.on_hover_text(tr("All tabs"));
+    }
+
     pub(super) fn tab_bar(&mut self, ui: &mut egui::Ui) {
         let mut close = None;
         let mut activate = None;
@@ -279,131 +334,151 @@ impl BigTextApp {
         // its cut-off edge) is scrolled into view, with its × button; scrolling by hand is kept.
         let reveal = active_id.is_some() && active_id != self.tab_bar_seen.active;
         let mut active_rect = None;
-        let out = egui::ScrollArea::horizontal().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                for (i, d) in self.docs.iter().enumerate() {
-                    let mut label = if d.pinned {
-                        format!("📌 {}", d.title)
-                    } else {
-                        d.title.clone()
-                    };
-                    if d.is_modified() {
-                        label.push_str(" *");
-                    }
-                    let unseen = d.alerts.as_ref().map_or(0, |a| a.unseen);
-                    let label = if unseen > 0 {
-                        let mut job = egui::text::LayoutJob::default();
-                        let style = ui.style();
-                        egui::RichText::new(format!("{label} ")).append_to(
-                            &mut job,
-                            style,
-                            egui::FontSelection::Default,
-                            egui::Align::Center,
-                        );
-                        egui::RichText::new(format!("🔔{unseen}"))
-                            .color(ui.visuals().error_fg_color)
-                            .strong()
-                            .append_to(
-                                &mut job,
-                                style,
-                                egui::FontSelection::Default,
-                                egui::Align::Center,
-                            );
-                        egui::WidgetText::from(job)
-                    } else {
-                        egui::WidgetText::from(label)
-                    };
-                    let r = ui.add(
-                        egui::Button::selectable(i == self.active, label)
-                            .sense(egui::Sense::click_and_drag()),
-                    );
-                    if i == self.active {
-                        active_rect = Some(r.rect);
-                    }
-                    r.dnd_set_drag_payload(i);
-                    if r.dnd_hover_payload::<usize>()
-                        .is_some_and(|from| *from != i)
-                    {
-                        let x = if r.dnd_hover_payload::<usize>().is_some_and(|from| *from < i) {
-                            r.rect.right()
-                        } else {
-                            r.rect.left()
-                        };
-                        ui.painter().vline(
-                            x,
-                            r.rect.y_range(),
-                            egui::Stroke::new(2.0, ui.visuals().selection.stroke.color),
-                        );
-                    }
-                    if let Some(from) = r.dnd_release_payload::<usize>() {
-                        moved = Some((*from, i));
-                    }
-                    if r.clicked() {
-                        activate = Some(i);
-                    }
-                    if r.middle_clicked() && !d.pinned {
-                        close = Some(d.id);
-                    }
-                    // An untitled tab has no path, and an empty tooltip is a bare box.
-                    let r = match d.path.as_deref() {
-                        Some(p) => r.on_hover_text(file::display_path(p)),
-                        None => r,
-                    };
-                    let link_here = active_id != Some(d.id) && d.is_ready() && !d.hex && !d.table;
-                    let linked_here = active_link == Some(d.id);
-                    r.context_menu(|ui| {
-                        let id = d.id;
-                        let mut item = |ui: &mut egui::Ui, label: &'static str| {
-                            if ui.button(tr(label)).clicked() {
-                                menu = Some((id, label));
-                                ui.close();
+        let mut list = TabList {
+            was_open: self.tab_bar_seen.list_open,
+            ..TabList::default()
+        };
+        let mut out = None;
+        // The list of all tabs at the right end, the tabs in what is left.
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+            self.tab_list_button(ui, &mut list);
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+                out = Some(egui::ScrollArea::horizontal().show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        for (i, d) in self.docs.iter().enumerate() {
+                            let mut label = if d.pinned {
+                                format!("📌 {}", d.title)
+                            } else {
+                                d.title.clone()
+                            };
+                            if d.is_modified() {
+                                label.push_str(" *");
                             }
-                        };
-                        item(ui, if d.pinned { "Unpin tab" } else { "Pin tab" });
-                        if linked_here {
-                            item(ui, "Unlink");
-                        } else if link_here {
-                            item(ui, "Link scrolling with this tab");
-                        }
-                        ui.separator();
-                        item(ui, "Close");
-                        item(ui, "Close other tabs");
-                        item(ui, "Close tabs to the right");
-                        if d.path.is_some() {
+                            let unseen = d.alerts.as_ref().map_or(0, |a| a.unseen);
+                            let label = if unseen > 0 {
+                                let mut job = egui::text::LayoutJob::default();
+                                let style = ui.style();
+                                egui::RichText::new(format!("{label} ")).append_to(
+                                    &mut job,
+                                    style,
+                                    egui::FontSelection::Default,
+                                    egui::Align::Center,
+                                );
+                                egui::RichText::new(format!("🔔{unseen}"))
+                                    .color(ui.visuals().error_fg_color)
+                                    .strong()
+                                    .append_to(
+                                        &mut job,
+                                        style,
+                                        egui::FontSelection::Default,
+                                        egui::Align::Center,
+                                    );
+                                egui::WidgetText::from(job)
+                            } else {
+                                egui::WidgetText::from(label)
+                            };
+                            let r = ui.add(
+                                egui::Button::selectable(i == self.active, label)
+                                    .sense(egui::Sense::click_and_drag()),
+                            );
+                            if i == self.active {
+                                active_rect = Some(r.rect);
+                            }
+                            r.dnd_set_drag_payload(i);
+                            if r.dnd_hover_payload::<usize>()
+                                .is_some_and(|from| *from != i)
+                            {
+                                let x =
+                                    if r.dnd_hover_payload::<usize>().is_some_and(|from| *from < i)
+                                    {
+                                        r.rect.right()
+                                    } else {
+                                        r.rect.left()
+                                    };
+                                ui.painter().vline(
+                                    x,
+                                    r.rect.y_range(),
+                                    egui::Stroke::new(2.0, ui.visuals().selection.stroke.color),
+                                );
+                            }
+                            if let Some(from) = r.dnd_release_payload::<usize>() {
+                                moved = Some((*from, i));
+                            }
+                            if r.clicked() {
+                                activate = Some(i);
+                            }
+                            if r.middle_clicked() && !d.pinned {
+                                close = Some(d.id);
+                            }
+                            // An untitled tab has no path, and an empty tooltip is a bare box.
+                            let r = match d.path.as_deref() {
+                                Some(p) => r.on_hover_text(file::display_path(p)),
+                                None => r,
+                            };
+                            let link_here =
+                                active_id != Some(d.id) && d.is_ready() && !d.hex && !d.table;
+                            let linked_here = active_link == Some(d.id);
+                            r.context_menu(|ui| {
+                                let id = d.id;
+                                let mut item = |ui: &mut egui::Ui, label: &'static str| {
+                                    if ui.button(tr(label)).clicked() {
+                                        menu = Some((id, label));
+                                        ui.close();
+                                    }
+                                };
+                                item(ui, if d.pinned { "Unpin tab" } else { "Pin tab" });
+                                if linked_here {
+                                    item(ui, "Unlink");
+                                } else if link_here {
+                                    item(ui, "Link scrolling with this tab");
+                                }
+                                ui.separator();
+                                item(ui, "Close");
+                                item(ui, "Close other tabs");
+                                item(ui, "Close tabs to the right");
+                                if d.path.is_some() {
+                                    ui.separator();
+                                    item(ui, "Copy path");
+                                    item(ui, "Show in folder");
+                                    item(ui, "Open terminal here");
+                                    item(ui, "Open with the default app");
+                                }
+                            });
+                            if !d.pinned {
+                                let x = ui.small_button("×");
+                                if x.clicked() {
+                                    close = Some(d.id);
+                                }
+                                if i == self.active {
+                                    active_rect = active_rect.map(|a| a.union(x.rect));
+                                }
+                            }
+                            if i == self.active && reveal {
+                                if let Some(a) = active_rect {
+                                    ui.scroll_to_rect(a, None);
+                                }
+                            }
                             ui.separator();
-                            item(ui, "Copy path");
-                            item(ui, "Show in folder");
-                            item(ui, "Open terminal here");
-                            item(ui, "Open with the default app");
                         }
                     });
-                    if !d.pinned {
-                        let x = ui.small_button("×");
-                        if x.clicked() {
-                            close = Some(d.id);
-                        }
-                        if i == self.active {
-                            active_rect = active_rect.map(|a| a.union(x.rect));
-                        }
-                    }
-                    if i == self.active && reveal {
-                        if let Some(a) = active_rect {
-                            ui.scroll_to_rect(a, None);
-                        }
-                    }
-                    ui.separator();
-                }
+                }));
             });
         });
+        let Some(out) = out else {
+            return;
+        };
         // The names end where the bar's strip starts (`inner_rect` leaves the bar out).
         self.tab_bar_seen = TabBarSeen {
+            list_open: list.open,
+            list_button: list.button,
+            list_rows: list.rows,
             active: active_id,
             room: (out.content_size.x > out.inner_rect.width() + 0.5)
                 .then(|| ui.min_rect().bottom() - out.inner_rect.bottom()),
             active_in_view: active_rect
                 .is_some_and(|a| out.inner_rect.expand(0.5).contains_rect(a)),
         };
-        if let Some(i) = activate {
+        if let Some(i) = activate.or(list.pick) {
             self.active = i;
         }
         if let Some((from, to)) = moved {
