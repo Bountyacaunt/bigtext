@@ -1383,4 +1383,6 @@ pub static ZH: &[(&str, &str)] = &[
     ("Save anyway", "仍然保存"),
     ("Unsaved edits from an earlier session could not be moved and stay in {dir}.", "之前会话中未保存的编辑无法移动，仍保留在 {dir} 中。"),
     ("All tabs", "所有标签页"),
+    ("{i} of {n}", "{i} / {n}"),
+    ("Matches of the pattern in the whole file, counted in the background", "模式在整个文件中的匹配数，在后台统计"),
 ];

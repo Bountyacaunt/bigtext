@@ -7,6 +7,13 @@ All notable changes to BigText. Each release on
 
 ### Added
 
+- **Match counter in the find bar**: "3 of 1,204" next to the find field shows how many
+  matches the whole file has and which one Find next or previous selected. The first Find next
+  with a pattern starts the count on a worker, about as fast as Find All (4 GB a second on
+  cached files), and the total grows while it runs; typing in the field starts nothing, and a
+  new pattern or an edit cancels it. Complete Find All results give the numbers right away.
+  Files read over SSH or the web are not counted (suggested in discussion #20).
+
 - **▾ at the right end of the tab bar**: a list of every open tab, opened on the active one,
   to pick a tab with the mouse when the bar cannot show them all. It works in the text and the
   table view (suggested in discussion #20).

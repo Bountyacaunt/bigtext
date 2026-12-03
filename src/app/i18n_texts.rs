@@ -1559,4 +1559,6 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Save anyway", "Всё равно сохранить", "Baribir saqlash"],
     ["Unsaved edits from an earlier session could not be moved and stay in {dir}.", "Несохранённые правки прошлого сеанса не удалось перенести, они остаются в {dir}.", "Oldingi seansning saqlanmagan tahrirlarini ko'chirib bo'lmadi, ular {dir} da qoladi."],
     ["All tabs", "Все вкладки", "Barcha varaqlar"],
+    ["{i} of {n}", "{i} из {n}", "{n} tadan {i}"],
+    ["Matches of the pattern in the whole file, counted in the background", "Совпадения шаблона во всём файле, подсчитанные в фоне", "Namunaning butun fayldagi mosliklari, fonda sanalgan"],
 ];

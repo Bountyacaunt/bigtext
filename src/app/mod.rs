@@ -46,6 +46,7 @@ pub mod log_report;
 pub mod log_sources;
 pub mod marks;
 pub mod match_bracket;
+pub mod match_count;
 pub mod match_values;
 pub mod merge_logs;
 pub mod multi_cursor;
@@ -149,6 +150,13 @@ pub enum Msg {
         version: u64,
         found: Option<(u64, u64)>,
         wrapped: bool,
+    },
+    /// The number of the match `sel` among the counted ones (`match_count`).
+    MatchNumber {
+        doc: u64,
+        version: u64,
+        sel: (u64, u64),
+        number: Option<u64>,
     },
     TempWritten(Box<ops::TempWritten>),
     Finalized(Box<ops::Finalized>),
@@ -1547,6 +1555,12 @@ impl BigTextApp {
                     found,
                     wrapped,
                 } => self.on_found(doc, version, found, wrapped),
+                Msg::MatchNumber {
+                    doc,
+                    version,
+                    sel,
+                    number,
+                } => self.on_match_number(doc, version, sel, number),
                 Msg::TempWritten(tw) => self.on_temp_written(*tw),
                 Msg::Finalized(f) => self.on_finalized(*f),
                 Msg::JobFailed { doc, msg } => self.on_job_failed(doc, msg),
@@ -2693,6 +2707,7 @@ impl eframe::App for BigTextApp {
             }
             egui::Panel::top("tabs").show(ui, |ui| self.tab_bar(ui));
         }
+        self.match_count_tick();
         if self.search.open {
             egui::Panel::top("search").show(ui, |ui| self.search_panel(ui));
         }

@@ -1386,4 +1386,6 @@ pub static DE: &[(&str, &str)] = &[
     ("Save anyway", "Trotzdem speichern"),
     ("Unsaved edits from an earlier session could not be moved and stay in {dir}.", "Ungespeicherte Änderungen aus einer früheren Sitzung konnten nicht verschoben werden und bleiben in {dir}."),
     ("All tabs", "Alle Tabs"),
+    ("{i} of {n}", "{i} von {n}"),
+    ("Matches of the pattern in the whole file, counted in the background", "Treffer des Musters in der ganzen Datei, im Hintergrund gezählt"),
 ];

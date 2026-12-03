@@ -1386,4 +1386,6 @@ pub static TR: &[(&str, &str)] = &[
     ("Save anyway", "Yine de kaydet"),
     ("Unsaved edits from an earlier session could not be moved and stay in {dir}.", "Önceki bir oturumdaki kaydedilmemiş düzenlemeler taşınamadı, {dir} içinde kalıyor."),
     ("All tabs", "Tüm sekmeler"),
+    ("{i} of {n}", "{i} / {n}"),
+    ("Matches of the pattern in the whole file, counted in the background", "Desenin tüm dosyadaki eşleşmeleri, arka planda sayıldı"),
 ];

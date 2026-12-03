@@ -1633,6 +1633,66 @@ impl SelfTest {
             }),
         );
         s(
+            "search: the find bar counts the matches and numbers the one found (also from Find All)",
+            Box::new(|app, c| {
+                if c.first() {
+                    let p = pos(app, 0, 0.0);
+                    c.click(p, NONE);
+                    c.key(Key::F3, NONE);
+                    c.mark_time = Instant::now();
+                    return Step::Wait;
+                }
+                let i = c.mark as usize;
+                // What the counter should show after each group of actions (group 3 waits for
+                // Find All).
+                let want = ["1 of 2", "2 of 2", "? of 2", "", "1 of 2"][i];
+                let got = app.match_counter().map(|(t, _)| t);
+                let results_done = doc(app)
+                    .results
+                    .as_ref()
+                    .is_some_and(|r| r.data.lock().unwrap().done);
+                let ready = if i == 3 {
+                    results_done
+                } else {
+                    got.as_deref() == Some(want)
+                };
+                if !ready {
+                    return if c.mark_time.elapsed() > Duration::from_secs(3) {
+                        c.mark = 0;
+                        Step::Fail(format!("group {i}: {got:?}, wanted {want:?}"))
+                    } else {
+                        Step::Wait
+                    };
+                }
+                match i {
+                    0 => c.key(Key::F3, NONE),
+                    // Nothing selected: no number.
+                    1 => {
+                        let p = pos(app, 0, 0.0);
+                        c.click(p, NONE);
+                    }
+                    // Find All's complete results give the number with no count.
+                    2 => {
+                        app.find_all();
+                        if let Some(cnt) = doc(app).match_count.take() {
+                            cnt.cancel.cancel();
+                        }
+                    }
+                    3 => c.key(Key::F3, NONE),
+                    _ => {
+                        c.mark = 0;
+                        return check(
+                            doc(app).match_count.is_none(),
+                            "a count started beside Find All's results",
+                        );
+                    }
+                }
+                c.mark += 1;
+                c.mark_time = Instant::now();
+                Step::Wait
+            }),
+        );
+        s(
             "search: Find All lists both matches",
             Box::new(|app, c| {
                 if c.first() {

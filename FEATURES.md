@@ -91,6 +91,12 @@ keyboard shortcuts.
   recent patterns (kept across sessions).
 - **Ctrl+F** puts selected text (one line, up to 256 bytes) into the find field and selects
   what the field holds, so typing a new pattern replaces the old one.
+- **Match counter**: next to the find field, "3 of 1,204" — how many matches the whole file has
+  and which one Find next / previous selected ("? of 1,204" when the selection is not one of
+  them). Find next starts the count on a worker (about as fast as Find All, cancelled by a new
+  pattern or an edit); typing starts nothing. A checkpoint every 4,096 matches (and every 4 MB)
+  lets a match be numbered by searching at most that much. Complete Find All results give the
+  numbers with no count. Files read over SSH or the web are not counted.
 - **Replace** (Ctrl+H): replace current / replace all with `$1`, `${name}`, `\n`, `\t`. Up to
   50,000 matches are applied as one undoable piece-table edit; beyond that the result is
   streamed to a temp file and swapped in atomically (optional `.bak`), with bounded memory and

@@ -235,6 +235,7 @@ mod tests {
         "app" / "run_command.rs",
         "app" / "saved_searches.rs",
         "app" / "search_panel.rs",
+        "app" / "match_count.rs",
         "app" / "table_compare.rs",
         "app" / "sessions.rs",
         "app" / "shell.rs",

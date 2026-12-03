@@ -205,6 +205,10 @@ pub struct Document {
     pub results: Option<super::search_panel::SearchResults>,
     pub filter: Option<super::filter_panel::FilterResults>,
     pub find_job: Option<super::search_panel::FindJob>,
+    /// The find bar's count of the pattern's matches.
+    pub match_count: Option<super::match_count::MatchCount>,
+    /// The match Find next / previous selected last.
+    pub last_found: Option<(u64, u64)>,
     pub save_job: Option<super::ops::SaveJob>,
     pub close_after_save: bool,
     pub reload_prefix: Option<Vec<u64>>,
@@ -418,6 +422,8 @@ impl Document {
             results: None,
             filter: None,
             find_job: None,
+            match_count: None,
+            last_found: None,
             save_job: None,
             close_after_save: false,
             reload_prefix: None,
@@ -613,6 +619,9 @@ impl Document {
         }
         if let Some(j) = &self.json_check {
             j.cancel.cancel();
+        }
+        if let Some(c) = &self.match_count {
+            c.cancel.cancel();
         }
         if let Some(j) = &self.json_diff {
             j.cancel.cancel();

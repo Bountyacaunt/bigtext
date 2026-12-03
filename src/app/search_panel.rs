@@ -338,18 +338,13 @@ impl BigTextApp {
                 let d = &mut self.docs[self.active];
                 d.select(ms, me);
                 d.view.center();
-                let total = self.docs[self.active]
-                    .results
-                    .as_ref()
-                    .map(|r| r.data.lock().unwrap().matches.len())
-                    .unwrap_or(0);
-                self.search.status = trf(
-                    "Match {i} of {n}",
-                    &[("i", &(idx + 1).to_string()), ("n", &total.to_string())],
-                );
+                // The counter next to the find field shows "i of n".
+                d.last_found = Some((ms, me));
+                self.search.status.clear();
                 return;
             }
         }
+        self.start_match_count();
         let d = &mut self.docs[self.active];
         if let Some(j) = d.find_job.take() {
             j.cancel.cancel();
@@ -471,6 +466,7 @@ impl BigTextApp {
         if d.version != version {
             return;
         }
+        d.last_found = found;
         match found {
             Some((s, e)) => {
                 d.select(s, e);
@@ -519,6 +515,9 @@ impl BigTextApp {
             }
             if r.has_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
                 do_close = true;
+            }
+            if let Some((text, tip)) = self.match_counter() {
+                ui.label(RichText::new(text).monospace().weak()).on_hover_text(tip);
             }
             if r.has_focus() {
                 let (up, down) = ui.input_mut(|i| (i.consume_key(egui::Modifiers::NONE, Key::ArrowUp), i.consume_key(egui::Modifiers::NONE, Key::ArrowDown)));
