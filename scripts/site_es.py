@@ -34,7 +34,7 @@ T = {
          "termine la indexación."),
         ("Búsqueda rápida y regex", "Texto simple a más de 4 GB/s y expresiones regulares en tiempo lineal, con opciones de "
          "mayúsculas, palabra completa y varias líneas. «Buscar todo» lista hasta un millón de resultados; F3 funciona "
-         "en el acto."),
+         "en el acto. Un contador junto al campo de búsqueda muestra cuántas coincidencias tiene el archivo y en cuál estás."),
         ("Reemplazar en gigabytes", "Reemplaza con $1 y grupos con nombre. Hasta 50.000 cambios son una sola edición que "
          "se puede deshacer; los trabajos mayores se escriben en un archivo nuevo: 22 millones de reemplazos en un "
          "archivo de 10 GB usaron como máximo 63 MB de RAM."),
@@ -56,7 +56,7 @@ T = {
          "lee unos cientos de kilobytes de un log de 50 GB. Selecciona líneas para ver el tiempo entre ellas."),
         ("Logs comprimidos y tuberías", "Abre archivos .gz y .zst directamente, envía un comando a BigText por una "
          "tubería (journalctl -f | bigtext -) o abre app.log:120 en una línea desde la línea de comandos."),
-        ("Tablas CSV", "Los archivos CSV y TSV se abren como una tabla que se desplaza tan rápido como el texto. Ordena por una columna, obtén estadísticas de columna, filtra por una columna y renombra, mueve, exporta o elimina columnas. Un registro con saltos de línea entre comillas es una sola fila."),
+        ("Tablas CSV", "Los archivos CSV y TSV se abren como una tabla que se desplaza tan rápido como el texto. Ordena por una columna, obtén estadísticas de columna, filtra por una columna y renombra, mueve, exporta o elimina columnas. Un registro con saltos de línea entre comillas es una sola fila. Edita una celda en la propia tabla con Enter y pasa de una celda a otra con las flechas."),
         ("Herramientas de texto", "Ordena, quita duplicados e invierte líneas, cambia mayúsculas, recorta espacios, "
          "formatea o minimiza JSON y edita muchas líneas a la vez con una selección de columna con Alt+arrastrar."),
         ("A tu manera", "Una paleta de comandos (Ctrl+Mayús+P), atajos que puedes cambiar, cualquier fuente monoespaciada "

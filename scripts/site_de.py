@@ -33,7 +33,7 @@ T = {
          "4–5 GB/s. Gehe zu Zeile und die Bildlaufleiste funktionieren sofort, schon bevor die Indizierung fertig ist."),
         ("Schnelle Suche und reguläre Ausdrücke", "Klartext mit über 4 GB/s und reguläre Ausdrücke in linearer Zeit, mit "
          "Optionen für Groß-/Kleinschreibung, ganze Wörter und mehrere Zeilen. „Alle suchen“ listet bis zu eine Million "
-         "Treffer; F3 funktioniert sofort."),
+         "Treffer; F3 funktioniert sofort. Ein Zähler neben dem Suchfeld zeigt, wie viele Treffer die Datei hat und bei welchem Sie sind."),
         ("Ersetzen über Gigabytes", "Ersetzen mit $1 und benannten Gruppen. Bis zu 50.000 Änderungen sind ein Schritt, "
          "der sich rückgängig machen lässt; größere Aufgaben werden in eine neue Datei gestreamt: 22 Millionen "
          "Ersetzungen in einer 10-GB-Datei brauchten höchstens 63 MB RAM."),
@@ -57,7 +57,7 @@ T = {
          "binäre Suche liest wenige hundert Kilobyte eines 50-GB-Logs. Zeilen markieren, um die Zeit zwischen ihnen zu sehen."),
         ("Komprimierte Logs und Pipes", ".gz- und .zst-Dateien direkt öffnen, einen Befehl in BigText leiten "
          "(journalctl -f | bigtext -) oder app.log:120 von der Kommandozeile an einer Zeile öffnen."),
-        ("CSV-Tabellen", "CSV- und TSV-Dateien öffnen sich als Tabelle, die so schnell scrollt wie Text. Nach einer Spalte sortieren, Spaltenstatistiken, nach einer Spalte filtern und Spalten umbenennen, verschieben, exportieren oder löschen. Ein Datensatz mit Zeilenumbrüchen in Anführungszeichen ist eine Zeile."),
+        ("CSV-Tabellen", "CSV- und TSV-Dateien öffnen sich als Tabelle, die so schnell scrollt wie Text. Nach einer Spalte sortieren, Spaltenstatistiken, nach einer Spalte filtern und Spalten umbenennen, verschieben, exportieren oder löschen. Ein Datensatz mit Zeilenumbrüchen in Anführungszeichen ist eine Zeile. Mit Enter bearbeiten Sie eine Zelle direkt in der Tabelle, und die Pfeiltasten gehen von Zelle zu Zelle."),
         ("Textwerkzeuge", "Zeilen sortieren, Duplikate entfernen und umkehren, Groß-/Kleinschreibung ändern, Leerraum "
          "entfernen, JSON formatieren oder minimieren und viele Zeilen auf einmal mit einer Spaltenauswahl per Alt+Ziehen "
          "bearbeiten."),
