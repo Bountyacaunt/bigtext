@@ -1548,7 +1548,7 @@ fn horizontal_scrollbar(
     m: Metrics,
     text_w: f32,
 ) {
-    let content = doc.view.max_cells as f32 * m.cw + 4.0 * m.cw;
+    let content = content_width(&doc.view, m);
     let max_scroll = (content - text_w).max(0.0);
     doc.view.scroll_x = doc.view.scroll_x.clamp(
         0.0,
@@ -1748,8 +1748,9 @@ fn handle_mouse(
             }
             ui.ctx().request_repaint();
         }
+        drag_scroll_x(ui, doc, text_rect, m, pos.x);
         let clamped = pos2(
-            pos.x.max(text_rect.left()),
+            within(pos.x, text_rect.left(), text_rect.right()),
             within(pos.y, text_rect.top(), text_rect.bottom() - 1.0),
         );
         if let (Some((row, col)), Some(b)) = (
@@ -1799,8 +1800,9 @@ fn handle_mouse(
                 }
                 ui.ctx().request_repaint();
             }
+            drag_scroll_x(ui, doc, text_rect, m, pos.x);
             let clamped = pos2(
-                pos.x.max(text_rect.left()),
+                within(pos.x, text_rect.left(), text_rect.right()),
                 within(pos.y, text_rect.top(), text_rect.bottom() - 1.0),
             );
             if let Some(off) = hit_test(doc, rows, text_rect, m, clamped) {
@@ -1808,6 +1810,53 @@ fn handle_mouse(
             }
         }
     }
+}
+
+/// A selection dragged past the left or right edge of the text scrolls the text that way, up to
+/// the end of the widest row and back to its start.
+fn drag_scroll_x(ui: &Ui, doc: &mut Document, text_rect: Rect, m: Metrics, x: f32) {
+    if !h_scroll(&doc.view) {
+        return;
+    }
+    let cells = edge_cells(x, text_rect.left(), text_rect.right(), m.cw);
+    if cells == 0.0 {
+        return;
+    }
+    let s = doc.view.scroll_x;
+    let max = (content_width(&doc.view, m) - text_rect.width()).max(0.0);
+    doc.view.scroll_x = if cells > 0.0 {
+        // A view already past the widest row (the caret went there) is not pulled back.
+        (s + cells * m.cw).min(max.max(s))
+    } else {
+        (s + cells * m.cw).max(0.0)
+    };
+    if doc.view.scroll_x != s {
+        ui.ctx().request_repaint();
+    }
+}
+
+/// How many cells a drag at `x` scrolls the text sideways in one frame: none between the text's
+/// edges `left` and `right`, one just past an edge and one more for every cell farther out, up
+/// to 40. Negative to the left.
+fn edge_cells(x: f32, left: f32, right: f32, cw: f32) -> f32 {
+    let past = if x > right {
+        x - right
+    } else if x < left {
+        left - x
+    } else {
+        return 0.0;
+    };
+    let n = (1.0 + past / cw).floor().min(40.0);
+    if x > right {
+        n
+    } else {
+        -n
+    }
+}
+
+/// How wide the text scrolls: the widest row seen so far, with a little room after it.
+fn content_width(view: &crate::app::document::ViewState, m: Metrics) -> f32 {
+    view.max_cells as f32 * m.cw + 4.0 * m.cw
 }
 
 fn is_word_char(c: char) -> bool {
@@ -2538,7 +2587,7 @@ fn ensure_caret_visible(
 
 #[cfg(test)]
 mod tests {
-    use super::{thumb_geometry, within};
+    use super::{edge_cells, thumb_geometry, within};
 
     #[test]
     fn a_table_that_fits_has_a_full_thumb() {
@@ -2561,5 +2610,20 @@ mod tests {
         // The crash: a side panel left the text area's left edge right of its right edge.
         assert_eq!(within(1300.0, 1207.7958, 1186.0), 1207.7958);
         assert_eq!(within(0.0, 1207.7958, 1186.0), 1207.7958);
+    }
+
+    #[test]
+    fn a_drag_past_an_edge_scrolls_faster_the_farther_out() {
+        // Text from x 100 to 900, cells 8 wide.
+        assert_eq!(edge_cells(100.0, 100.0, 900.0, 8.0), 0.0);
+        assert_eq!(edge_cells(500.0, 100.0, 900.0, 8.0), 0.0);
+        assert_eq!(edge_cells(900.0, 100.0, 900.0, 8.0), 0.0);
+        assert_eq!(edge_cells(901.0, 100.0, 900.0, 8.0), 1.0);
+        // Over the 14-point scrollbar, as far right as a maximized window lets the pointer go.
+        assert_eq!(edge_cells(913.0, 100.0, 900.0, 8.0), 2.0);
+        assert_eq!(edge_cells(99.0, 100.0, 900.0, 8.0), -1.0);
+        assert_eq!(edge_cells(60.0, 100.0, 900.0, 8.0), -6.0);
+        assert_eq!(edge_cells(5000.0, 100.0, 900.0, 8.0), 40.0);
+        assert_eq!(edge_cells(-5000.0, 100.0, 900.0, 8.0), -40.0);
     }
 }

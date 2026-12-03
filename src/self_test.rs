@@ -2005,6 +2005,101 @@ impl SelfTest {
             }),
         );
         s(
+            "a selection dragged past the right or left edge scrolls the line sideways",
+            Box::new(|app, c| {
+                // Presses at `from`, moves past the edge to `to` and holds the button there.
+                fn drag_and_hold(c: &mut Ctx, from: Pos2, to: Pos2) {
+                    c.push(
+                        vec![
+                            Event::PointerMoved(from),
+                            Event::PointerButton {
+                                pos: from,
+                                button: PointerButton::Primary,
+                                pressed: true,
+                                modifiers: NONE,
+                            },
+                        ],
+                        NONE,
+                    );
+                    c.push(vec![Event::PointerMoved(to)], NONE);
+                    for _ in 0..30 {
+                        c.push(vec![], NONE);
+                    }
+                    c.push(
+                        vec![Event::PointerButton {
+                            pos: to,
+                            button: PointerButton::Primary,
+                            pressed: false,
+                            modifiers: NONE,
+                        }],
+                        NONE,
+                    );
+                }
+                // Whether the caret, on the first line (one cell per byte), is on screen.
+                fn caret_shown(d: &Document) -> (bool, String) {
+                    let (sx, cw) = (d.view.scroll_x, d.view.cell.x);
+                    let w = d.view.text_rect.map_or(0.0, |r| r.width());
+                    let x = d.view.caret as f32 * cw;
+                    let shown = x >= sx - 0.5 && x <= sx + w + 0.5;
+                    let state = format!(
+                        "scroll_x {sx}, caret {} at x {x}, anchor {}, text width {w}",
+                        d.view.caret, d.view.anchor
+                    );
+                    (shown, state)
+                }
+                if c.first() {
+                    // Its first line is 300 cells, wider than the window.
+                    app.open_path(c.file("wide.txt"));
+                    return Step::Wait;
+                }
+                if c.mark == 0 {
+                    if doc(app).title != "wide.txt" || !wait_ready(app) {
+                        return if c.waited() > Duration::from_secs(5) {
+                            Step::Fail("wide.txt did not open".into())
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    let d = doc(app);
+                    d.view.wrap = false;
+                    d.view.scroll_x = 0.0;
+                    c.mark = 1;
+                    // A frame without wrap, so the text area has its final size.
+                    c.push(vec![], NONE);
+                    return Step::Wait;
+                }
+                let r = doc(app).view.text_rect.unwrap_or(egui::Rect::NOTHING);
+                let y = pos(app, 0, 0.0).y;
+                if c.mark == 1 {
+                    c.mark = 2;
+                    // Over the vertical scrollbar: as far right as a maximized window allows.
+                    let from = pos(app, 0, 2.0);
+                    drag_and_hold(c, from, Pos2::new(r.right() + 7.0, y));
+                    return Step::Wait;
+                }
+                if c.mark == 2 {
+                    let d = doc(app);
+                    let (shown, state) = caret_shown(d);
+                    if d.view.scroll_x <= 0.0 || !shown || d.view.anchor != 2 {
+                        return Step::Fail(format!("dragged right: {state}"));
+                    }
+                    c.mark = 3;
+                    // From the middle of the text into the line numbers.
+                    drag_and_hold(c, Pos2::new(r.center().x, y), Pos2::new(r.left() - 40.0, y));
+                    return Step::Wait;
+                }
+                let d = doc(app);
+                let (shown, state) = caret_shown(d);
+                let ok = d.view.scroll_x == 0.0 && shown && d.view.caret == 0 && d.view.anchor > 0;
+                let id = d.id;
+                app.close_tab(id, true);
+                if let Some(i) = app.docs.iter().position(|d| d.title == "edit.txt") {
+                    app.active = i;
+                }
+                check(ok, format!("dragged left: {state}"))
+            }),
+        );
+        s(
             "go to line (Ctrl+G) and byte offset (Ctrl+Shift+G)",
             Box::new(|app, c| {
                 if c.first() {
