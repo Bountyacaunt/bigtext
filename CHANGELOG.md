@@ -7,6 +7,11 @@ All notable changes to BigText. Each release on
 
 ### Changed
 
+- In the table view the arrow keys move the caret from cell to cell, and the table scrolls to
+  keep it in view; they used to scroll the table. Home and End go to the row's first and last
+  cell, PageUp and PageDown move a page of rows, Ctrl+Home and Ctrl+End go to the first and the
+  last row. Up and Down keep the column through rows with fewer fields. Ctrl+arrows scroll the
+  table as the arrows did (suggested in discussion #19).
 - **Ctrl+F** selects the text in the find field: the old pattern, or the selected text it has
   just put there. Typing a new pattern replaces it instead of adding to it (suggested in
   discussion #20).

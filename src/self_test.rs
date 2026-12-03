@@ -4686,6 +4686,81 @@ impl SelfTest {
             }),
         );
         s(
+            "CSV: the arrow keys, Home, End and Ctrl+End move from cell to cell",
+            Box::new(|app, c| {
+                let t = text(app);
+                let at = |s: &str| t.find(s).map(|i| i as u64);
+                // Where the caret should be after each group of keys: the start of a field.
+                let want = [
+                    at("41"),
+                    at("Ann"),
+                    at("Tashkent"),
+                    at("\n1;").map(|i| i + 1),
+                    at("\n3;").map(|i| i + 1),
+                    at("Bukhara"),
+                    at("\n3;").map(|i| i + 1),
+                ];
+                if c.first() {
+                    let Some(r) = doc(app)
+                        .table_state
+                        .header_cells
+                        .iter()
+                        .find(|(col, _)| *col == 1)
+                        .map(|(_, r)| *r)
+                    else {
+                        return Step::Fail("header cells missing".into());
+                    };
+                    // The first data row's second cell, then right and down.
+                    c.click(Pos2::new(r.center().x, r.bottom() + r.height() / 2.0), NONE);
+                    c.key(Key::ArrowRight, NONE);
+                    c.key(Key::ArrowDown, NONE);
+                    return Step::Wait;
+                }
+                let caret = doc(app).view.caret;
+                let i = c.mark as usize;
+                if Some(caret) != want[i] {
+                    return Step::Fail(format!("group {i}: caret {caret}, wanted {:?}", want[i]));
+                }
+                // The table follows the caret sideways: to a column past a wide one, and back.
+                let scroll_x = doc(app).table_state.scroll_x;
+                if (i == 5 && scroll_x <= 0.0) || (i == 6 && scroll_x != 0.0) {
+                    return Step::Fail(format!("group {i}: scrolled to {scroll_x}"));
+                }
+                match i {
+                    // Up stops at the first data row: the header is not a cell to move to.
+                    0 => {
+                        c.key(Key::ArrowLeft, NONE);
+                        c.key(Key::ArrowUp, NONE);
+                        c.key(Key::ArrowUp, NONE);
+                    }
+                    1 => c.key(Key::End, NONE),
+                    2 => c.key(Key::Home, NONE),
+                    // Down stops at the last row, not on the empty line after it.
+                    3 => {
+                        c.key(Key::End, CTRL);
+                        c.key(Key::ArrowDown, NONE);
+                    }
+                    4 => {
+                        let st = &mut doc(app).table_state;
+                        st.widths[2] = 5000.0;
+                        st.fixed[2] = true;
+                        for _ in 0..3 {
+                            c.key(Key::ArrowRight, NONE);
+                        }
+                    }
+                    5 => c.key(Key::Home, NONE),
+                    _ => {
+                        let st = &mut doc(app).table_state;
+                        st.widths[2] = 0.0;
+                        st.fixed[2] = false;
+                        return Step::Next;
+                    }
+                }
+                c.mark += 1;
+                Step::Wait
+            }),
+        );
+        s(
             "CSV: a record whose quoted fields hold line breaks is one row",
             Box::new(|app, c| {
                 if c.first() {

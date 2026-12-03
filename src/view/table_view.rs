@@ -68,6 +68,11 @@ pub struct TableState {
     pub layout_changed: bool,
     /// The layout was chosen (or put back), so it is worth remembering.
     custom: bool,
+    /// The column the arrow keys last moved to, with the caret they left: Up and Down keep it
+    /// through rows with fewer fields.
+    cell_col: Option<(u64, usize)>,
+    /// Scroll sideways to show this column (after a move with the keys).
+    reveal_col: Option<usize>,
 }
 
 /// A table's layout as BigText remembers it for a file.
@@ -111,6 +116,8 @@ impl Default for TableState {
             pending: None,
             layout_changed: false,
             custom: false,
+            cell_col: None,
+            reveal_col: None,
         }
     }
 }
@@ -668,7 +675,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
             handle_wheel(ui, doc, rh, env);
         }
         if resp.has_focus() {
-            delete_key = handle_keys(ui, doc, n_rows, data_start, cw);
+            delete_key = handle_keys(ui, doc, dialect, n_rows, data_start, cw);
         }
         if doc.view.scroll_to_caret || doc.view.center_caret {
             match scroll_to_caret(doc, n_rows) {
@@ -781,6 +788,16 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
     let strip = xs[frozen];
     let total = xs[ncols];
     let max_scroll = (total - body.width() + 2.0 * cw).max(0.0);
+    // The column the keys moved to comes into view right of the frozen ones (its left edge
+    // when it is wider than the room).
+    if let Some(c) = st.reveal_col.take().filter(|&c| c >= frozen && c < ncols) {
+        let room = body.width() - strip;
+        if st.scroll_x > xs[c] - strip || xs[c + 1] - xs[c] > room {
+            st.scroll_x = xs[c] - strip;
+        } else if st.scroll_x < xs[c + 1] - body.width() {
+            st.scroll_x = xs[c + 1] - body.width();
+        }
+    }
     st.scroll_x = st.scroll_x.clamp(0.0, max_scroll);
     let scroll_x = st.scroll_x;
     let shift = |col: usize| if col < frozen { 0.0 } else { scroll_x };
@@ -1438,8 +1455,16 @@ fn handle_wheel(ui: &mut Ui, doc: &mut Document, rh: f32, env: &mut TableEnv) {
     }
 }
 
-/// Scrolling, undo / redo and the column selection keys. Returns true for Delete.
-fn handle_keys(ui: &mut Ui, doc: &mut Document, n_rows: usize, data_start: u64, cw: f32) -> bool {
+/// The arrow keys and paging move the caret from cell to cell; with Ctrl they scroll. Also undo
+/// / redo and the column selection keys. Returns true for Delete.
+fn handle_keys(
+    ui: &mut Ui,
+    doc: &mut Document,
+    d: Dialect,
+    n_rows: usize,
+    data_start: u64,
+    cw: f32,
+) -> bool {
     let page = n_rows.saturating_sub(2).max(1) as i64;
     let events = ui.input(|i| i.events.clone());
     let mut delete = false;
@@ -1447,46 +1472,147 @@ fn handle_keys(ui: &mut Ui, doc: &mut Document, n_rows: usize, data_start: u64, 
         let Event::Key {
             key,
             pressed: true,
-            modifiers,
+            modifiers: m,
             ..
         } = ev
         else {
             continue;
         };
+        if m.alt {
+            continue;
+        }
+        let ctrl = m.command;
         match key {
-            Key::Z if modifiers.command && modifiers.shift => doc.redo(),
-            Key::Z if modifiers.command => doc.undo(),
-            Key::Y if modifiers.command => doc.redo(),
+            Key::Z if ctrl && m.shift => doc.redo(),
+            Key::Z if ctrl => doc.undo(),
+            Key::Y if ctrl => doc.redo(),
             Key::Delete => delete = true,
             Key::Escape => doc.table_state.selected.clear(),
-            Key::ArrowDown => step(doc, 1),
-            Key::ArrowUp => step(doc, -1),
-            Key::PageDown => step(doc, page),
-            Key::PageUp => step(doc, -page),
-            Key::ArrowRight => doc.table_state.scroll_x += 8.0 * cw,
-            Key::ArrowLeft => {
+            Key::ArrowDown if ctrl => step(doc, 1),
+            Key::ArrowUp if ctrl => step(doc, -1),
+            Key::ArrowRight if ctrl => doc.table_state.scroll_x += 8.0 * cw,
+            Key::ArrowLeft if ctrl => {
                 doc.table_state.scroll_x = (doc.table_state.scroll_x - 8.0 * cw).max(0.0)
             }
-            Key::Home if modifiers.command => {
-                doc.view.top = data_start;
-                doc.table_state.scroll_x = 0.0;
+            Key::ArrowDown => move_cell(doc, d, data_start, CellMove::Rows(1)),
+            Key::ArrowUp => move_cell(doc, d, data_start, CellMove::Rows(-1)),
+            Key::ArrowRight => move_cell(doc, d, data_start, CellMove::Cols(1)),
+            Key::ArrowLeft => move_cell(doc, d, data_start, CellMove::Cols(-1)),
+            // A page: the rows and the caret move together.
+            Key::PageDown | Key::PageUp => {
+                let n = if key == Key::PageDown { page } else { -page };
+                step(doc, n);
+                move_cell(doc, d, data_start, CellMove::Rows(n));
             }
-            Key::End if modifiers.command => {
-                let len = doc.buf.len();
-                let idx = record_index(doc);
-                let tr = table_rows(&doc.buf, &idx);
-                if let Ok(last) = tr.row_at(len.saturating_sub(1)) {
-                    if let Ok(r) = tr.step_rows(last, -page) {
-                        doc.view.top = r.start;
-                    }
-                }
-            }
-            Key::Home => doc.table_state.scroll_x = 0.0,
-            Key::End => doc.table_state.scroll_x = f32::MAX,
+            Key::Home if ctrl => move_cell(doc, d, data_start, CellMove::First),
+            Key::End if ctrl => move_cell(doc, d, data_start, CellMove::Last),
+            Key::Home => move_cell(doc, d, data_start, CellMove::RowStart),
+            Key::End => move_cell(doc, d, data_start, CellMove::RowEnd),
             _ => {}
         }
     }
     delete
+}
+
+/// Where the keys move the caret in the table.
+#[derive(Clone, Copy, Debug)]
+enum CellMove {
+    /// Rows down (positive) or up, in the same column.
+    Rows(i64),
+    /// Columns right or left, in the same row (hidden columns are passed over).
+    Cols(i64),
+    RowStart,
+    RowEnd,
+    /// The first data row's first column.
+    First,
+    /// The last row, in the same column.
+    Last,
+}
+
+/// Moves the caret to the start of another cell. From outside the data rows (the header, a
+/// line before the table) any move goes to the first data row. Nothing happens while the rows
+/// it needs are not read yet.
+fn move_cell(doc: &mut Document, d: Dialect, data_start: u64, mv: CellMove) {
+    let len = doc.buf.len();
+    if data_start >= len {
+        return;
+    }
+    let idx = record_index(doc);
+    let tr = table_rows(&doc.buf, &idx);
+    let caret = doc.view.caret;
+    let Ok(first) = tr.row_at(data_start) else {
+        return;
+    };
+    // The row the caret is in (the header's column counts too), and the data row it is.
+    let at = match tr.row_at(caret.min(len - 1)) {
+        Ok(r) => r,
+        Err(Pending) => return,
+    };
+    let at_line = read_line(doc, d, at);
+    let col_now = at_line
+        .as_ref()
+        .and_then(|l| l.field_at(caret))
+        .unwrap_or(0);
+    let (cur, cur_line) = if caret >= data_start {
+        (Some(at), at_line)
+    } else {
+        (None, None)
+    };
+    // Up and Down keep the column they were in, through rows with fewer fields.
+    let col = match doc.table_state.cell_col {
+        Some((at, c)) if at == caret => c,
+        _ => col_now,
+    };
+    let hidden = &doc.table_state.hidden;
+    let shown = |c: &usize| !hidden.contains(c);
+    let nfields = cur_line.as_ref().map_or(1, |l| l.fields.len());
+    let first_col = (0..nfields).find(shown).unwrap_or(0);
+    let (row, col) = match (mv, cur) {
+        (CellMove::First, _) | (_, None) => (first, if cur.is_none() { col } else { first_col }),
+        (CellMove::Rows(n), Some(r)) => match tr.step_rows(r, n) {
+            Ok(t) if t.start < data_start => (first, col),
+            // Not the empty line after a final line break.
+            Ok(t) if t.start >= len => match tr.row_at(len - 1) {
+                Ok(last) => (last, col),
+                Err(Pending) => return,
+            },
+            Ok(t) => (t, col),
+            Err(Pending) => return,
+        },
+        (CellMove::Cols(n), Some(r)) => {
+            let mut c = col_now.min(nfields - 1);
+            for _ in 0..n.unsigned_abs() {
+                let next = if n > 0 {
+                    (c + 1..nfields).find(shown)
+                } else {
+                    (0..c).rev().find(shown)
+                };
+                match next {
+                    Some(x) => c = x,
+                    None => break,
+                }
+            }
+            (r, c)
+        }
+        (CellMove::RowStart, Some(r)) => (r, first_col),
+        (CellMove::RowEnd, Some(r)) => (r, (0..nfields).rev().find(shown).unwrap_or(0)),
+        (CellMove::Last, Some(_)) => match tr.row_at(len - 1) {
+            Ok(t) => (t, col),
+            Err(Pending) => return,
+        },
+    };
+    let Some(line) = read_line(doc, d, row) else {
+        return;
+    };
+    let c = col.min(line.fields.len().saturating_sub(1));
+    let off = line
+        .fields
+        .get(c)
+        .map_or(line.row.start, |f| line.base + f.start as u64);
+    doc.set_caret(off, false);
+    doc.view.desired_cell = None;
+    doc.table_state.cell_col = Some((doc.view.caret, col));
+    doc.table_state.reveal_col = Some(c);
 }
 
 /// Brings the row with the caret on screen (after go to line, find next, a click elsewhere).
