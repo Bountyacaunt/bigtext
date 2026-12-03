@@ -4821,6 +4821,77 @@ impl SelfTest {
             }),
         );
         s(
+            "CSV: Enter edits a cell in place, typing replaces it, Escape cancels, Tab saves; each undoes",
+            Box::new(|app, c| {
+                const EDITED: &str = "id;name;age;city\r\n1;Annie;30;Tashkent\r\n2;\"Bob; Jr\";41;Samarkand\r\n3;Cy;25;Bukhara\r\n";
+                const QUOTED: &str = "id;name;age;city\r\n1;Annie;30;Tashkent\r\n2;\"Q;R\";41;Samarkand\r\n3;Cy;25;Bukhara\r\n";
+                if c.first() {
+                    // "Ann" (a click there now would be a double click with the last step's,
+                    // which opens the text view): Enter opens it with the cursor at the end;
+                    // Enter saves and goes down.
+                    let Some(ann) = text(app).find("Ann") else {
+                        return Step::Fail("no Ann".into());
+                    };
+                    doc(app).set_caret(ann as u64, false);
+                    c.key(Key::Enter, NONE);
+                    c.typed("ie");
+                    c.key(Key::Enter, NONE);
+                    return Step::Wait;
+                }
+                let t = text(app);
+                let d = doc(app);
+                let editing = d.table_state.editing.as_ref().map(|e| e.text.clone());
+                let caret = d.view.caret;
+                let at = |s: &str| t.find(s).map(|i| i as u64);
+                let state = format!("text {t:?}, editing {editing:?}, caret {caret}");
+                match c.mark {
+                    0 => {
+                        if t != EDITED || editing.is_some() || Some(caret) != at("\"Bob") {
+                            return Step::Fail(format!("after Enter: {state}"));
+                        }
+                        // Typing over "Bob; Jr" opens it with what was typed.
+                        c.typed("Z");
+                    }
+                    1 => {
+                        if editing.as_deref() != Some("Z") {
+                            return Step::Fail(format!("typing over: {state}"));
+                        }
+                        c.pending_shot = c.shot.clone().map(|d| d.join("selftest-cell-edit.png"));
+                        c.mark = 10;
+                        return Step::Wait;
+                    }
+                    10 => {
+                        let shot = c.shot.clone().map(|d| d.join("selftest-cell-edit.png"));
+                        if shot.is_some_and(|p| !p.exists()) && c.waited() < Duration::from_secs(5)
+                        {
+                            return Step::Wait;
+                        }
+                        c.key(Key::Escape, NONE);
+                        c.mark = 2;
+                        return Step::Wait;
+                    }
+                    2 => {
+                        if t != EDITED || editing.is_some() {
+                            return Step::Fail(format!("after Escape: {state}"));
+                        }
+                        // A quoted field stays quoted; Tab saves and goes right.
+                        c.typed("Q;R");
+                        c.key(Key::Tab, NONE);
+                    }
+                    3 => {
+                        if t != QUOTED || editing.is_some() || Some(caret) != at("41") {
+                            return Step::Fail(format!("after Tab: {state}"));
+                        }
+                        c.key(Key::Z, CTRL);
+                        c.key(Key::Z, CTRL);
+                    }
+                    _ => return check(t == CSV, format!("after two undos: {state}")),
+                }
+                c.mark += 1;
+                Step::Wait
+            }),
+        );
+        s(
             "CSV: a record whose quoted fields hold line breaks is one row",
             Box::new(|app, c| {
                 if c.first() {

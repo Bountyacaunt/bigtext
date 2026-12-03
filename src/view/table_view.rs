@@ -73,6 +73,24 @@ pub struct TableState {
     cell_col: Option<(u64, usize)>,
     /// Scroll sideways to show this column (after a move with the keys).
     reveal_col: Option<usize>,
+    /// The cell being edited in place.
+    pub editing: Option<CellEdit>,
+}
+
+/// A cell edited in place (Enter, or typing over it).
+pub struct CellEdit {
+    /// The field's bytes in the document as it was (`version`), quotes included.
+    range: Range<u64>,
+    version: u64,
+    col: usize,
+    /// Start of the row it is in.
+    row_start: u64,
+    pub text: String,
+    original: String,
+    /// The field was in quotes, and stays so.
+    quoted: bool,
+    /// The text field is to take the keys (the first frame).
+    focus: bool,
 }
 
 /// A table's layout as BigText remembers it for a file.
@@ -118,6 +136,7 @@ impl Default for TableState {
             custom: false,
             cell_col: None,
             reveal_col: None,
+            editing: None,
         }
     }
 }
@@ -1069,6 +1088,67 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
         }
     }
 
+    // The cell being edited: a text field over it. Enter saves and goes down, Tab right
+    // (Shift+Tab left), Escape cancels, a click elsewhere saves. A row scrolled out of sight
+    // is saved too.
+    if let Some(mut ed) = doc.table_state.editing.take() {
+        let shown_at = lines.iter().position(|l| l.row.start == ed.row_start);
+        match shown_at.filter(|_| ed.version == doc.version) {
+            Some(i) => {
+                let y = body.top() + i as f32 * rh;
+                let cell = Rect::from_min_max(pos2(left(ed.col), y), pos2(right(ed.col), y + rh))
+                    .intersect(clip_of(ed.col, body));
+                let edit_id = id.with("cell-edit");
+                let r = ui.put(
+                    cell,
+                    egui::TextEdit::singleline(&mut ed.text)
+                        .id(edit_id)
+                        .font(font.clone())
+                        .margin(egui::Margin::symmetric(PAD as i8, 2))
+                        // Tab stays here to save and go right, not on to the next widget.
+                        .lock_focus(true),
+                );
+                let (esc, enter, tab, shift) = ui.input(|i| {
+                    (
+                        i.key_pressed(Key::Escape),
+                        i.key_pressed(Key::Enter),
+                        i.key_pressed(Key::Tab),
+                        i.modifiers.shift,
+                    )
+                });
+                if ed.focus {
+                    r.request_focus();
+                    let mut state =
+                        egui::TextEdit::load_state(ui.ctx(), edit_id).unwrap_or_default();
+                    let end = egui::text::CCursor::new(ed.text.chars().count());
+                    state
+                        .cursor
+                        .set_char_range(Some(egui::text::CCursorRange::one(end)));
+                    state.store(ui.ctx(), edit_id);
+                    ed.focus = false;
+                    doc.table_state.editing = Some(ed);
+                } else if r.has_focus() && !tab {
+                    doc.table_state.editing = Some(ed);
+                } else {
+                    if !esc {
+                        commit_edit(doc, dialect, &ed);
+                    }
+                    if enter {
+                        move_cell(doc, dialect, data_start, CellMove::Rows(1));
+                    } else if tab {
+                        let n = if shift { -1 } else { 1 };
+                        move_cell(doc, dialect, data_start, CellMove::Cols(n));
+                    }
+                    // The keys go back to the table.
+                    if esc || enter || tab {
+                        resp.request_focus();
+                    }
+                }
+            }
+            None => commit_edit(doc, dialect, &ed),
+        }
+    }
+
     // Clicks in the body: a click puts the caret in the cell, a double click opens it in the
     // text view.
     if let Some(pos) = resp
@@ -1455,8 +1535,9 @@ fn handle_wheel(ui: &mut Ui, doc: &mut Document, rh: f32, env: &mut TableEnv) {
     }
 }
 
-/// The arrow keys and paging move the caret from cell to cell; with Ctrl they scroll. Also undo
-/// / redo and the column selection keys. Returns true for Delete.
+/// The arrow keys and paging move the caret from cell to cell; with Ctrl they scroll. Enter
+/// edits the caret's cell, and typing replaces its value. Also undo / redo and the column
+/// selection keys. Returns true for Delete.
 fn handle_keys(
     ui: &mut Ui,
     doc: &mut Document,
@@ -1468,20 +1549,33 @@ fn handle_keys(
     let page = n_rows.saturating_sub(2).max(1) as i64;
     let events = ui.input(|i| i.events.clone());
     let mut delete = false;
+    let mut typed = String::new();
     for ev in events {
-        let Event::Key {
-            key,
-            pressed: true,
-            modifiers: m,
-            ..
-        } = ev
-        else {
-            continue;
+        let (key, m) = match ev {
+            Event::Text(t) => {
+                typed.push_str(&t);
+                continue;
+            }
+            Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } => (key, modifiers),
+            _ => continue,
         };
         if m.alt {
             continue;
         }
         let ctrl = m.command;
+        if key == Key::Enter && !ctrl && !m.shift {
+            // The Enter that opened the field must not close it in the same frame.
+            if start_edit(doc, d, data_start, None) {
+                ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter));
+                return false;
+            }
+            continue;
+        }
         match key {
             Key::Z if ctrl && m.shift => doc.redo(),
             Key::Z if ctrl => doc.undo(),
@@ -1511,7 +1605,79 @@ fn handle_keys(
             _ => {}
         }
     }
+    // Typing over a cell edits it with what was typed; the field must not get it again.
+    if !typed.is_empty() && start_edit(doc, d, data_start, Some(typed)) {
+        ui.input_mut(|i| i.events.retain(|e| !matches!(e, Event::Text(_))));
+    }
     delete
+}
+
+/// Opens the caret's cell for editing, with `typed` in place of its value when given. A
+/// read-only document, a caret outside the data rows or a row not read yet open nothing. A
+/// value with line breaks, or a row of 64 KB or more, opens in the text view instead.
+fn start_edit(doc: &mut Document, d: Dialect, data_start: u64, typed: Option<String>) -> bool {
+    let len = doc.buf.len();
+    let caret = doc.view.caret;
+    if !doc.editable() || caret < data_start || data_start >= len {
+        return false;
+    }
+    let idx = record_index(doc);
+    let Ok(row) = table_rows(&doc.buf, &idx).row_at(caret.min(len - 1)) else {
+        return false;
+    };
+    let Some(line) = read_line(doc, d, row) else {
+        return false;
+    };
+    let Some(col) = line.field_at(caret) else {
+        return false;
+    };
+    let f = line.fields[col].clone();
+    let raw = &line.bytes[f.clone()];
+    let codec = doc.buf.codec;
+    let value = csv::field_value(&codec, d, raw);
+    if value.contains(['\n', '\r']) || line.bytes.len() >= 64 * 1024 {
+        doc.table = false;
+        doc.view.center();
+        return true;
+    }
+    let quoted = codec
+        .decode_lossy(raw)
+        .trim_start()
+        .starts_with(d.quote as char);
+    doc.table_state.editing = Some(CellEdit {
+        range: line.base + f.start as u64..line.base + f.end as u64,
+        version: doc.version,
+        col,
+        row_start: row.start,
+        text: typed.unwrap_or_else(|| value.clone()),
+        original: value,
+        quoted,
+        focus: true,
+    });
+    true
+}
+
+/// Writes an edited cell's text into the document as one undoable edit, in quotes when the
+/// field was quoted or the text needs them, and leaves the caret at the cell's start. Nothing
+/// changes when the text is the same or the document changed meanwhile.
+fn commit_edit(doc: &mut Document, d: Dialect, ed: &CellEdit) {
+    if ed.version != doc.version || ed.text == ed.original {
+        return;
+    }
+    let q = d.quote as char;
+    let field = if ed.quoted {
+        format!("{q}{}{q}", ed.text.replace(q, &format!("{q}{q}")))
+    } else {
+        csv::quote_field(&ed.text, d)
+    };
+    let bytes = doc.buf.codec.encode(&field);
+    doc.edit(
+        ed.range.clone(),
+        &bytes,
+        crate::app::document::EditKind::Other,
+    );
+    doc.table_state.keep_layout();
+    doc.set_caret(ed.range.start, false);
 }
 
 /// Where the keys move the caret in the table.

@@ -248,7 +248,11 @@ keyboard shortcuts.
   read that far, rows there are lines. The first row is a pinned header, numbers align right, columns fit their content
   (drag a header border to resize, double-click it to fit again). Like the text view it reads
   only the rows on screen, so a 10 GB CSV scrolls as fast as a small one. Click a cell to put
-  the caret there, double-click it to edit it in the text view. The arrow keys, Home / End,
+  the caret there, double-click it to edit it in the text view. **Enter edits the cell in
+  place** (typing over it replaces its value): Enter saves and goes down, Tab / Shift+Tab save
+  and go right / left, Escape cancels, a click elsewhere saves. Each saved cell is one undoable
+  edit; a quoted field stays quoted, and a value that needs quotes gets them. A value with line
+  breaks opens in the text view. The arrow keys, Home / End,
   PageUp / PageDown and Ctrl+Home / Ctrl+End move the caret from cell to cell and the table
   follows it (up and down keep the column through shorter rows); with Ctrl the arrows scroll
   without moving it.

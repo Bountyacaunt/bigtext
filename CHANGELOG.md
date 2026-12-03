@@ -7,6 +7,13 @@ All notable changes to BigText. Each release on
 
 ### Added
 
+- **Edit a table cell in place**: in the table view Enter opens the caret's cell in a text field
+  over it, and typing over a cell replaces its value. Enter saves and goes down, Tab and
+  Shift+Tab save and go right and left, Escape cancels, and a click elsewhere saves. Each
+  saved cell is one undoable edit; a quoted field stays quoted, and a value with the delimiter,
+  a quote or spaces at its ends is quoted. A value with line breaks opens in the text view, as
+  a double click does (suggested in discussion #19).
+
 - **Match counter in the find bar**: "3 of 1,204" next to the find field shows how many
   matches the whole file has and which one Find next or previous selected. The first Find next
   with a pattern starts the count on a worker, about as fast as Find All (4 GB a second on
