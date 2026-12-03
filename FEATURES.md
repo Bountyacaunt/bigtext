@@ -395,8 +395,9 @@ keyboard shortcuts.
   ignored (`bigtext-cli jsondiff`).
 - **Tables find their header**: Excel's `sep=;` line, comment and title lines before the table
   are skipped (and kept as they are by sorting and other rewrites), and a table of numbers is
-  shown without a header row. The toolbar's **Table…** menu sets the lines to skip and the quote
-  (`"` or `'`).
+  shown without a header row. A header with one field more or less than the rows (rows that end
+  with a delimiter, a column more or less) is still the header, not a title. The toolbar's
+  **Table…** menu sets the lines to skip and the quote (`"` or `'`).
 - **Freeze and hide columns** in tables (a header's right-click menu): frozen columns stay on the
   left while the rest scroll; hidden ones leave the view, not the file.
 - **Join tables** (File → Join tables…): the rows of one table with the matching rows of another,

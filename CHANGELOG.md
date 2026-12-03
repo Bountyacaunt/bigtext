@@ -3,6 +3,16 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Fixed
+
+- A table whose header has one field more or less than its rows shows that header. Rows that end
+  with a delimiter (`"a","b",`), or a header that names a column more or less than the rows hold,
+  made BigText take the header for a title before the table: it was hidden and the first data
+  row became the header. This holds for the table view and for `bigtext-cli csv`, `convert` and
+  `validate` (which now reports the rows' other field count).
+
 ## 0.16.3 — 2026-12-02
 
 ### Fixed

@@ -349,6 +349,10 @@ pub fn detect_table(
         {
             if (from..k).all(preamble) {
                 skip = k;
+                let rows: Vec<&[u8]> = lines[k..].iter().map(|l| l.1).collect();
+                if k > from && header_above(codec, d, lines[k - 1].1, &rows, modal) {
+                    skip = k - 1;
+                }
             }
         }
     }
@@ -386,6 +390,114 @@ pub fn detect_table(
         header,
         skip,
     }
+}
+
+/// What a cell of the sample holds, for telling a header row from the rows under it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum CellKind {
+    Empty,
+    Number,
+    /// Text in quotes.
+    Quoted,
+    Text,
+}
+
+fn cell_kinds(
+    codec: &Codec,
+    d: Dialect,
+    l: &[u8],
+    fields: &mut Vec<Range<usize>>,
+) -> Vec<CellKind> {
+    split_fields(codec, d, l, fields);
+    fields
+        .iter()
+        .map(|f| {
+            let raw = &l[f.clone()];
+            let v = field_value(codec, d, raw);
+            if v.trim().is_empty() {
+                CellKind::Empty
+            } else if parse_number(&v).is_some() {
+                CellKind::Number
+            } else if codec
+                .decode_lossy(raw)
+                .trim_start()
+                .starts_with(d.quote as char)
+            {
+                CellKind::Quoted
+            } else {
+                CellKind::Text
+            }
+        })
+        .collect()
+}
+
+/// Whether `above`, the line just over the first `rows` of the table (each with `modal`
+/// fields), is still their header although its field count is one off. It is when it holds two
+/// or more names (no empty cell, no number, not a `#` comment) and
+/// - the rows end with a delimiter that it lacks (their last field is empty), or it ends with
+///   one that they lack;
+/// - or it names a column more or less than they hold, and the first row looks like the rows
+///   under it but not like `above`: a number or quoted text where `above` has a plain name.
+///
+/// Otherwise the line is taken for a title before the table, as any line with another field
+/// count is.
+fn header_above(codec: &Codec, d: Dialect, above: &[u8], rows: &[&[u8]], modal: usize) -> bool {
+    if codec.decode_lossy(above).trim_start().starts_with('#') {
+        return false;
+    }
+    let mut fields = Vec::new();
+    let mut names = cell_kinds(codec, d, above, &mut fields);
+    let trailing_delim = names.len() == modal + 1 && names.last() == Some(&CellKind::Empty);
+    if trailing_delim {
+        names.pop();
+    }
+    if names.len() < 2
+        || names.len().abs_diff(modal) > 1
+        || names
+            .iter()
+            .any(|k| matches!(k, CellKind::Empty | CellKind::Number))
+    {
+        return false;
+    }
+    if trailing_delim {
+        return true;
+    }
+    let rows: Vec<Vec<CellKind>> = rows
+        .iter()
+        .take(50)
+        .map(|r| cell_kinds(codec, d, r, &mut fields))
+        .filter(|r| r.len() == modal)
+        .collect();
+    if rows.len() < 3 {
+        return false;
+    }
+    if names.len() + 1 == modal {
+        let empty_last = rows
+            .iter()
+            .filter(|r| r.last() == Some(&CellKind::Empty))
+            .count();
+        if empty_last * 10 >= rows.len() * 8 {
+            return true;
+        }
+    }
+    // The kind most of the rows under the first one hold in each column (empty cells aside).
+    let usual = |c: usize| {
+        let mut tally: HashMap<CellKind, usize> = HashMap::new();
+        for r in &rows[1..] {
+            if r[c] != CellKind::Empty {
+                *tally.entry(r[c]).or_default() += 1;
+            }
+        }
+        tally.into_iter().max_by_key(|&(_, n)| n).map(|(k, _)| k)
+    };
+    let first = &rows[0];
+    let like_rows =
+        (0..modal).all(|c| first[c] == CellKind::Empty || usual(c).is_none_or(|k| k == first[c]));
+    let unlike_above = names
+        .iter()
+        .zip(first)
+        .any(|(&a, &f)| f != CellKind::Empty && f != a);
+    like_rows && unlike_above
 }
 
 /// How a scan over the document ended.
@@ -1864,6 +1976,55 @@ mod tests {
         assert!(g("id,qty\n1,2\n3,4\n").header);
         // A ragged first data row is not taken for a preamble.
         assert_eq!(g("a,b,c\n1,2,3\n4,5,6\n7,8,9\n").skip, 0);
+    }
+
+    #[test]
+    fn header_with_one_field_more_or_less() {
+        let c = Codec::utf8();
+        let g = |s: &str| {
+            let t = detect_table(&c, s.as_bytes(), true, b',', 0);
+            (t.skip, t.header)
+        };
+        let rows = "\"2026-12-01 10:00:00\",\"INFO\",\"started\"\n\
+                    \"2026-12-01 10:00:01\",\"WARN\",\"slow, retry\"\n\
+                    \"2026-12-01 10:00:02\",\"ERROR\",\"failed\"\n";
+        // Quoted rows under a plain header: the same count, a delimiter more at its end, a
+        // column more or less.
+        for head in [
+            "Time,Level,Message",
+            "Time,Level,Message,",
+            "Time,Level,Message,Extra",
+            "Time,Level",
+        ] {
+            assert_eq!(g(&format!("{head}\n{rows}")), (0, true), "{head}");
+        }
+        // Rows that end with a delimiter the header lacks.
+        let t = "Time,Level,Message\n\
+                 \"2026-12-01 10:00:00\",\"INFO\",\"started\",\n\
+                 \"2026-12-01 10:00:01\",\"WARN\",\"slow\",\n\
+                 \"2026-12-01 10:00:02\",\"ERROR\",\"x\",\n";
+        assert_eq!(g(t), (0, true));
+        assert_eq!(
+            g("id,city,qty\n1,Paris,3,\n2,Rome,4,\n3,Oslo,5,\n"),
+            (0, true)
+        );
+        // A plain header with a column more over numbers.
+        assert_eq!(g("id,qty,note\n1,2\n3,4\n5,6\n"), (0, true));
+        // Still titles: one name, a number in it, a comment, or rows that look like it.
+        let table = "id,city,qty\n1,Paris,3\n2,Rome,4\n3,Oslo,5\n";
+        for title in [
+            "Sales report",
+            "Sales report, 2024",
+            "# city, qty",
+            "Sales, Q1",
+        ] {
+            assert_eq!(g(&format!("{title}\n{table}")), (1, true), "{title}");
+        }
+        let plain = "name,city\nann,Paris\nbob,Rome\ncid,Oslo\n";
+        assert_eq!(g(&format!("Our, people, list\n{plain}")), (1, true));
+        // Under a sep= line, the header is found the same way.
+        let t = format!("sep=,\nTime,Level,Message,Extra\n{rows}");
+        assert_eq!(g(&t), (1, true));
     }
 
     #[test]
