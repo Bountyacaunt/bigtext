@@ -22,6 +22,7 @@ fn agent() -> ureq::Agent {
         .user_agent(format!("BigText/{}", env!("CARGO_PKG_VERSION")))
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_per_read(Some(Duration::from_secs(60)))
+        .proxy(crate::net_proxy::proxy())
         .build()
         .new_agent()
 }

@@ -12,6 +12,12 @@ All notable changes to BigText. Each release on
   made BigText take the header for a title before the table: it was hidden and the first data
   row became the header. This holds for the table view and for `bigtext-cli csv`, `convert` and
   `validate` (which now reports the rows' other field count).
+- **Update now**, the update check and files opened from `https://` or `s3://` go through the
+  system's proxy: on Windows the one in Settings → Network & internet → Proxy, on macOS the one
+  in the network settings. VPN and proxy programs (Clash, v2rayN and the like) set it, and
+  BigText connected directly, so where GitHub's download server is slow or blocked without the
+  proxy, the update failed (an update failing behind a VPN was reported in discussion #19).
+  `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY` still come first, and SOCKS5 proxies work now too.
 
 ## 0.16.3 — 2026-12-02
 

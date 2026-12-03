@@ -42,6 +42,7 @@ pub mod logformat;
 pub mod loglevel;
 pub mod logsources;
 pub mod merge;
+pub mod net_proxy;
 pub mod patch;
 pub mod patterns;
 pub mod pipe;

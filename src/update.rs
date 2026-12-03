@@ -166,6 +166,7 @@ fn agent() -> ureq::Agent {
         .timeout_connect(Some(Duration::from_secs(15)))
         // A stalled connection fails instead of hanging; a slow download that moves is fine.
         .timeout_per_read(Some(Duration::from_secs(30)))
+        .proxy(crate::net_proxy::proxy())
         .build()
         .new_agent()
 }
