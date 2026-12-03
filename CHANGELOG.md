@@ -5,6 +5,12 @@ All notable changes to BigText. Each release on
 
 ## Unreleased
 
+### Changed
+
+- **Ctrl+F** selects the text in the find field: the old pattern, or the selected text it has
+  just put there. Typing a new pattern replaces it instead of adding to it (suggested in
+  discussion #20).
+
 ### Fixed
 
 - A table whose header has one field more or less than its rows shows that header. Rows that end

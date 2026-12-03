@@ -1598,6 +1598,41 @@ impl SelfTest {
             }),
         );
         s(
+            "search: Ctrl+F selects the pattern, so typing replaces it",
+            Box::new(|app, c| {
+                if c.first() {
+                    // Nothing selected in the text: the old pattern stays, selected.
+                    let p = pos(app, 0, 0.0);
+                    c.click(p, NONE);
+                    c.key(Key::F, CTRL);
+                    c.push(vec![], NONE);
+                    c.typed("bar");
+                    return Step::Wait;
+                }
+                if c.mark == 0 {
+                    if app.search.query.pattern != "bar" {
+                        return Step::Fail(format!("old pattern {:?}", app.search.query.pattern));
+                    }
+                    // Selected text goes into the field (with the field focused too), selected.
+                    doc(app).select(51, 54);
+                    c.key(Key::F, CTRL);
+                    c.push(vec![], NONE);
+                    c.mark = 1;
+                    return Step::Wait;
+                }
+                if c.mark == 1 {
+                    if app.search.query.pattern != "foo" {
+                        return Step::Fail(format!("selection {:?}", app.search.query.pattern));
+                    }
+                    c.typed("x");
+                    c.mark = 2;
+                    return Step::Wait;
+                }
+                let p = std::mem::replace(&mut app.search.query.pattern, "foo".into());
+                check(p == "x", format!("typed over the selection {p:?}"))
+            }),
+        );
+        s(
             "search: Find All lists both matches",
             Box::new(|app, c| {
                 if c.first() {

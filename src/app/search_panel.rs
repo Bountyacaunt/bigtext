@@ -507,7 +507,10 @@ impl BigTextApp {
             ui.label(tr("Find"));
             let r = ui.add(TextEdit::singleline(&mut self.search.query.pattern).desired_width(320.0).hint_text(tr("text or regex")).font(egui::TextStyle::Monospace));
             if self.search.focus_find {
+                // Ctrl+F selects the pattern (the old one, or the selection just put there), so
+                // typing replaces it.
                 r.request_focus();
+                select_all(ui.ctx(), r.id, &self.search.query.pattern);
                 self.search.focus_find = false;
             }
             if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
@@ -930,6 +933,18 @@ impl BigTextApp {
         self.occurrences = Some((text, codec, m.clone()));
         m
     }
+}
+
+/// Selects all of `text` in the text field `id` (from the next frame it is drawn).
+pub(super) fn select_all(ctx: &egui::Context, id: egui::Id, text: &str) {
+    let mut state = TextEdit::load_state(ctx, id).unwrap_or_default();
+    state
+        .cursor
+        .set_char_range(Some(egui::text::CCursorRange::two(
+            egui::text::CCursor::new(0),
+            egui::text::CCursor::new(text.chars().count()),
+        )));
+    state.store(ctx, id);
 }
 
 /// A regex error without blank lines and the generic first line, its indentation removed

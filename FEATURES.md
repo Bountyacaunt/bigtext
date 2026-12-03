@@ -89,6 +89,8 @@ keyboard shortcuts.
   between its first and last line (**Δt**).
 - **Search history**: the ▾ button next to the find field, or Up/Down inside it, brings back
   recent patterns (kept across sessions).
+- **Ctrl+F** puts selected text (one line, up to 256 bytes) into the find field and selects
+  what the field holds, so typing a new pattern replaces the old one.
 - **Replace** (Ctrl+H): replace current / replace all with `$1`, `${name}`, `\n`, `\t`. Up to
   50,000 matches are applied as one undoable piece-table edit; beyond that the result is
   streamed to a temp file and swapped in atomically (optional `.bak`), with bounded memory and
