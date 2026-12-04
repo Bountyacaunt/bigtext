@@ -15,6 +15,8 @@ pub mod fake;
 pub mod http;
 pub mod keys;
 pub mod openai;
+pub mod profile;
+pub mod tools;
 
 use crate::jobs::CancelToken;
 use chat::{Event, Reply, Request};
