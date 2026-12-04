@@ -233,6 +233,17 @@ requested by the user or the person installing or operating it.
   applies to these requests.
 - **Remote files**: **Open remote file or URL…** connects only to the server or address you
   type, with your own `ssh` and keys for SSH.
+- **AI assistant**: off, and sends nothing, until you choose a provider in **AI → AI
+  settings…**. Then a request you type in **Ask BigText** goes to that provider with a short
+  profile of the open file (its kind, size, format and first lines) and the short results of the
+  steps BigText runs on your computer (counts and at most 20 lines each); the file itself is
+  never sent. Before lines go to a cloud provider they pass through the same redaction as
+  **Share safely** (tokens, keys, passwords, cookies, e-mail addresses and, if you choose, IP
+  addresses); one question sends at most 16 KB of file text (you can change it); and BigText
+  shows what it will send before the first request to each provider. With a server on your own
+  computer (Ollama, LM Studio, llama.cpp or vLLM on `localhost`) nothing leaves it. API keys
+  stay in the system keychain (in portable mode, an encrypted file), never in the settings. The
+  provider's own privacy policy applies to what you send it.
 - BigText collects no telemetry, usage statistics or crash reports.
 
 ## Author

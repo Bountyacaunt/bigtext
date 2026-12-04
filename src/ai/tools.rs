@@ -938,16 +938,17 @@ pub fn parse(name: &str, input: &Value) -> Result<Call, String> {
                 Some(Value::Array(v)) => {
                     for x in v {
                         let s = x.as_str().unwrap_or_default().to_ascii_uppercase();
-                        let l =
-                            match s.as_str() {
-                                "ERROR" | "ERR" | "FATAL" | "CRITICAL" => Level::Error,
-                                "WARN" | "WARNING" => Level::Warn,
-                                "INFO" => Level::Info,
-                                "DEBUG" | "TRACE" => Level::Debug,
-                                _ => return Err(format!(
+                        let l = match s.as_str() {
+                            "ERROR" | "ERR" | "FATAL" | "CRITICAL" => Level::Error,
+                            "WARN" | "WARNING" => Level::Warn,
+                            "INFO" => Level::Info,
+                            "DEBUG" | "TRACE" => Level::Debug,
+                            _ => {
+                                return Err(format!(
                                     "unknown level {x}; the levels are error, warn, info, debug"
-                                )),
-                            };
+                                ))
+                            }
+                        };
                         if !levels.contains(l) {
                             levels = levels.toggled(l);
                         }

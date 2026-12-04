@@ -9,13 +9,16 @@
 //! - [`http`]: requests, errors, retries and streamed answers;
 //! - [`fake`]: a scripted server for tests and the self-test.
 
+pub mod agent;
 pub mod anthropic;
 pub mod chat;
 pub mod fake;
 pub mod http;
 pub mod keys;
 pub mod openai;
+pub mod privacy;
 pub mod profile;
+pub mod prompt;
 pub mod tools;
 
 use crate::jobs::CancelToken;
