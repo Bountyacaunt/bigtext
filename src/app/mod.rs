@@ -3035,8 +3035,11 @@ impl eframe::App for BigTextApp {
         }
         for a in actions {
             match a {
+                // Esc that the text had no use for closes the find bar, then leaves zen mode.
                 text_view::ViewAction::Escape => {
-                    if self.settings.zen {
+                    if self.search.open {
+                        self.search.open = false;
+                    } else if self.settings.zen {
                         self.settings.zen = false;
                     }
                 }

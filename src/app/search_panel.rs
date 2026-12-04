@@ -513,7 +513,7 @@ impl BigTextApp {
                 do_next = Some(!ui.input(|i| i.modifiers.shift));
                 r.request_focus();
             }
-            if r.has_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
+            if escaped(ui, &r) {
                 do_close = true;
             }
             if let Some((text, tip)) = self.match_counter() {
@@ -610,12 +610,15 @@ impl BigTextApp {
         if self.search.replace_open {
             ui.horizontal(|ui| {
                 ui.label(tr("Replace"));
-                ui.add(
+                let r = ui.add(
                     TextEdit::singleline(&mut self.search.replace_with)
                         .desired_width(320.0)
                         .hint_text("$1, ${name}, \\n, \\t")
                         .font(egui::TextStyle::Monospace),
                 );
+                if escaped(ui, &r) {
+                    do_close = true;
+                }
                 if ui.button(tr("Replace")).clicked() {
                     do_replace = true;
                 }
@@ -932,6 +935,14 @@ impl BigTextApp {
         self.occurrences = Some((text, codec, m.clone()));
         m
     }
+}
+
+/// Whether Escape was pressed in the find bar's field `r`; the key is used up, so the text view
+/// that gets the focus back keeps its selection. egui takes the focus away on Escape before the
+/// field is drawn, so a field that has just lost it is where Escape was pressed.
+fn escaped(ui: &egui::Ui, r: &egui::Response) -> bool {
+    (r.has_focus() || r.lost_focus())
+        && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape))
 }
 
 /// Selects all of `text` in the text field `id` (from the next frame it is drawn).

@@ -3,6 +3,19 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Fixed
+
+- With word wrap off, a selection dragged past the right or left edge of the text scrolls the
+  text that way while the button is held, faster the farther out the pointer goes; Alt+drag
+  does too. Before, the view stayed put while the selection went on past the edge, out of
+  sight (issue #21).
+- **Esc** closes the find bar again. Pressed in the find or replace field, it closes the bar and
+  the text keeps its selection; in the text, an Esc with no selection or extra cursors to drop
+  closes the bar (then zen mode). Before, Esc only took the focus out of the field, and the bar
+  closed only with its × button (suggested in discussion #20).
+
 ## 0.17.0 — 2026-12-03
 
 ### Added

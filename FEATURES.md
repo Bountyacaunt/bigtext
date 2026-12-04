@@ -90,7 +90,9 @@ keyboard shortcuts.
 - **Search history**: the ▾ button next to the find field, or Up/Down inside it, brings back
   recent patterns (kept across sessions).
 - **Ctrl+F** puts selected text (one line, up to 256 bytes) into the find field and selects
-  what the field holds, so typing a new pattern replaces the old one.
+  what the field holds, so typing a new pattern replaces the old one. **Esc** in the find or
+  replace field closes the find bar and keeps the selection; in the text, an Esc with no
+  selection or extra cursors to drop closes it.
 - **Match counter**: next to the find field, "3 of 1,204" — how many matches the whole file has
   and which one Find next / previous selected ("? of 1,204" when the selection is not one of
   them). Find next starts the count on a worker (about as fast as Find All, cancelled by a new

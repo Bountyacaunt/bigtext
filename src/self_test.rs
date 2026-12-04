@@ -1633,6 +1633,57 @@ impl SelfTest {
             }),
         );
         s(
+            "search: Esc in the find field closes the bar; in the text, after the selection",
+            Box::new(|app, c| {
+                if c.first() {
+                    let p = pos(app, 0, 0.0);
+                    c.click(p, NONE);
+                    c.push(vec![], NONE);
+                    return Step::Wait;
+                }
+                match c.mark {
+                    0 => {
+                        // The field has the focus after Ctrl+F; Esc there keeps the selection.
+                        doc(app).select(51, 54);
+                        c.key(Key::F, CTRL);
+                        c.push(vec![], NONE);
+                        c.key(Key::Escape, NONE);
+                        c.mark = 1;
+                        Step::Wait
+                    }
+                    1 => {
+                        let (open, sel) = (app.search.open, doc(app).selection());
+                        if open || sel != (51, 54) {
+                            return Step::Fail(format!(
+                                "Esc in the field: bar open {open}, selection {sel:?}"
+                            ));
+                        }
+                        // In the text the first Esc drops the selection, the second closes the bar.
+                        app.search.open = true;
+                        c.key(Key::Escape, NONE);
+                        c.mark = 2;
+                        Step::Wait
+                    }
+                    2 => {
+                        let (open, sel) = (app.search.open, doc(app).selection());
+                        if !open || sel.0 != sel.1 {
+                            return Step::Fail(format!(
+                                "first Esc in the text: bar open {open}, selection {sel:?}"
+                            ));
+                        }
+                        c.key(Key::Escape, NONE);
+                        c.mark = 3;
+                        Step::Wait
+                    }
+                    _ => {
+                        let open = app.search.open;
+                        app.search.open = true;
+                        check(!open, "the second Esc in the text left the find bar open")
+                    }
+                }
+            }),
+        );
+        s(
             "search: the find bar counts the matches and numbers the one found (also from Find All)",
             Box::new(|app, c| {
                 if c.first() {

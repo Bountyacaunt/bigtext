@@ -27,7 +27,7 @@ pub const SYNC_COPY_MAX: u64 = 4 * 1024 * 1024;
 pub enum ViewAction {
     /// Copy (or cut) a selection too large for the UI thread.
     CopyLarge { cut: bool, len: u64 },
-    /// Esc with nothing to collapse (it leaves zen mode).
+    /// Esc with nothing to collapse (it closes the find bar, or leaves zen mode).
     Escape,
 }
 
