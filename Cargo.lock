@@ -404,6 +404,7 @@ dependencies = [
  "regex-automata",
  "regex-syntax",
  "rfd",
+ "ring",
  "ruzstd",
  "serde",
  "serde_json",

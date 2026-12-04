@@ -56,6 +56,8 @@ ureq = { version = "3.5", features = ["socks-proxy"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
+# The encrypted file for AI provider keys in portable mode (already built for TLS).
+ring = { version = "0.17", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs", "deflate64", "bzip2", "lzma", "xz"] }
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
@@ -72,8 +74,8 @@ unicode-segmentation = "1.12"
 [target.'cfg(windows)'.dependencies]
 # Moving files to the Recycle Bin (SHFileOperationW); alert notifications from a
 # notification-area icon (Shell_NotifyIconW) and the warning sound; the system proxy
-# (RegGetValueW).
-windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_Foundation", "Win32_Globalization", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_Diagnostics_Debug", "Win32_Graphics_Gdi", "Win32_System_Registry"] }
+# (RegGetValueW); AI provider keys in the Credential Manager (CredWriteW).
+windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_Foundation", "Win32_Globalization", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_Diagnostics_Debug", "Win32_Graphics_Gdi", "Win32_System_Registry", "Win32_Security_Credentials"] }
 
 [target.'cfg(unix)'.dependencies]
 # Free disk space (statvfs).

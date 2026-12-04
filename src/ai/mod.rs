@@ -13,6 +13,7 @@ pub mod anthropic;
 pub mod chat;
 pub mod fake;
 pub mod http;
+pub mod keys;
 pub mod openai;
 
 use crate::jobs::CancelToken;
