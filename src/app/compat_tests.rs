@@ -367,6 +367,7 @@ fn assert_same(a: &Persisted, b: &Persisted) {
         folder,
         folder_open,
         folder_expanded,
+        ai,
     );
 }
 

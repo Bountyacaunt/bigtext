@@ -118,6 +118,8 @@ pub struct Persisted {
     pub folder_open: Option<bool>,
     /// The side bar's expanded folders.
     pub folder_expanded: Vec<PathBuf>,
+    /// AI → AI settings: the `ai_*` lines as they are (see `ai_settings::AiConfig`).
+    pub ai: Vec<String>,
 }
 
 /// What BigText remembers about a file, put back when it opens again.
@@ -488,6 +490,7 @@ pub(super) fn parse(text: &str) -> Persisted {
             "folder" => p.folder = Some(PathBuf::from(v)).filter(|f| !f.as_os_str().is_empty()),
             "folder_open" => p.folder_open = Some(v == "1"),
             "folder_expand" => p.folder_expanded.push(PathBuf::from(v)),
+            k if k.starts_with("ai_") => p.ai.push(format!("{k}={v}")),
             _ => {}
         }
     }
@@ -584,6 +587,10 @@ pub(super) fn serialize(p: &Persisted) -> String {
         for x in &p.folder_expanded {
             s.push_str(&format!("folder_expand={}\n", x.display()));
         }
+    }
+    for l in p.ai.iter().filter(|l| !l.contains(['\n', '\r'])) {
+        s.push_str(l);
+        s.push('\n');
     }
     if let Some(d) = p.update_check {
         s.push_str(&format!("update_check={}\n", b(d)));
@@ -1164,6 +1171,7 @@ impl BigTextApp {
                 .map(|p| PathBuf::from(file::display_path(p)))
                 .collect(),
             saved: self.settings.saved.clone(),
+            ai: self.ai.cfg.to_lines(),
             show_ws: Some(self.settings.show_ws),
             show_ws_code: Some(self.settings.show_ws_code),
             code_theme: Some(self.settings.code_theme),
@@ -2234,6 +2242,11 @@ mod tests {
             folder_expanded: vec![
                 PathBuf::from(r"D:\projects\app\src"),
                 PathBuf::from(r"D:\projects\app\logs|old"),
+            ],
+            ai: vec![
+                "ai_provider=ollama".into(),
+                "ai_conf=ollama|0|qwen3:8b|http://localhost:11434/v1".into(),
+                "ai_hist=find all errors".into(),
             ],
             show_ws: Some(true),
             show_ws_code: Some(false),

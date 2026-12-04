@@ -142,6 +142,7 @@ Network and removable drives (and, on Linux, spinning disks) always use one thre
 | Ctrl+Shift+J | JSON structure |
 | Ctrl+Shift+C | Copy file:line |
 | Ctrl+Shift+P | Command palette |
+| Ctrl+K | Ask BigText: the AI assistant (set up in AI → AI settings…) |
 | Alt+Left / Alt+Right | Back to where the caret jumped from / forward again (also the mouse's side buttons) |
 | Ctrl+G / Ctrl+Shift+G | Go to line / go to byte offset (decimal or `0x` hex; also `50%`, `+100` / `-100` from the caret, `$-100` from the end) |
 | Ctrl+Shift+T | Go to time (first log line at or after a timestamp) |

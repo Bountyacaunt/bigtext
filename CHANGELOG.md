@@ -3,6 +3,33 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Added
+
+- **Ask BigText** (**AI → Ask BigText…**, Ctrl+K): an optional AI assistant for reading,
+  searching and editing the open file in your own words. It never reads the file: a request such
+  as "find all errors" becomes BigText's own steps (the level filter, Find All with a regular
+  expression it writes, a field query, the time histogram, message patterns, the lines around a
+  line…), which run on your computer and show their results where they always appear; the model
+  gets only the file's first lines and the steps' short results (counts and at most 20 lines
+  each), so a 50 GB file costs as little as a small one. Steps that only read run without
+  asking (with a cloud provider once you allow it); a change to the file (Replace All, deleting
+  lines, replacing a few lines) is shown with a preview and made only when you click **Apply**,
+  and Undo takes it back. Answers link to the lines they mention. A question may take up to 8
+  steps, so it can investigate ("when did the errors start?"), or one step for small models.
+- **AI → AI settings…**: providers through their own API: Anthropic (Claude) natively, and
+  OpenAI, Google Gemini, Mistral, DeepSeek, xAI, Groq, OpenRouter, Qwen, Kimi and GLM, or a model
+  on your own computer with Ollama, LM Studio, llama.cpp or vLLM, through the OpenAI-compatible
+  API; models are listed from the provider, and **Test connection** checks that the model can
+  call tools (otherwise it plans one step as JSON). Off until you choose a provider; nothing is
+  sent before. Keys stay in the system keychain (Windows Credential Manager, the macOS keychain,
+  the Secret Service) or, in portable mode, in an encrypted file that moves with the copy,
+  optionally locked with a passphrase; a key in the provider's environment variable works too.
+  Lines sent to a cloud provider pass through Share safely's redaction first, one question sends
+  at most 16 KB of file text (adjustable), BigText shows what it will send before the first
+  request to each provider, and a journal of what was sent is kept only if you turn it on.
+
 ## 0.18.0 — 2026-12-04
 
 ### Added

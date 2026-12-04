@@ -535,6 +535,45 @@ keyboard shortcuts.
   otherwise through the system's proxy, which VPN and proxy programs set: on Windows
   Settings → Network & internet → Proxy (its exceptions too), on macOS the network settings.
   HTTP and SOCKS5 proxies work; an automatic configuration script (PAC) is not read.
+- **Ask BigText** (**AI → Ask BigText…**, Ctrl+K), optional and off until set up: ask about
+  the open file in your own words and an AI model plans BigText's own steps, which run on your
+  computer. The model never reads the file; it gets the file's profile (kind, size, encoding,
+  log format and columns, levels, first and last time, CSV header or JSON keys, the first 12
+  lines) and each step's short result (counts and at most 20 lines of 200 characters), so the
+  cost of a question does not grow with the file. The steps: Find All (with a regular
+  expression the model writes, checked by BigText's engine first: one that does not compile goes
+  back to the model with the error), count, filter lines (with context), field queries, the log
+  level filter (lines per level counted in one pass), a time range, the time histogram, message
+  patterns, the top values of a field, reading lines or the lines around one, time gaps and the
+  selection; highlights, bookmarks, saved searches and going to a line; and changes to the file
+  (Replace All, deleting the lines with a match, replacing a few lines), each shown with a
+  preview of the first changes and made only after **Apply** (Undo takes it back). Each step is
+  a card: its pattern can be changed before **Run**, how many of the first lines it matches is
+  shown, and **Show again** brings its result back. Steps that only read run without asking
+  with a local model, and with a cloud one once allowed. Answers are short, in the interface's
+  language, with clickable `L123` line links. A question may take up to 8 steps (an
+  investigation: histogram, patterns over a time range, the context of a line) or 1; the panel
+  shows the tokens used and, for Anthropic's models, the cost.
+- **AI providers** (**AI → AI settings…**): Anthropic's Messages API (Claude; Claude Opus 5.5 by
+  default, with prompt caching and a thinking effort to choose) and the OpenAI-compatible API
+  for OpenAI, Google Gemini, Mistral, DeepSeek, xAI, Groq, OpenRouter, Qwen (DashScope), Kimi
+  (Moonshot), GLM (Zhipu), any other compatible server, and models on your own computer
+  (Ollama, LM Studio, llama.cpp, vLLM). The address and model are editable and the model list
+  comes from the provider; **Test connection** checks the key and whether the model calls
+  tools; without tool calling the model plans one step as JSON, which small local models manage
+  more often. Answers stream and can be stopped; busy providers are retried after
+  `retry-after`. Keys: the provider's environment variable (`ANTHROPIC_API_KEY`,
+  `OPENAI_API_KEY`, … or `BIGTEXT_AI_KEY`), else the system keychain (Windows Credential
+  Manager, the macOS keychain, the Secret Service on Linux via `secret-tool`), else (portable
+  copies, computers without a keychain) `ai-keys.dat`, encrypted with ChaCha20-Poly1305 with a
+  key file or a passphrase; never the settings file. Privacy: lines sent to a cloud provider pass
+  through Share safely's redaction (IP addresses too if chosen; for a local model only if
+  chosen), one question sends at most 16 KB of file text (4–256 KB; past it results keep their
+  counts and lose their lines), the first request to each cloud provider is shown before it is
+  sent, a local journal of what was sent (`ai-sent.log`) is kept only if turned on, and a server
+  on `localhost` gets no proxy and counts as local. Log lines are treated as data, not
+  instructions: the model cannot change the file without your Apply, opens no links and runs no
+  commands.
 
 ## Known limitations
 

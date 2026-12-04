@@ -150,6 +150,9 @@ pub enum Cmd {
     ColourBlind,
     /// Interface scale, per cent.
     Scale(u16),
+    /// AI → Ask BigText.
+    AskAi,
+    AiSettings,
 }
 
 const fn key(m: Modifiers, k: Key) -> Option<KeyboardShortcut> {
@@ -180,7 +183,7 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 impl Cmd {
-    pub const ALL: [Cmd; 126] = [
+    pub const ALL: [Cmd; 128] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenFolder,
@@ -307,6 +310,8 @@ impl Cmd {
         Cmd::UnpackDir,
         Cmd::CheckUpdates,
         Cmd::About,
+        Cmd::AskAi,
+        Cmd::AiSettings,
     ];
 
     /// Every command, the text operations included.
@@ -476,6 +481,8 @@ impl Cmd {
             Cmd::CheckUpdates => "Check for updates…",
             Cmd::About => "About BigText",
             Cmd::UnpackDir => "Unpacked copies folder…",
+            Cmd::AskAi => "Ask BigText…",
+            Cmd::AiSettings => "AI settings…",
             Cmd::Text(op) => op.name(),
             Cmd::Theme(t) => t.label(),
             Cmd::CodeTheme(t) => t.label(),
@@ -584,6 +591,7 @@ impl Cmd {
             | Cmd::UnpackDir
             | Cmd::CheckUpdates
             | Cmd::About => "Help",
+            Cmd::AskAi | Cmd::AiSettings => "AI",
             _ => "View",
         }
     }
@@ -667,6 +675,7 @@ impl Cmd {
             Cmd::ZoomReset => key(CTRL, Key::Num0),
             Cmd::PerfOverlay => key(Modifiers::NONE, Key::F12),
             Cmd::Palette => key(CTRL_SHIFT, Key::P),
+            Cmd::AskAi => key(CTRL, Key::K),
             _ => None,
         }
     }
@@ -867,6 +876,8 @@ impl BigTextApp {
                 }
             }
             Cmd::Properties => self.open_properties(),
+            Cmd::AskAi => self.open_ask(),
+            Cmd::AiSettings => self.open_ai_settings(),
             Cmd::CompareBackup => {
                 if let Some(p) = self.docs.get(self.active).and_then(|d| d.path.as_deref()) {
                     let bak = bigtext::save::backup_path_for(p);
@@ -1289,6 +1300,17 @@ impl BigTextApp {
             if matches!(cmd, Cmd::NavBack | Cmd::NavForward) && ctx.input(|i| i.modifiers.shift) {
                 continue;
             }
+            // egui matches a shortcut with Shift held too: Ctrl+K must leave Ctrl+Shift+K to
+            // the text view's Delete line (the keys the text view handles itself).
+            if !k.modifiers.shift
+                && ctx.input(|i| i.modifiers.shift)
+                && Cmd::ALL.iter().filter(|c| c.fixed_key()).any(|c| {
+                    c.default_key()
+                        .is_some_and(|f| f.logical_key == k.logical_key && f.modifiers.shift)
+                })
+            {
+                continue;
+            }
             let hit = ctx.input_mut(|i| {
                 i.consume_shortcut(&k)
                     || (cmd == Cmd::ZoomIn
@@ -1562,6 +1584,11 @@ impl BigTextApp {
                     run = run.or(self.item(ui, c));
                 }
                 for c in [Cmd::ZoomIn, Cmd::ZoomOut, Cmd::ZoomReset, Cmd::PerfOverlay] {
+                    run = run.or(self.item(ui, c));
+                }
+            });
+            ui.menu_button(tr("AI"), |ui| {
+                for c in [Cmd::AskAi, Cmd::AiSettings] {
                     run = run.or(self.item(ui, c));
                 }
             });

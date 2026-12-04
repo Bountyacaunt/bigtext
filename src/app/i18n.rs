@@ -179,6 +179,8 @@ mod tests {
     const SOURCES: &[(&str, &str)] = sources![
         "app" / "mod.rs",
         "app" / "welcome.rs",
+        "app" / "ai_panel.rs",
+        "app" / "ai_settings.rs",
         "app" / "archive.rs",
         "app" / "column_chart.rs",
         "app" / "clipboard.rs",

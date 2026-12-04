@@ -262,6 +262,7 @@ fn setup_files(dir: &Path) -> std::io::Result<()> {
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir)?;
     std::fs::write(dir.join("edit.txt"), ORIGINAL)?;
+    std::fs::write(dir.join("ai.log"), LEVELS_LOG)?;
     std::fs::write(dir.join("ro.txt"), "read only content\n")?;
     let mut p = std::fs::metadata(dir.join("ro.txt"))?.permissions();
     p.set_readonly(true);
@@ -737,6 +738,23 @@ fn open_step(name: &'static str) -> StepFn {
             Step::Wait
         }
     })
+}
+
+/// The assistant set up with the fake model at `url` (a server on this computer, so steps that
+/// only read run without asking).
+fn fake_ai(app: &mut BigTextApp, url: &str) {
+    use crate::app::ai_settings::ProviderConf;
+    app.ai.clear();
+    app.ai.cfg.provider = "custom".into();
+    app.ai.cfg.set_conf(ProviderConf {
+        id: "custom".into(),
+        url: url.into(),
+        model: "fake".into(),
+        tools: true,
+    });
+    app.ai.cfg.auto_local = true;
+    app.ai.provider = None;
+    app.ai.open = true;
 }
 
 /// Saves the window to `file` in the screenshot directory once animations have settled.
@@ -5698,6 +5716,183 @@ impl SelfTest {
         s(
             "a log without an extension is recognised by its timestamps",
             open_step("journal"),
+        );
+        s("open ai.log", open_step("ai.log"));
+        s(
+            "AI: “find all errors” runs the level filter and answers with line links (fake model)",
+            {
+                let mut server: Option<bigtext::ai::fake::FakeServer> = None;
+                Box::new(move |app, c| {
+                    use crate::app::ai_panel::Entry;
+                    use bigtext::ai::fake::{FakeReply, FakeServer};
+                    if c.first() {
+                        let s = match FakeServer::start(vec![
+                            FakeReply::openai_tool("levels", r#"{"levels":["error"]}"#),
+                            FakeReply::openai_text("2 error lines: L4 (db timeout) and L6."),
+                        ]) {
+                            Ok(s) => s,
+                            Err(e) => return Step::Fail(e.to_string()),
+                        };
+                        fake_ai(app, &s.url);
+                        server = Some(s);
+                        app.ai_ask("find all errors".into());
+                        return Step::Wait;
+                    }
+                    if let Some(e) = app.ai.entries.iter().find_map(|e| match e {
+                        Entry::Error(e) => Some(e.clone()),
+                        _ => None,
+                    }) {
+                        return Step::Fail(e);
+                    }
+                    let answer = app.ai.entries.iter().find_map(|e| match e {
+                        Entry::Answer(a) => Some(a.clone()),
+                        _ => None,
+                    });
+                    let lines = doc(app)
+                        .filter
+                        .as_ref()
+                        .map(|f| f.data.lock().unwrap())
+                        .filter(|g| g.done)
+                        .map(|g| g.lines.len());
+                    if answer.is_none() || app.ai.busy() || lines.is_none() {
+                        return if c.waited() > Duration::from_secs(10) {
+                            Step::Fail(format!(
+                                "{} entries, filter {lines:?}",
+                                app.ai.entries.len()
+                            ))
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    let reqs = server.as_ref().map(|s| s.requests()).unwrap_or_default();
+                    let result = reqs
+                        .get(1)
+                        .and_then(|r| {
+                            r.json()["messages"]
+                                .as_array()?
+                                .iter()
+                                .find(|m| m["role"] == "tool")?["content"]
+                                .as_str()
+                                .map(str::to_string)
+                        })
+                        .unwrap_or_default();
+                    let shot = c.shot.clone().map(|d| d.join("selftest-ai-panel.png"));
+                    if c.mark == 0 {
+                        if lines != Some(2) || reqs.len() != 2 || !result.contains("\"error\":2") {
+                            return Step::Fail(format!(
+                                "filter lines {lines:?}, {} requests, tool result {result}",
+                                reqs.len()
+                            ));
+                        }
+                        c.pending_shot = shot;
+                        c.mark = 1;
+                        return Step::Wait;
+                    }
+                    if shot.is_some_and(|p| !p.exists()) && c.waited() < Duration::from_secs(3) {
+                        return Step::Wait;
+                    }
+                    check(
+                        answer.as_deref() == Some("2 error lines: L4 (db timeout) and L6."),
+                        format!("answer {answer:?}"),
+                    )
+                })
+            },
+        );
+        s(
+            "AI: a change waits for Apply, then Replace All makes it and Undo takes it back",
+            {
+                let mut server: Option<bigtext::ai::fake::FakeServer> = None;
+                Box::new(move |app, c| {
+                    use crate::app::ai_panel::{Entry, State};
+                    use bigtext::ai::fake::{FakeReply, FakeServer};
+                    if c.first() {
+                        let s = match FakeServer::start(vec![
+                            FakeReply::openai_tool(
+                                "replace_all",
+                                r#"{"pattern":"db timeout","replacement":"database timeout"}"#,
+                            ),
+                            FakeReply::openai_text("Changed 1 match."),
+                        ]) {
+                            Ok(s) => s,
+                            Err(e) => return Step::Fail(e.to_string()),
+                        };
+                        fake_ai(app, &s.url);
+                        server = Some(s);
+                        app.ai_ask("rename db timeout to database timeout".into());
+                        return Step::Wait;
+                    }
+                    let review = app.ai.cards.iter().position(|k| k.state == State::Review);
+                    match c.mark {
+                        0 => {
+                            let Some(i) = review else {
+                                if let Some(k) = app.ai.cards.first() {
+                                    if let State::Failed(e) = &k.state {
+                                        return Step::Fail(e.clone());
+                                    }
+                                }
+                                return if c.waited() > Duration::from_secs(10) {
+                                    Step::Fail(format!(
+                                        "no change to review; {} cards",
+                                        app.ai.cards.len()
+                                    ))
+                                } else {
+                                    Step::Wait
+                                };
+                            };
+                            let preview = app.ai.cards[i]
+                                .output
+                                .as_ref()
+                                .and_then(|o| o.preview.first().cloned());
+                            if text(app) != LEVELS_LOG
+                                || !preview
+                                    .as_ref()
+                                    .is_some_and(|p| p.0 == 4 && p.2 == "database timeout")
+                            {
+                                return Step::Fail(format!(
+                                    "changed before Apply, or preview {preview:?}"
+                                ));
+                            }
+                            app.ai_apply(i);
+                            c.mark = 1;
+                            Step::Wait
+                        }
+                        1 => {
+                            let answered =
+                                app.ai.entries.iter().any(|e| matches!(e, Entry::Answer(_)));
+                            let t = text(app);
+                            if !t.contains("ERROR database timeout") || !answered || app.ai.busy() {
+                                return if c.waited() > Duration::from_secs(10) {
+                                    Step::Fail(format!("answered {answered}, text {t:?}"))
+                                } else {
+                                    Step::Wait
+                                };
+                            }
+                            let applied = server
+                                .as_ref()
+                                .and_then(|s| {
+                                    s.requests().get(1).map(|r| r.body.contains("applied"))
+                                })
+                                .unwrap_or(false);
+                            if !applied {
+                                return Step::Fail(
+                                    "the model was not told the change was applied".into(),
+                                );
+                            }
+                            doc(app).undo();
+                            c.mark = 2;
+                            Step::Wait
+                        }
+                        _ => {
+                            let ok = text(app) == LEVELS_LOG;
+                            app.ai.clear();
+                            app.ai.cfg = crate::app::ai_settings::AiConfig::default();
+                            app.ai.open = false;
+                            app.filter_levels(bigtext::loglevel::Levels::default());
+                            check(ok, format!("after Undo: {:?}", text(app)))
+                        }
+                    }
+                })
+            },
         );
         s("open requests.log", open_step("requests.log"));
         s(

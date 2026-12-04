@@ -1,5 +1,7 @@
 //! Application shell: tabs, menus, dialogs, status bar and background-job plumbing.
 
+pub mod ai_panel;
+pub mod ai_settings;
 pub mod alerts;
 pub mod archive;
 pub mod clipboard;
@@ -461,6 +463,8 @@ pub struct BigTextApp {
     pub gaps: gaps_panel::GapsUi,
     pub range: time_range::TimeRangeUi,
     pub patterns: patterns_window::PatternsUi,
+    /// AI → Ask BigText.
+    pub ai: ai_panel::AiUi,
     pub log_report: log_report::ReportUi,
     pub log_sources: log_sources::SourcesUi,
     pub alerts: alerts::AlertsUi,
@@ -914,6 +918,7 @@ impl BigTextApp {
             gaps: gaps_panel::GapsUi::default(),
             range: time_range::TimeRangeUi::default(),
             patterns: patterns_window::PatternsUi::default(),
+            ai: ai_panel::AiUi::default(),
             log_report: log_report::ReportUi::default(),
             log_sources: log_sources::SourcesUi::default(),
             alerts: alerts::AlertsUi::default(),
@@ -1015,6 +1020,7 @@ impl BigTextApp {
                 .as_deref()
                 .map(run_command::ShellChoice::from_id)
                 .unwrap_or_default();
+            app.ai.cfg = ai_settings::AiConfig::from_lines(&state.ai);
             app.settings.show_ws = state.show_ws.unwrap_or(false);
             app.settings.show_ws_code = state.show_ws_code.unwrap_or(false);
             if let Some(root) = state.folder.take() {
@@ -2648,7 +2654,8 @@ impl eframe::App for BigTextApp {
             || self.confirm.is_some()
             || self.error.is_some()
             || self.update.dialog_open()
-            || self.welcome.whats_new.is_some();
+            || self.welcome.whats_new.is_some()
+            || self.ai.confirm.is_some();
         if !modal_open {
             self.shortcuts(&ctx);
             // The mouse's back and forward buttons.
@@ -2688,6 +2695,7 @@ impl eframe::App for BigTextApp {
         self.remote_tick();
         self.alerts_tick(&ctx);
         self.records_tick();
+        self.ai_tick();
         self.hl_tick();
         self.sync_diff_marks();
 
@@ -2838,6 +2846,14 @@ impl eframe::App for BigTextApp {
                 .default_size(320.0)
                 .max_size(side_panel_max(ui))
                 .show(ui, |ui| self.json_panel(ui));
+        }
+        if self.ai.open {
+            egui::Panel::right("ai")
+                .resizable(true)
+                .default_size(380.0)
+                .min_size(240.0)
+                .max_size(side_panel_max(ui))
+                .show(ui, |ui| self.ai_panel(ui));
         }
         if self.fields.open
             && self
@@ -3079,6 +3095,8 @@ impl eframe::App for BigTextApp {
         self.id_patterns_window(&ctx);
         self.time_range_window(&ctx);
         self.patterns_window(&ctx);
+        self.ai_settings_window(&ctx);
+        self.ai_confirm_window(&ctx);
         self.log_report_window(&ctx);
         self.values_window(&ctx);
         self.join_window(&ctx);
