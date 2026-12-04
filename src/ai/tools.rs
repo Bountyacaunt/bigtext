@@ -321,6 +321,84 @@ line numbers.",
         schema: || object(vec![], &[]),
     },
     Tool {
+        name: "extract_values",
+        kind: Kind::Read,
+        description: "Counts the different texts a regular expression matches, or its first \
+capture group (…), most frequent first, like grep -o | sort | uniq -c: the IP addresses, URLs, \
+user ids or error codes of a log. Returns the top values with their counts, the number of \
+matches and of different values, and lists the matches in Find All.",
+        schema: || {
+            object(
+                vec![
+                    ("pattern", string("A regular expression; with a capture group, the group's text is counted.")),
+                    ("ignore_case", json!({"type": "boolean"})),
+                    ("top", int("How many values, 1 to 30 (default 20).")),
+                ],
+                &["pattern"],
+            )
+        },
+    },
+    Tool {
+        name: "table_rows",
+        kind: Kind::Read,
+        description: "CSV and TSV tables: counts the rows that meet every condition and returns \
+the first ones. A column is its header name or its number from 1. Operators: contains, \
+not_contains, is, is_not, greater, less (numbers), empty, not_empty; text comparisons ignore \
+case.",
+        schema: || {
+            object(
+                vec![(
+                    "conditions",
+                    json!({"type": "array", "description": "All must hold.", "items": {
+                        "type": "object",
+                        "properties": {
+                            "column": {"type": "string"},
+                            "op": {"type": "string", "enum": ["contains", "not_contains", "is", "is_not", "greater", "less", "empty", "not_empty"]},
+                            "value": {"type": "string"}
+                        },
+                        "required": ["column", "op"],
+                        "additionalProperties": false
+                    }}),
+                )],
+                &["conditions"],
+            )
+        },
+    },
+    Tool {
+        name: "column_stats",
+        kind: Kind::Read,
+        description: "CSV and TSV tables: one column's rows, empty cells, numbers with their \
+sum, minimum, maximum and mean, the number of different values and the most frequent ones.",
+        schema: || {
+            object(
+                vec![("column", string("The header name or the number from 1."))],
+                &["column"],
+            )
+        },
+    },
+    Tool {
+        name: "group_by",
+        kind: Kind::Read,
+        description: "CSV and TSV tables: rows per value of one column, largest groups first \
+(GROUP BY), optionally with the sum, minimum, maximum and mean of a number column per group.",
+        schema: || {
+            object(
+                vec![
+                    (
+                        "column",
+                        string("The column to group by: header name or number from 1."),
+                    ),
+                    (
+                        "sum_column",
+                        string("Optional: a number column summed per group."),
+                    ),
+                    ("top", int("How many groups, 1 to 30 (default 20).")),
+                ],
+                &["column"],
+            )
+        },
+    },
+    Tool {
         name: "go_to_line",
         kind: Kind::App,
         description: "Scrolls BigText to a line and puts the caret there.",
@@ -526,6 +604,22 @@ pub enum Call {
         min_ms: i64,
     },
     Selection,
+    ExtractValues {
+        pat: Pattern,
+        top: usize,
+    },
+    /// CSV: (column, operator, value), all must hold.
+    TableRows {
+        conds: Vec<(String, crate::csv::CondOp, String)>,
+    },
+    ColumnStats {
+        column: String,
+    },
+    GroupBy {
+        column: String,
+        sum: Option<String>,
+        top: usize,
+    },
     GoToLine {
         line: u64,
     },
@@ -571,6 +665,10 @@ impl Call {
             Call::Context { .. } => "context",
             Call::TimeGaps { .. } => "time_gaps",
             Call::Selection => "selection",
+            Call::ExtractValues { .. } => "extract_values",
+            Call::TableRows { .. } => "table_rows",
+            Call::ColumnStats { .. } => "column_stats",
+            Call::GroupBy { .. } => "group_by",
             Call::GoToLine { .. } => "go_to_line",
             Call::Highlight { .. } => "highlight",
             Call::Bookmark { .. } => "bookmark",
@@ -594,7 +692,8 @@ impl Call {
             | Call::Highlight { pat }
             | Call::SaveSearch { pat, .. }
             | Call::ReplaceAll { pat, .. }
-            | Call::DeleteLines { pat } => Some(pat),
+            | Call::DeleteLines { pat }
+            | Call::ExtractValues { pat, .. } => Some(pat),
             Call::Histogram { pat } | Call::MessagePatterns { pat, .. } => pat.as_ref(),
             _ => None,
         }
@@ -610,7 +709,8 @@ impl Call {
             | Call::Highlight { pat }
             | Call::SaveSearch { pat, .. }
             | Call::ReplaceAll { pat, .. }
-            | Call::DeleteLines { pat } => pat,
+            | Call::DeleteLines { pat }
+            | Call::ExtractValues { pat, .. } => pat,
             Call::Histogram { pat: Some(pat) } | Call::MessagePatterns { pat: Some(pat), .. } => {
                 pat
             }
@@ -739,6 +839,36 @@ impl Call {
             Call::Highlight { pat: p } | Call::DeleteLines { pat: p } => m = pat(p),
             Call::Bookmark { lines } => {
                 m.insert("lines".into(), json!(lines));
+            }
+            Call::ExtractValues { pat: p, top } => {
+                m.insert("pattern".into(), json!(p.text));
+                if p.ignore_case {
+                    m.insert("ignore_case".into(), json!(true));
+                }
+                m.insert("top".into(), json!(top));
+            }
+            Call::TableRows { conds } => {
+                let list: Vec<Value> = conds
+                    .iter()
+                    .map(|(c, op, v)| {
+                        let mut x = json!({"column": c, "op": op_id(*op)});
+                        if op.takes_value() {
+                            x["value"] = json!(v);
+                        }
+                        x
+                    })
+                    .collect();
+                m.insert("conditions".into(), json!(list));
+            }
+            Call::ColumnStats { column } => {
+                m.insert("column".into(), json!(column));
+            }
+            Call::GroupBy { column, sum, top } => {
+                m.insert("column".into(), json!(column));
+                if let Some(x) = sum {
+                    m.insert("sum_column".into(), json!(x));
+                }
+                m.insert("top".into(), json!(top));
             }
             Call::SaveSearch {
                 name,
@@ -1033,6 +1163,79 @@ pub fn parse(name: &str, input: &Value) -> Result<Call, String> {
         "selection" => {
             a.known(&[])?;
             Call::Selection
+        }
+        "extract_values" => {
+            a.known(&["pattern", "ignore_case", "top"])?;
+            let pat = Pattern {
+                text: a.need_str("pattern")?,
+                regex: true,
+                ignore_case: a.bool("ignore_case")?,
+                whole_word: false,
+            };
+            check_pattern(&pat)?;
+            Call::ExtractValues {
+                pat,
+                top: a.int("top", Some(20), 1, 30)? as usize,
+            }
+        }
+        "table_rows" => {
+            a.known(&["conditions"])?;
+            let Some(Value::Array(list)) = map.get("conditions") else {
+                return Err("\"conditions\" must be a list of {column, op, value}".into());
+            };
+            let mut conds = Vec::new();
+            for c in list {
+                let o = c
+                    .as_object()
+                    .ok_or("each condition is an object {column, op, value}")?;
+                let a = Args(o);
+                a.known(&["column", "op", "value"])?;
+                let column = match o.get("column") {
+                    Some(Value::Number(n)) => n.to_string(),
+                    _ => a.need_str("column")?,
+                };
+                let op = a.need_str("op")?;
+                let op = match op.as_str() {
+                    "contains" => crate::csv::CondOp::Contains,
+                    "not_contains" => crate::csv::CondOp::NotContains,
+                    "is" | "equals" | "==" | "=" => crate::csv::CondOp::Equals,
+                    "is_not" | "!=" => crate::csv::CondOp::NotEquals,
+                    "greater" | ">" => crate::csv::CondOp::Greater,
+                    "less" | "<" => crate::csv::CondOp::Less,
+                    "empty" => crate::csv::CondOp::Empty,
+                    "not_empty" => crate::csv::CondOp::NotEmpty,
+                    o => return Err(format!("unknown op \"{o}\"; the ops are contains, not_contains, is, is_not, greater, less, empty, not_empty")),
+                };
+                let value = match o.get("value") {
+                    Some(Value::Number(n)) => n.to_string(),
+                    _ => a.str("value")?.unwrap_or_default(),
+                };
+                if op.takes_value() && value.is_empty() {
+                    return Err(format!("the condition on \"{column}\" needs a value"));
+                }
+                conds.push((column, op, value));
+            }
+            if conds.is_empty() {
+                return Err("\"conditions\" is empty".into());
+            }
+            Call::TableRows { conds }
+        }
+        "column_stats" => {
+            a.known(&["column"])?;
+            Call::ColumnStats {
+                column: column_arg(&a, "column")?,
+            }
+        }
+        "group_by" => {
+            a.known(&["column", "sum_column", "top"])?;
+            Call::GroupBy {
+                column: column_arg(&a, "column")?,
+                sum: match map.get("sum_column") {
+                    None | Some(Value::Null) => None,
+                    _ => Some(column_arg(&a, "sum_column")?).filter(|s| !s.is_empty()),
+                },
+                top: a.int("top", Some(20), 1, 30)? as usize,
+            }
         }
         "go_to_line" => {
             a.known(&["line"])?;
@@ -1752,6 +1955,10 @@ pub fn run(r: &mut Run, call: &Call) -> Result<Output, String> {
             o.show = Some(Show::Gaps(*min_ms));
             o
         }
+        Call::ExtractValues { pat, top } => extract_values(r, pat, *top)?,
+        Call::TableRows { conds } => table_rows(r, conds)?,
+        Call::ColumnStats { column } => column_stats(r, column)?,
+        Call::GroupBy { column, sum, top } => group_by(r, column, sum.as_deref(), *top)?,
         Call::Selection => {
             let (s, e) = r
                 .selection
@@ -1933,6 +2140,279 @@ fn replace_preview(r: &mut Run, q: Query, with: String, lines: bool) -> Result<O
         count,
     });
     Ok(o)
+}
+
+/// A condition's operator as the model writes it.
+fn op_id(op: crate::csv::CondOp) -> &'static str {
+    use crate::csv::CondOp::*;
+    match op {
+        Contains => "contains",
+        NotContains => "not_contains",
+        Equals => "is",
+        NotEquals => "is_not",
+        Greater => "greater",
+        Less => "less",
+        Empty => "empty",
+        NotEmpty => "not_empty",
+    }
+}
+
+/// A column argument: a header name, or a number from 1 (as text or a number).
+fn column_arg(a: &Args, k: &str) -> Result<String, String> {
+    match a.0.get(k) {
+        Some(Value::Number(n)) => Ok(n.to_string()),
+        _ => Ok(a.need_str(k)?.trim().to_string()),
+    }
+}
+
+/// Values extracted by [`extract_values`] before it stops counting more matches.
+const EXTRACT_MAX: u64 = 2_000_000;
+
+fn extract_values(r: &mut Run, pat: &Pattern, top: usize) -> Result<Output, String> {
+    let buf = r.buf;
+    let q = pat.query();
+    let m = matcher(r, &q)?;
+    let groups = m.regex().map(|re| re.captures_len()).unwrap_or(1);
+    let mut map: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
+    let (mut matches, mut capped, mut other) = (0u64, false, 0u64);
+    let end = search::search_forward(buf, &m, 0..buf.len(), r.cancel, None, |s, e| {
+        matches += 1;
+        if matches > EXTRACT_MAX {
+            capped = true;
+            return false;
+        }
+        let v = if groups > 1 {
+            search::group_text(buf, &m, s, e, 1).unwrap_or_default()
+        } else {
+            buf.read(s..e.min(s + 400))
+                .map(|b| buf.codec.decode_lossy(&b))
+                .unwrap_or_default()
+        };
+        let v: String = v.chars().take(200).collect();
+        if map.len() < 100_000 || map.contains_key(&v) {
+            *map.entry(v).or_default() += 1;
+        } else {
+            other += 1;
+        }
+        true
+    });
+    ended(end)?;
+    let mut values: Vec<(String, u64)> = map.into_iter().collect();
+    values.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    let list: Vec<Value> = values
+        .iter()
+        .take(top)
+        .map(|(v, n)| json!({"value": (r.redact)(v), "matches": n}))
+        .collect();
+    let n = values.len() as u64;
+    let mut v = json!({"matches": matches.min(EXTRACT_MAX), "distinct_values": n, "top": list});
+    if capped {
+        v["stopped_after"] = json!(EXTRACT_MAX);
+    }
+    if other > 0 {
+        v["matches_of_other_values"] = json!(other);
+    }
+    let mut o = Output::new(v, "{n} values", Some(n));
+    o.show = Some(Show::FindAll {
+        query: q,
+        times: Times::default(),
+    });
+    Ok(o)
+}
+
+/// The table in a document: its dialect and header, and the column names.
+fn table(buf: &TextBuf, name: &str) -> Result<(crate::csv::TableGuess, Vec<String>), String> {
+    let bom = buf.codec.bom_len as u64;
+    let sample = buf
+        .read(bom..buf.len().min(bom + 64 * 1024))
+        .ok_or("the file could not be read")?;
+    let preferred = if name.to_ascii_lowercase().ends_with(".tsv") {
+        b'\t'
+    } else {
+        b','
+    };
+    let g = crate::csv::detect_table(
+        &buf.codec,
+        &sample,
+        bom + sample.len() as u64 == buf.len(),
+        preferred,
+        bom,
+    );
+    let mut names = Vec::new();
+    crate::csv::for_each_record(buf, g.dialect, &CancelToken::new(), None, |rec| {
+        names = rec
+            .fields
+            .iter()
+            .filter_map(|f| {
+                buf.read(f.clone())
+                    .map(|b| crate::csv::field_value(&buf.codec, g.dialect, &b))
+            })
+            .collect();
+        false
+    });
+    if names.len() < 2 {
+        return Err("this does not look like a CSV or TSV table".into());
+    }
+    Ok((g, names))
+}
+
+/// A column by its header name (any case) or its number from 1.
+fn column_of(g: &crate::csv::TableGuess, names: &[String], col: &str) -> Result<usize, String> {
+    if let Ok(n) = col.parse::<usize>() {
+        if n >= 1 && n <= names.len() {
+            return Ok(n - 1);
+        }
+        return Err(format!("the table has columns 1 to {}", names.len()));
+    }
+    let found = names.iter().position(|n| n.trim() == col).or_else(|| {
+        names
+            .iter()
+            .position(|n| n.trim().eq_ignore_ascii_case(col))
+    });
+    match found {
+        Some(i) if g.header => Ok(i),
+        _ => Err(format!(
+            "no column named \"{col}\"; the columns are: {}",
+            names.iter().map(|n| clip(n)).collect::<Vec<_>>().join(", ")
+        )),
+    }
+}
+
+fn scan_end(e: crate::csv::ScanEnd) -> Result<(), String> {
+    match e {
+        crate::csv::ScanEnd::Cancelled => Err(CANCELLED.into()),
+        crate::csv::ScanEnd::Failed => Err("the file could not be read".into()),
+        _ => Ok(()),
+    }
+}
+
+fn table_rows(
+    r: &mut Run,
+    conds: &[(String, crate::csv::CondOp, String)],
+) -> Result<Output, String> {
+    let buf = r.buf;
+    let (g, names) = table(buf, r.name)?;
+    let mut cs = Vec::new();
+    for (col, op, value) in conds {
+        cs.push(crate::csv::Cond {
+            col: column_of(&g, &names, col)?,
+            op: *op,
+            value: value.clone(),
+        });
+    }
+    let d = g.dialect;
+    let codec = buf.codec;
+    let (mut kept, mut rows) = (0u64, 0u64);
+    let mut first: Vec<(u64, u64)> = Vec::new();
+    let mut header = g.header;
+    let end = crate::csv::for_each_record(buf, d, r.cancel, None, |rec| {
+        if header {
+            header = false;
+            return true;
+        }
+        rows += 1;
+        let ok = cs.iter().all(|c| {
+            let v = rec
+                .fields
+                .get(c.col)
+                .and_then(|f| rec.bytes(buf, f))
+                .map(|b| crate::csv::field_str(&codec, d, &b).into_owned())
+                .unwrap_or_default();
+            c.test(&v)
+        });
+        if ok {
+            kept += 1;
+            if first.len() < RESULT_LINES {
+                first.push((rec.content.start, rec.content.end));
+            }
+        }
+        true
+    });
+    scan_end(end)?;
+    let mut s = Sampler::new(RESULT_LINES);
+    for (a, b) in first {
+        s.push(r, a, b);
+    }
+    let v = json!({"rows": kept, "of_rows": rows, "header": names.iter().map(|n| clip(n)).collect::<Vec<_>>(), "first_rows": s.out});
+    let mut o = Output::new(v, "{n} rows", Some(kept));
+    o.lines = s.lines;
+    Ok(o)
+}
+
+fn column_stats(r: &mut Run, column: &str) -> Result<Output, String> {
+    let buf = r.buf;
+    let (g, names) = table(buf, r.name)?;
+    let col = column_of(&g, &names, column)?;
+    let st = crate::csv::column_stats(buf, g.dialect, col, g.header, r.cancel, None).map_err(
+        |e| match e {
+            crate::csv::ScanEnd::Cancelled => CANCELLED.to_string(),
+            _ => "the file could not be read".to_string(),
+        },
+    )?;
+    let top: Vec<Value> = st
+        .top
+        .iter()
+        .take(15)
+        .map(|(v, n)| json!({"value": (r.redact)(&clip(v)), "rows": n}))
+        .collect();
+    let mut v = json!({
+        "column": clip(&names[col]),
+        "rows": st.rows,
+        "empty": st.empty,
+        "numbers": st.numeric,
+        "distinct_values": st.distinct,
+        "top": top,
+    });
+    if st.numeric > 0 {
+        v["sum"] = json!(st.sum);
+        v["min"] = json!(st.min);
+        v["max"] = json!(st.max);
+        v["mean"] = json!(st.mean());
+    }
+    if st.distinct_capped {
+        v["distinct_at_least"] = json!(true);
+    }
+    Ok(Output::new(v, "{n} rows", Some(st.rows)))
+}
+
+fn group_by(r: &mut Run, column: &str, sum: Option<&str>, top: usize) -> Result<Output, String> {
+    let buf = r.buf;
+    let (g, names) = table(buf, r.name)?;
+    let key = column_of(&g, &names, column)?;
+    let value = match sum {
+        Some(s) => Some(column_of(&g, &names, s)?),
+        None => None,
+    };
+    let gr = crate::csv::group_by(buf, g.dialect, key, value, g.header, r.cancel, None).map_err(
+        |e| match e {
+            crate::csv::ScanEnd::Cancelled => CANCELLED.to_string(),
+            _ => "the file could not be read".to_string(),
+        },
+    )?;
+    let list: Vec<Value> = gr
+        .groups
+        .iter()
+        .take(top)
+        .map(|x| {
+            let mut j = json!({"value": (r.redact)(&clip(&x.key)), "rows": x.rows});
+            if value.is_some() && x.numeric > 0 {
+                j["sum"] = json!(x.sum);
+                j["min"] = json!(x.min);
+                j["max"] = json!(x.max);
+                j["mean"] = json!(x.mean());
+            }
+            j
+        })
+        .collect();
+    let n = gr.groups.len() as u64;
+    let mut v = json!({"column": clip(&names[key]), "rows": gr.rows, "groups": n, "top": list});
+    if let Some(c) = value {
+        v["sum_column"] = json!(clip(&names[c]));
+    }
+    if gr.capped {
+        v["too_many_groups"] = json!(true);
+    }
+    Ok(Output::new(v, "{n} groups", Some(n)))
 }
 
 fn top_values(r: &mut Run, field: &str, top: usize) -> Result<Output, String> {
@@ -2264,6 +2744,55 @@ mod tests {
         )
         .unwrap_err()
         .contains("nothing matches"));
+    }
+
+    #[test]
+    fn values_of_a_capture_group() {
+        let web = "GET /a 200\nGET /b 500\nPOST /a 200\nGET /a 404\n";
+        let o = go(web, "extract_values", json!({"pattern": "^\\w+ (/\\w+)"})).unwrap();
+        assert_eq!(o.for_model["matches"], 4);
+        assert_eq!(o.for_model["top"][0], json!({"value": "/a", "matches": 3}));
+        let o = go(web, "extract_values", json!({"pattern": "\\d{3}$"})).unwrap();
+        assert_eq!(o.for_model["top"][0], json!({"value": "200", "matches": 2}));
+        assert!(parse("extract_values", &json!({"pattern": "(x"})).is_err());
+    }
+
+    #[test]
+    fn table_questions() {
+        let csv =
+            "city,age,amount\nTashkent,31,10.5\nSamarkand,25,3\nTashkent,45,1.5\nBukhara,31,\n";
+        let o = go(
+            csv,
+            "table_rows",
+            json!({"conditions": [
+                {"column": "city", "op": "is", "value": "tashkent"},
+                {"column": "age", "op": "greater", "value": 30}
+            ]}),
+        )
+        .unwrap();
+        assert_eq!(o.for_model["rows"], 2);
+        assert_eq!(o.for_model["of_rows"], 4);
+        assert_eq!(o.lines, vec![2, 4]);
+        let o = go(csv, "column_stats", json!({"column": "amount"})).unwrap();
+        assert_eq!(o.for_model["sum"], 15.0);
+        assert_eq!(o.for_model["empty"], 1);
+        let o = go(
+            csv,
+            "group_by",
+            json!({"column": 1, "sum_column": "amount"}),
+        )
+        .unwrap();
+        assert_eq!(o.for_model["top"][0]["value"], "Tashkent");
+        assert_eq!(o.for_model["top"][0]["sum"], 12.0);
+        let e = go(csv, "column_stats", json!({"column": "price"})).unwrap_err();
+        assert!(e.contains("the columns are: city, age, amount"), "{e}");
+        assert!(go("just text\n", "column_stats", json!({"column": "a"})).is_err());
+        let c = parse(
+            "table_rows",
+            &json!({"conditions": [{"column": "a", "op": "empty"}]}),
+        )
+        .unwrap();
+        assert_eq!(parse(c.name(), &c.input()).unwrap(), c);
     }
 
     #[test]

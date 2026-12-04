@@ -1526,4 +1526,9 @@ pub static ZH: &[(&str, &str)] = &[
     ("Saved as “{name}” (★ in the search bar).", "已保存为“{name}”（搜索栏中的 ★）。"),
     ("Save this search (★ in the search bar)", "保存此搜索（搜索栏中的 ★）"),
     ("{n} lines bookmarked; F2 jumps between them.", "已为 {n} 行添加书签；F2 在它们之间跳转。"),
+    // AI: values and tables.
+    ("Rows per value", "每个值的行数"),
+    ("Table rows", "表格行"),
+    ("Values of a pattern", "模式的取值"),
+    ("{n} groups", "{n} 个分组"),
 ];

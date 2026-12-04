@@ -221,6 +221,10 @@ fn tool_label(name: &str) -> &'static str {
         "replace_all" => tr("Replace all"),
         "delete_lines" => tr("Delete lines"),
         "replace_lines" => tr("Replace lines"),
+        "extract_values" => tr("Values of a pattern"),
+        "table_rows" => tr("Table rows"),
+        "column_stats" => tr("Column statistics"),
+        "group_by" => tr("Rows per value"),
         _ => tr("Unknown step"),
     }
 }
@@ -1476,6 +1480,8 @@ fn tr_summary(s: &'static str) -> &'static str {
         "{n} bars" => tr("{n} bars"),
         "{n} message patterns" => tr("{n} message patterns"),
         "{n} values" => tr("{n} values"),
+        "{n} rows" => tr("{n} rows"),
+        "{n} groups" => tr("{n} groups"),
         "{n} time gaps" => tr("{n} time gaps"),
         "{n} bookmarks" => tr("{n} bookmarks"),
         "{n} lines to change" => tr("{n} lines to change"),

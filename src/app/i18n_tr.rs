@@ -1529,4 +1529,9 @@ pub static TR: &[(&str, &str)] = &[
     ("Saved as “{name}” (★ in the search bar).", "“{name}” olarak kaydedildi (arama çubuğundaki ★)."),
     ("Save this search (★ in the search bar)", "Bu aramayı kaydet (arama çubuğundaki ★)"),
     ("{n} lines bookmarked; F2 jumps between them.", "{n} satıra yer imi kondu; F2 aralarında geçer."),
+    // AI: values and tables.
+    ("Rows per value", "Değer başına satır"),
+    ("Table rows", "Tablo satırları"),
+    ("Values of a pattern", "Bir kalıbın değerleri"),
+    ("{n} groups", "{n} grup"),
 ];

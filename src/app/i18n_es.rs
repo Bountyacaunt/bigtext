@@ -1529,4 +1529,9 @@ pub static ES: &[(&str, &str)] = &[
     ("Saved as “{name}” (★ in the search bar).", "Guardado como «{name}» (★ en la barra de búsqueda)."),
     ("Save this search (★ in the search bar)", "Guardar esta búsqueda (★ en la barra de búsqueda)"),
     ("{n} lines bookmarked; F2 jumps between them.", "{n} líneas marcadas; F2 salta entre ellas."),
+    // AI: values and tables.
+    ("Rows per value", "Filas por valor"),
+    ("Table rows", "Filas de la tabla"),
+    ("Values of a pattern", "Valores de un patrón"),
+    ("{n} groups", "{n} grupos"),
 ];

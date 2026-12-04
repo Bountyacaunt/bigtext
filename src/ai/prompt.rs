@@ -24,6 +24,9 @@ user asks for errors or warnings; `field_query` for JSON Lines, logfmt and web s
 columns (the profile lists fields and log_format columns); `find_all` or `filter_lines` with a \
 regular expression otherwise. `find_all` lists matches; `filter_lines` shows whole lines \
 without the rest.\n\
+- \"Which values occur, and how often\" (IP addresses, URLs, user ids, error codes): \
+`extract_values` with a capture group, or `top_values` for a named field. CSV and TSV tables \
+(the profile's csv header): `table_rows`, `column_stats` and `group_by` by column name.\n\
 - Regular expressions use Rust syntax: no look-around, no backreferences. Use \\b for words, \
 (?i) or ignore_case for case. Keep them simple and test them against the profile's first lines \
 in your head.\n\

@@ -544,8 +544,12 @@ keyboard shortcuts.
   expression the model writes, checked by BigText's engine first: one that does not compile goes
   back to the model with the error), count, filter lines (with context), field queries, the log
   level filter (lines per level counted in one pass), a time range, the time histogram, message
-  patterns, the top values of a field, reading lines or the lines around one, time gaps and the
-  selection; highlights, bookmarks, saved searches and going to a line; and changes to the file
+  patterns, the top values of a field, the values a regular expression or its capture group
+  matches with their counts (the IPs, URLs or error codes of a log, like
+  `grep -o | sort | uniq -c`), for CSV and TSV tables the rows that meet conditions on columns
+  named by their header, a column's statistics (empty cells, sum, minimum, maximum, mean,
+  distinct and most frequent values) and rows per value with sums (GROUP BY), reading lines or
+  the lines around one, time gaps and the selection; highlights, bookmarks, saved searches and going to a line; and changes to the file
   (Replace All, deleting the lines with a match, replacing a few lines), each shown with a
   preview of the first changes and made only after **Apply** (Undo takes it back). Each step is
   a card: its pattern can be changed before **Run**, how many of the first lines it matches is

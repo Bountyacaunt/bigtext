@@ -1702,4 +1702,9 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Saved as “{name}” (★ in the search bar).", "Сохранено как «{name}» (★ в строке поиска).", "“{name}” nomi bilan saqlandi (qidiruv panelidagi ★)."],
     ["Save this search (★ in the search bar)", "Сохранить этот поиск (★ в строке поиска)", "Bu qidiruvni saqlash (qidiruv panelidagi ★)"],
     ["{n} lines bookmarked; F2 jumps between them.", "Строк в закладках: {n}; F2 переходит между ними.", "{n} ta satr xatcho'pga qo'shildi; F2 ular orasida o'tadi."],
+    // AI: values and tables.
+    ["Rows per value", "Строк на значение", "Har bir qiymatdagi qatorlar"],
+    ["Table rows", "Строки таблицы", "Jadval qatorlari"],
+    ["Values of a pattern", "Значения шаблона", "Namuna qiymatlari"],
+    ["{n} groups", "групп: {n}", "{n} ta guruh"],
 ];

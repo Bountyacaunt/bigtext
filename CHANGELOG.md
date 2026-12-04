@@ -11,7 +11,9 @@ All notable changes to BigText. Each release on
   searching and editing the open file in your own words. It never reads the file: a request such
   as "find all errors" becomes BigText's own steps (the level filter, Find All with a regular
   expression it writes, a field query, the time histogram, message patterns, the lines around a
-  line…), which run on your computer and show their results where they always appear; the model
+  line, the values a pattern matches counted like `grep -o | sort | uniq -c`, and for CSV
+  tables the rows that meet conditions, a column's statistics and rows per value), which run on
+  your computer and show their results where they always appear; the model
   gets only the file's first lines and the steps' short results (counts and at most 20 lines
   each), so a 50 GB file costs as little as a small one. Steps that only read run without
   asking (with a cloud provider once you allow it); a change to the file (Replace All, deleting
