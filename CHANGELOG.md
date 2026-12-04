@@ -14,6 +14,13 @@ All notable changes to BigText. Each release on
   selection from a line's first character had to start on that character (suggested in
   discussion #20).
 
+### Changed
+
+- A double click on a table cell edits it in place, as Enter does, the way spreadsheets work.
+  Before, it opened the cell in the text view; Ctrl+T (or the toolbar's **Text view**) still
+  shows the cell there. A value with line breaks, a very long row and a read-only file open in
+  the text view as before (suggested in discussion #19).
+
 ### Fixed
 
 - With word wrap off, a selection dragged past the right or left edge of the text scrolls the

@@ -5231,6 +5231,59 @@ impl SelfTest {
             }),
         );
         s(
+            "CSV: a double click on a cell edits it in place",
+            Box::new(|app, c| {
+                if c.first() {
+                    c.mark_time = Instant::now();
+                    return Step::Wait;
+                }
+                let d = doc(app);
+                let editing = d.table_state.editing.as_ref().map(|e| e.text.clone());
+                let (table, version) = (d.table, d.version);
+                match c.mark {
+                    // Away from earlier clicks, so the first click here is a single one.
+                    0 if c.mark_time.elapsed() < Duration::from_millis(500) => Step::Wait,
+                    0 => {
+                        let Some(r) = d
+                            .table_state
+                            .header_cells
+                            .iter()
+                            .find(|(col, _)| *col == 1)
+                            .map(|(_, r)| *r)
+                        else {
+                            return Step::Fail("header cells missing".into());
+                        };
+                        // "Ann", the first data row's second cell.
+                        let p = Pos2::new(r.center().x, r.bottom() + r.height() / 2.0);
+                        c.click(p, NONE);
+                        c.click(p, NONE);
+                        c.push(vec![], NONE);
+                        c.mark = 1;
+                        c.mark_time = Instant::now();
+                        Step::Wait
+                    }
+                    1 if editing.is_none() && c.mark_time.elapsed() < Duration::from_secs(3) => {
+                        Step::Wait
+                    }
+                    1 => {
+                        if !table || editing.as_deref() != Some("Ann") {
+                            return Step::Fail(format!(
+                                "table view {table}, editing {editing:?}"
+                            ));
+                        }
+                        c.key(Key::Escape, NONE);
+                        c.push(vec![], NONE);
+                        c.mark = 2;
+                        Step::Wait
+                    }
+                    _ => check(
+                        editing.is_none() && table && text(app) == CSV,
+                        format!("after Escape: editing {editing:?}, table view {table}, version {version}"),
+                    ),
+                }
+            }),
+        );
+        s(
             "CSV: a record whose quoted fields hold line breaks is one row",
             Box::new(|app, c| {
                 if c.first() {

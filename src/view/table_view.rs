@@ -1149,8 +1149,8 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
         }
     }
 
-    // Clicks in the body: a click puts the caret in the cell, a double click opens it in the
-    // text view.
+    // Clicks in the body: a click puts the caret in the cell, a double click opens it for
+    // editing, as Enter does (in the text view when it cannot be edited in place).
     if let Some(pos) = resp
         .interact_pointer_pos()
         .filter(|_| resp.clicked() || resp.double_clicked())
@@ -1170,8 +1170,10 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
             doc.set_caret(off, false);
             doc.view.desired_cell = None;
             if double {
-                doc.table = false;
-                doc.view.center();
+                if !start_edit(doc, dialect, data_start, None) {
+                    doc.table = false;
+                    doc.view.center();
+                }
             } else {
                 doc.view.scroll_to_caret = false;
             }
