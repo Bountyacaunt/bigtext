@@ -1523,4 +1523,10 @@ pub static TR: &[(&str, &str)] = &[
     ("Write the pattern", "Kalıbı yaz"),
     ("Write the pattern from a description or from the selected lines (AI)", "Kalıbı bir açıklamadan ya da seçili satırlardan yaz (yapay zekâ)"),
     ("e.g. IPv4 addresses, durations over 2 seconds, UUIDs", "örn. IPv4 adresleri, 2 saniyeden uzun süreler, UUID'ler"),
+    // AI: keeping the evidence.
+    ("Bookmark these lines", "Bu satırlara yer imi koy"),
+    ("The lines this answer names, as bookmarks (F2 jumps between them)", "Bu yanıtın andığı satırlar yer imi olur (F2 aralarında geçer)"),
+    ("Saved as “{name}” (★ in the search bar).", "“{name}” olarak kaydedildi (arama çubuğundaki ★)."),
+    ("Save this search (★ in the search bar)", "Bu aramayı kaydet (arama çubuğundaki ★)"),
+    ("{n} lines bookmarked; F2 jumps between them.", "{n} satıra yer imi kondu; F2 aralarında geçer."),
 ];

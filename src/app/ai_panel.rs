@@ -855,6 +855,23 @@ impl BigTextApp {
         }
     }
 
+    /// Bookmark these lines: the lines an answer names, in the conversation's file.
+    pub(crate) fn ai_bookmark(&mut self, lines: Vec<u64>) {
+        let id = self.ai.doc;
+        if let Some(di) = self.docs.iter().position(|d| Some(d.id) == id) {
+            self.active = di;
+            let n = lines.len();
+            self.ai_show(&Show::Bookmarks(lines));
+            self.notify(
+                trf(
+                    "{n} lines bookmarked; F2 jumps between them.",
+                    &[("n", &n.to_string())],
+                ),
+                None,
+            );
+        }
+    }
+
     /// Goes to line `n` of the conversation's file.
     fn ai_goto(&mut self, n: u64) {
         let Some(id) = self.ai.doc else { return };
@@ -1130,6 +1147,7 @@ impl BigTextApp {
         }
         let mut act: Option<(usize, &'static str)> = None;
         let mut goto = None;
+        let mut bookmark: Option<Vec<u64>> = None;
         let mut fill = None;
         for e in &self.ai.entries {
             match e {
@@ -1152,6 +1170,17 @@ impl BigTextApp {
                 Entry::Answer(a) => {
                     ui.add_space(4.0);
                     answer_ui(ui, a, &mut goto);
+                    let lines: Vec<u64> = line_links(a).into_iter().map(|l| l.2).collect();
+                    if !lines.is_empty()
+                        && ui
+                            .small_button(tr("Bookmark these lines"))
+                            .on_hover_text(tr(
+                                "The lines this answer names, as bookmarks (F2 jumps between them)",
+                            ))
+                            .clicked()
+                    {
+                        bookmark = Some(lines);
+                    }
                 }
                 Entry::Error(e) => {
                     ui.colored_label(ui.visuals().error_fg_color, e);
@@ -1194,6 +1223,46 @@ impl BigTextApp {
                 "skip" => self.ai.cards[i].state = State::Skipped,
                 "apply" => self.ai_apply(i),
                 "decline" => self.ai.cards[i].state = State::Declined,
+                "save" => {
+                    // Named after the question the step answers.
+                    let question = self.ai.entries[..self
+                        .ai
+                        .entries
+                        .iter()
+                        .position(|e| matches!(e, Entry::Card(k) if *k == i))
+                        .unwrap_or(0)]
+                        .iter()
+                        .rev()
+                        .find_map(|e| match e {
+                            Entry::User(q) => Some(q.clone()),
+                            _ => None,
+                        })
+                        .unwrap_or_default();
+                    let call = self.ai.cards[i].step.call.clone();
+                    if let Some(p) = call.as_ref().ok().and_then(|c| c.pattern()) {
+                        let mut name: String = question.chars().take(40).collect();
+                        if name.trim().is_empty() {
+                            name = p.text.chars().take(40).collect();
+                        }
+                        let invert = matches!(
+                            call,
+                            Ok(tools::Call::Count { invert: true, .. }
+                                | tools::Call::FilterLines { invert: true, .. })
+                        );
+                        self.ai_show(&Show::SaveSearch {
+                            name: name.replace('|', "/"),
+                            query: p.query(),
+                            invert,
+                        });
+                        self.notify(
+                            trf(
+                                "Saved as “{name}” (★ in the search bar).",
+                                &[("name", &name)],
+                            ),
+                            None,
+                        );
+                    }
+                }
                 "show" => {
                     if let Some(s) = self.ai.cards[i]
                         .output
@@ -1217,6 +1286,9 @@ impl BigTextApp {
         }
         if let Some(n) = goto {
             self.ai_goto(n);
+        }
+        if let Some(lines) = bookmark {
+            self.ai_bookmark(lines);
         }
     }
 }
@@ -1370,11 +1442,25 @@ fn card_ui(
                 State::Skipped => {
                     ui.label(RichText::new(tr("Skipped.")).weak().small());
                 }
-                State::Done
+                State::Done => {
                     if c.output.as_ref().is_some_and(|o| o.show.is_some())
-                        && ui.small_button(tr("Show again")).clicked() =>
-                {
-                    *act = Some((i, "show"));
+                        && ui.small_button(tr("Show again")).clicked()
+                    {
+                        *act = Some((i, "show"));
+                    }
+                    let searches = c
+                        .step
+                        .call
+                        .as_ref()
+                        .is_ok_and(|x| x.pattern().is_some() && x.kind() == Kind::Read);
+                    if searches
+                        && ui
+                            .small_button("★")
+                            .on_hover_text(tr("Save this search (★ in the search bar)"))
+                            .clicked()
+                    {
+                        *act = Some((i, "save"));
+                    }
                 }
                 _ => {}
             });

@@ -1520,4 +1520,10 @@ pub static ZH: &[(&str, &str)] = &[
     ("Write the pattern", "编写模式"),
     ("Write the pattern from a description or from the selected lines (AI)", "根据描述或选中的行编写模式（AI）"),
     ("e.g. IPv4 addresses, durations over 2 seconds, UUIDs", "例如：IPv4 地址、超过 2 秒的耗时、UUID"),
+    // AI: keeping the evidence.
+    ("Bookmark these lines", "为这些行添加书签"),
+    ("The lines this answer names, as bookmarks (F2 jumps between them)", "把这个回答提到的行设为书签（F2 在它们之间跳转）"),
+    ("Saved as “{name}” (★ in the search bar).", "已保存为“{name}”（搜索栏中的 ★）。"),
+    ("Save this search (★ in the search bar)", "保存此搜索（搜索栏中的 ★）"),
+    ("{n} lines bookmarked; F2 jumps between them.", "已为 {n} 行添加书签；F2 在它们之间跳转。"),
 ];

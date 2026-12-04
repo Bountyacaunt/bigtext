@@ -551,7 +551,9 @@ keyboard shortcuts.
   a card: its pattern can be changed before **Run**, how many of the first lines it matches is
   shown, and **Show again** brings its result back. Steps that only read run without asking
   with a local model, and with a cloud one once allowed. Answers are short, in the interface's
-  language, with clickable `L123` line links. A question may take up to 8 steps (an
+  language, with clickable `L123` line links; **Bookmark these lines** makes the lines an
+  answer names bookmarks (its evidence), and ★ on a search step saves that search under the
+  question's name. A question may take up to 8 steps (an
   investigation: histogram, patterns over a time range, the context of a line) or 1; the panel
   shows the tokens used and, for Anthropic's models, the cost.
 - **AI providers** (**AI → AI settings…**): Anthropic's Messages API (Claude; Claude Opus 5.5 by

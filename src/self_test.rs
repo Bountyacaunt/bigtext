@@ -5791,9 +5791,24 @@ impl SelfTest {
                     if shot.is_some_and(|p| !p.exists()) && c.waited() < Duration::from_secs(3) {
                         return Step::Wait;
                     }
+                    // Bookmark these lines: L4 and L6 become bookmarks.
+                    let starts: Vec<u64> = [3usize, 5]
+                        .iter()
+                        .map(|&n| {
+                            LEVELS_LOG
+                                .split_inclusive('\n')
+                                .take(n)
+                                .map(str::len)
+                                .sum::<usize>() as u64
+                        })
+                        .collect();
+                    app.ai_bookmark(vec![4, 6]);
+                    let marks = doc(app).bookmarks.clone();
+                    doc(app).bookmarks.clear();
                     check(
-                        answer.as_deref() == Some("2 error lines: L4 (db timeout) and L6."),
-                        format!("answer {answer:?}"),
+                        answer.as_deref() == Some("2 error lines: L4 (db timeout) and L6.")
+                            && marks == starts,
+                        format!("answer {answer:?}, bookmarks {marks:?}, want {starts:?}"),
                     )
                 })
             },

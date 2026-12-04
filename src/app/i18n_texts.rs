@@ -1696,4 +1696,10 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Write the pattern", "Написать шаблон", "Namunani yozish"],
     ["Write the pattern from a description or from the selected lines (AI)", "Написать шаблон по описанию или по выделенным строкам (ИИ)", "Namunani tavsifdan yoki belgilangan satrlardan yozish (AI)"],
     ["e.g. IPv4 addresses, durations over 2 seconds, UUIDs", "например: IPv4-адреса, длительность больше 2 секунд, UUID", "masalan: IPv4 manzillar, 2 soniyadan uzun vaqtlar, UUID'lar"],
+    // AI: keeping the evidence.
+    ["Bookmark these lines", "Закладки на эти строки", "Bu satrlarni xatcho'pga qo'shish"],
+    ["The lines this answer names, as bookmarks (F2 jumps between them)", "Строки, которые называет этот ответ, — в закладки (F2 переходит между ними)", "Shu javob nomlagan satrlar xatcho'p bo'ladi (F2 ular orasida o'tadi)"],
+    ["Saved as “{name}” (★ in the search bar).", "Сохранено как «{name}» (★ в строке поиска).", "“{name}” nomi bilan saqlandi (qidiruv panelidagi ★)."],
+    ["Save this search (★ in the search bar)", "Сохранить этот поиск (★ в строке поиска)", "Bu qidiruvni saqlash (qidiruv panelidagi ★)"],
+    ["{n} lines bookmarked; F2 jumps between them.", "Строк в закладках: {n}; F2 переходит между ними.", "{n} ta satr xatcho'pga qo'shildi; F2 ular orasida o'tadi."],
 ];

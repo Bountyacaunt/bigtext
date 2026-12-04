@@ -1523,4 +1523,10 @@ pub static DE: &[(&str, &str)] = &[
     ("Write the pattern", "Muster schreiben"),
     ("Write the pattern from a description or from the selected lines (AI)", "Das Muster aus einer Beschreibung oder den markierten Zeilen schreiben (KI)"),
     ("e.g. IPv4 addresses, durations over 2 seconds, UUIDs", "z. B. IPv4-Adressen, Dauern über 2 Sekunden, UUIDs"),
+    // AI: keeping the evidence.
+    ("Bookmark these lines", "Diese Zeilen als Lesezeichen"),
+    ("The lines this answer names, as bookmarks (F2 jumps between them)", "Die Zeilen, die diese Antwort nennt, als Lesezeichen (F2 springt zwischen ihnen)"),
+    ("Saved as “{name}” (★ in the search bar).", "Gespeichert als „{name}“ (★ in der Suchleiste)."),
+    ("Save this search (★ in the search bar)", "Diese Suche speichern (★ in der Suchleiste)"),
+    ("{n} lines bookmarked; F2 jumps between them.", "{n} Zeilen mit Lesezeichen; F2 springt zwischen ihnen."),
 ];
