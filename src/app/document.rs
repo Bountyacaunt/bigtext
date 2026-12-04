@@ -87,6 +87,9 @@ pub struct ViewState {
     pub hex_top: u64,
     pub first_paint: Option<Instant>,
     pub dragging: bool,
+    /// Whole lines dragged from the line numbers: the line pressed first, from its start to
+    /// the next line's start.
+    pub line_drag: Option<(u64, u64)>,
     pub width_cache: std::collections::HashMap<u64, u32>,
     pub width_cache_version: u64,
     /// Geometry of the last painted text area (hit testing in the self-test).
@@ -143,6 +146,7 @@ impl Default for ViewState {
             hex_top: 0,
             first_paint: None,
             dragging: false,
+            line_drag: None,
             width_cache: std::collections::HashMap::new(),
             width_cache_version: 0,
             text_rect: None,
@@ -1115,10 +1119,16 @@ impl Document {
 
     /// Selects the whole line containing `off` including its line break (triple click).
     pub fn select_line(&mut self, off: u64) {
-        if let Some((ls, _ce, next)) = self.line_bounds(off, LINE_CMD_LIMIT) {
-            self.select(ls.max(self.min_caret()), next);
+        if let Some((ls, next)) = self.line_range(off) {
+            self.select(ls, next);
             self.view.scroll_to_caret = false;
         }
+    }
+
+    /// The line holding `off`, from its start to the next line's start (or the end of the text).
+    pub fn line_range(&self, off: u64) -> Option<(u64, u64)> {
+        let (ls, _ce, next) = self.line_bounds(off, LINE_CMD_LIMIT)?;
+        Some((ls.max(self.min_caret()), next))
     }
 
     pub fn duplicate_line(&mut self) {

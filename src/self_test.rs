@@ -1746,6 +1746,66 @@ impl SelfTest {
             }),
         );
         s(
+            "line numbers: a press selects the line, a drag whole lines, Shift adds; the gap is column 0",
+            Box::new(|app, c| {
+                // ORIGINAL's lines start at 0, 17, 35, 51 and 67.
+                let gutter = |app: &mut BigTextApp, row: usize| {
+                    let p = pos(app, row, 0.0);
+                    let left = doc(app).view.text_rect.map_or(0.0, |r| r.left());
+                    Pos2::new(left - 16.0, p.y)
+                };
+                if c.first() {
+                    c.mark_time = Instant::now();
+                    return Step::Wait;
+                }
+                let sel = doc(app).selection();
+                let (anchor, caret) = (doc(app).view.anchor, doc(app).view.caret);
+                let want = [None, Some((35, 35)), Some((17, 35)), Some((17, 67)), Some((67, 17)), Some((0, 51))];
+                let i = c.mark as usize;
+                if let Some(w) = want[i] {
+                    if (anchor, caret) != w {
+                        return Step::Fail(format!(
+                            "step {i}: anchor {anchor}, caret {caret} (selection {sel:?}), wanted {w:?}"
+                        ));
+                    }
+                }
+                match i {
+                    // Away from the last step's clicks, so this is no double click.
+                    0 if c.mark_time.elapsed() < Duration::from_millis(500) => return Step::Wait,
+                    // Just left of the text, in the gap: the line's first cell.
+                    0 => {
+                        let left = doc(app).view.text_rect.map_or(0.0, |r| r.left());
+                        let p = pos(app, 2, 0.0);
+                        c.click(Pos2::new(left - 3.0, p.y), NONE);
+                    }
+                    1 => {
+                        let p = gutter(app, 1);
+                        c.click(p, NONE);
+                    }
+                    2 => {
+                        let (a, b) = (gutter(app, 1), gutter(app, 3));
+                        c.drag(a, b);
+                    }
+                    3 => {
+                        let (a, b) = (gutter(app, 3), gutter(app, 1));
+                        c.drag(a, b);
+                    }
+                    4 => {
+                        doc(app).set_caret(0, false);
+                        let p = gutter(app, 2);
+                        c.click(p, SHIFT);
+                    }
+                    _ => {
+                        doc(app).set_caret(0, false);
+                        return Step::Next;
+                    }
+                }
+                c.mark += 1;
+                c.push(vec![], NONE);
+                Step::Wait
+            }),
+        );
+        s(
             "file dialogs belong to the window, so a click on it cannot put them behind",
             Box::new(|_app, _c| {
                 #[cfg(windows)]

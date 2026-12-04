@@ -166,6 +166,10 @@ keyboard shortcuts.
   background. Notifications can be kept to when BigText is in the background. Works for every
   kind of following: growing files, pipes, `tail -F` over SSH and container logs. Only the added
   bytes are read; the lines already there and a line still being written do not alert.
+- **Selecting lines with the mouse**: a click on a line number selects the line, a drag over the
+  line numbers (or on into the text) selects whole lines, and Shift+click selects from the
+  anchor's line to that one. A press in the narrow gap before the text puts the caret at the
+  line's start, so a selection from a line's first character is easy to begin.
 - **Column (block) selection**: Alt+drag, or Shift+Alt+arrows (Home/End, PageUp/PageDown; with
   Ctrl too), selects a rectangle. Copy copies it line by line; typing, Backspace, Delete and Tab
   change every row at once (one undo step); pasting as many lines as the block has rows puts one

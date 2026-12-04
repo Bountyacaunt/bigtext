@@ -21,6 +21,8 @@ use crate::app::document::Document;
 use crate::app::theme::{role, Tone};
 
 const SCROLLBAR: f32 = 14.0;
+/// Room between the gutter and the text; a press there is a press on the line's first cell.
+const GUTTER_GAP: f32 = 6.0;
 /// Selections up to this size are copied synchronously; larger ones go through a worker.
 pub const SYNC_COPY_MAX: u64 = 4 * 1024 * 1024;
 
@@ -283,9 +285,6 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
         )
     });
     let focused = resp.has_focus();
-    if resp.hovered() {
-        ui.ctx().set_cursor_icon(CursorIcon::Text);
-    }
 
     let (line_est, _) = doc.buf.line_count();
     // Without line numbers a strip stays for the bookmark marks.
@@ -294,8 +293,19 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
     } else {
         6.0
     };
+    if resp.hovered() {
+        // Over the line numbers an arrow: a press there selects whole lines.
+        let on_gutter = resp
+            .hover_pos()
+            .is_some_and(|p| p.x < full.left() + gutter_w);
+        ui.ctx().set_cursor_icon(if on_gutter {
+            CursorIcon::Default
+        } else {
+            CursorIcon::Text
+        });
+    }
     doc.view.wrap_column = env.wrap_column;
-    let pane_cols = ((full.width() - gutter_w - 6.0 - SCROLLBAR) / m.cw)
+    let pane_cols = ((full.width() - gutter_w - GUTTER_GAP - SCROLLBAR) / m.cw)
         .floor()
         .max(4.0) as usize;
     let show_h = !doc.view.wrap || env.wrap_column.is_some_and(|c| c >= pane_cols);
@@ -303,7 +313,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
         doc.view.scroll_x = 0.0;
     }
     let text_rect = Rect::from_min_max(
-        pos2(full.left() + gutter_w + 6.0, full.top()),
+        pos2(full.left() + gutter_w + GUTTER_GAP, full.top()),
         pos2(
             full.right() - SCROLLBAR,
             full.bottom() - if show_h { SCROLLBAR } else { 0.0 },
@@ -1774,18 +1784,74 @@ fn handle_mouse(
         }
         return;
     }
-    if pressed && text_rect.contains(pos) && resp.hovered() {
+    // The text, with the gap before it, where a press is on the line's first cell.
+    let text_area = Rect::from_min_max(
+        pos2(text_rect.left() - GUTTER_GAP, text_rect.top()),
+        text_rect.max,
+    );
+    let in_text = pos2(pos.x.max(text_rect.left()), pos.y);
+    let on_gutter =
+        pos.x < text_area.left() && pos.y >= text_rect.top() && pos.y < text_rect.bottom();
+    if pressed && on_gutter && resp.hovered() {
         doc.view.block = None;
         doc.view.extra.clear();
-        if let Some(off) = hit_test(doc, rows, text_rect, m, pos) {
+        if let Some(off) = hit_test(doc, rows, text_rect, m, in_text) {
+            // A press on a line number selects the line; with Shift, from the anchor's line.
+            let first = if mods.shift { doc.view.anchor } else { off };
+            match doc.line_range(first) {
+                Some(line) => {
+                    doc.view.line_drag = Some(line);
+                    select_lines(doc, line, off);
+                }
+                // A line too long for line commands: the caret at its start.
+                None => {
+                    doc.set_caret(off, mods.shift);
+                    doc.view.dragging = true;
+                }
+            }
+            doc.view.desired_cell = None;
+            doc.view.scroll_to_caret = false;
+        }
+    }
+    if doc.view.line_drag.is_some() && active_pane {
+        if !down {
+            doc.view.line_drag = None;
+        } else {
+            if pos.y < text_rect.top() || pos.y > text_rect.bottom() {
+                let n = if pos.y < text_rect.top() { -1 } else { 1 };
+                if let Ok(top) = rows::row_at(&doc.buf, doc.view.top, wrap) {
+                    if let Ok(r) = super::folds::step_rows(&doc.buf, top, n, wrap, &doc.view.folds)
+                    {
+                        doc.view.top = r.start;
+                    }
+                }
+                ui.ctx().request_repaint();
+            }
+            let clamped = pos2(
+                text_rect.left(),
+                within(pos.y, text_rect.top(), text_rect.bottom() - 1.0),
+            );
+            if let (Some(off), Some(line)) = (
+                hit_test(doc, rows, text_rect, m, clamped),
+                doc.view.line_drag,
+            ) {
+                select_lines(doc, line, off);
+            }
+        }
+        return;
+    }
+    if pressed && text_area.contains(pos) && resp.hovered() {
+        doc.view.block = None;
+        doc.view.extra.clear();
+        if let Some(off) = hit_test(doc, rows, text_rect, m, in_text) {
             doc.set_caret(off, mods.shift);
             doc.view.desired_cell = None;
             doc.view.dragging = true;
             doc.view.scroll_to_caret = false;
         }
     }
-    if (dbl || tpl) && text_rect.contains(pos) {
-        if let Some(off) = hit_test(doc, rows, text_rect, m, pos) {
+    if (dbl || tpl) && text_area.contains(pos) {
+        if let Some(off) = hit_test(doc, rows, text_rect, m, in_text) {
             if tpl {
                 doc.select_line(off);
             } else {
@@ -1818,6 +1884,21 @@ fn handle_mouse(
             }
         }
     }
+}
+
+/// Selects whole lines from `first` (a line's start and the next line's start) to the line
+/// holding `off`: down to the end of that line, or up from the end of `first`.
+fn select_lines(doc: &mut Document, first: (u64, u64), off: u64) {
+    let Some((start, next)) = doc.line_range(off) else {
+        return;
+    };
+    let (anchor, caret) = if start >= first.0 {
+        (first.0, next)
+    } else {
+        (first.1, start)
+    };
+    doc.view.anchor = anchor;
+    doc.view.caret = caret.clamp(doc.min_caret(), doc.buf.len());
 }
 
 /// A selection dragged past the left or right edge of the text scrolls the text that way, up to

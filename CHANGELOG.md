@@ -5,6 +5,15 @@ All notable changes to BigText. Each release on
 
 ## Unreleased
 
+### Added
+
+- **Select lines from the line numbers**: a click on a line number selects the whole line, a
+  drag over the line numbers selects whole lines, and Shift+click selects from the anchor's line
+  to that one, as in VS Code and Notepad++. A press in the narrow gap between the line numbers
+  and the text puts the caret at the line's start; before, a press there did nothing, and a
+  selection from a line's first character had to start on that character (suggested in
+  discussion #20).
+
 ### Fixed
 
 - With word wrap off, a selection dragged past the right or left edge of the text scrolls the
