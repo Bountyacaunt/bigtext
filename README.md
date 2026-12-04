@@ -73,6 +73,13 @@ OS cache; how they were measured is under [Measured performance](#measured-perfo
   colours with indent guides; a folder side bar works as in Sublime Text; **Ctrl+P** finds a
   file, **Ctrl+R** lists functions and classes, **Ctrl+/** comments lines out, and brackets close
   themselves. Only the rows on screen are coloured, so a huge file stays just as fast.
+- **Ask in your own words (optional AI).** **Ctrl+K** opens **Ask BigText**: "find all errors"
+  or "when did the timeouts start?" becomes BigText's own steps (the level filter, Find All with
+  a regular expression it writes, field queries, the time histogram), which run on your
+  computer. The model gets the file's first lines and the steps' short results, never the file,
+  so a 50 GB file costs as little as a small one, and a change waits for **Apply**. Off until you
+  choose a provider: a cloud API or a model on your own computer (Ollama, LM Studio, llama.cpp);
+  see [Privacy](#privacy).
 - **Eight interface languages.** English, Russian, Uzbek, Chinese, Spanish, Portuguese, German
   and Turkish; a first start picks the system's language.
 

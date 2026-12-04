@@ -29,7 +29,7 @@ DOCS = ROOT / "docs"
 BASE = "https://erkinbek.github.io/bigtext/"
 REPO = "https://github.com/Erkinbek/bigtext"
 RELEASES = REPO + "/releases/latest"
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 # When the demo animation (docs/img/demo.mp4) was last recorded.
 DEMO_DATE = "2026-11-12"
 
@@ -138,6 +138,7 @@ T = {
             ("SQL dump tables", "The tables of a mysqldump, pg_dump or SQLite dump with their rows and sizes: a 1 GB dump is listed in about a second. Save one table as a file that restores on its own, or split the dump into a file per table that restores the whole database in the order of the names."),
             ("Share safely", "File → Share safely… hides tokens (GitHub, AWS, Slack, Stripe and Google keys even with no name in front), passwords, API keys, cookies, secrets in URLs and e-mail addresses (and on request IP addresses or your own patterns) in a selection or a whole file before you paste it into an issue. Each value becomes a label such as <email-3f9a2c>, and a preview shows exactly what will be written. The rules find common secrets, not every one, so look before you share. bigtext-cli redact does the same in scripts."),
             ("One query for every log", "Switch the search bar to {} and the filter view keeps only the lines that match a query, such as .status >= 500 and .method = POST on an nginx log. Field queries read JSON Lines, logfmt and the columns of web server and syslog logs, with or, not, parentheses, in (a, b) and times such as .time >= 10:00. bigtext-cli query does the same in scripts."),
+            ("Ask BigText (optional AI)", "Press Ctrl+K and ask in your own words, such as “find all errors” or “when did the timeouts start?”. The AI never reads the file: it turns the request into BigText's own steps (the level filter, Find All with a regular expression it writes, field queries, the time histogram, table conditions), which run on your computer, and it gets back only counts and a few lines, so a 50 GB file costs as little as a small one. Answers link to their lines, and a change to the file waits for your Apply. The AI button in the find bar writes a pattern from a description or from example lines. Off until you choose a provider: a cloud API (Anthropic, OpenAI, Gemini, Mistral, DeepSeek, OpenRouter and others) or a model on your own computer with Ollama, LM Studio or llama.cpp. bigtext-cli ask does the same in scripts."),
         ],
         "gallery_h2": "Screenshots",
         "gallery": {
@@ -231,6 +232,7 @@ T = {
             "automatic checks when BigText first started. The request goes to GitHub's API and carries BigText's "
             "version; nothing about you or your files.",
             "Remote files: BigText connects only to the server or address you type.",
+            "AI assistant: off, and sends nothing, until you choose a provider (AI → AI settings…). Then a request goes to that provider with a short profile of the open file and the short results of the steps BigText runs on your computer, never the whole file. Lines for a cloud provider pass through Share safely's redaction first, one question sends at most 16 KB of file text, and BigText shows what it will send before the first request. With a model on your own computer nothing leaves it. Keys stay in the system keychain, not in the settings.",
             "No telemetry, usage statistics or crash reports.",
         ],
         "made_by": "Made by",
@@ -306,6 +308,7 @@ T = {
             ("Таблицы дампа SQL", "Таблицы дампа mysqldump, pg_dump или SQLite с числом строк и размером: дамп в 1 ГБ читается примерно за секунду. Сохраните одну таблицу в файл, который восстанавливается сам по себе, или разбейте дамп на файлы по таблицам, которые в порядке имён восстанавливают всю базу."),
             ("Поделиться безопасно", "Файл → Поделиться безопасно… скрывает токены (ключи GitHub, AWS, Slack, Stripe и Google — даже без имени перед ними), пароли, API-ключи, cookie, секреты в URL и адреса e-mail (а по желанию IP-адреса и ваши шаблоны) в выделении или во всём файле, прежде чем вы вставите его в issue. Каждое значение заменяется меткой вроде <email-3f9a2c>, а предпросмотр показывает ровно то, что будет записано. Правила находят распространённые секреты, но не все, поэтому проверьте текст перед отправкой. bigtext-cli redact делает то же в скриптах."),
             ("Один запрос для любого лога", "Переключите строку поиска в режим {}, и режим фильтра оставит только строки, подходящие под запрос, например .status >= 500 and .method = POST в логе nginx. Запросы по полям читают JSON Lines, logfmt и столбцы логов веб-серверов и syslog; есть or, not, скобки, in (a, b) и время вроде .time >= 10:00. bigtext-cli query делает то же в скриптах."),
+            ("Спросите BigText (ИИ по желанию)", "Нажмите Ctrl+K и спросите своими словами, например «найди все ошибки» или «когда начались таймауты?». ИИ никогда не читает файл: он превращает запрос в собственные шаги BigText (фильтр по уровням, «Найти все» с регулярным выражением, которое он пишет, запросы по полям, гистограмму времени, условия для таблицы), они выполняются на вашем компьютере, а модель получает только числа и несколько строк, поэтому файл на 50 ГБ обходится не дороже маленького. Ответы ссылаются на свои строки, а изменение файла ждёт, пока вы нажмёте «Применить». Кнопка AI в строке поиска пишет шаблон по описанию или по строкам-примерам. Выключено, пока вы не выберете провайдера: облачный API (Anthropic, OpenAI, Gemini, Mistral, DeepSeek, OpenRouter и другие) или модель на вашем компьютере через Ollama, LM Studio или llama.cpp. bigtext-cli ask делает то же в скриптах."),
         ],
         "gallery_h2": "Скриншоты",
         "gallery": {
@@ -399,6 +402,7 @@ T = {
             "согласились на автоматическую проверку при первом запуске. Запрос уходит в API GitHub и содержит только "
             "версию BigText — ничего о вас и ваших файлах.",
             "Удалённые файлы: BigText подключается только к серверу или адресу, который вы ввели.",
+            "ИИ-помощник: выключен и ничего не отправляет, пока вы не выберете провайдера (ИИ → Настройки ИИ…). Затем запрос уходит этому провайдеру вместе с кратким описанием открытого файла и короткими результатами шагов, которые BigText выполняет на вашем компьютере, но не сам файл. Строки для облачного провайдера сначала проходят через скрытие секретов, как в «Поделиться безопасно», один вопрос отправляет не больше 16 КБ текста файла, а перед первым запросом BigText показывает, что будет отправлено. С моделью на вашем компьютере ничто его не покидает. Ключи хранятся в системном хранилище ключей, а не в настройках.",
             "Никакой телеметрии, статистики использования и отчётов о сбоях.",
         ],
         "made_by": "Автор:",
@@ -475,6 +479,7 @@ T = {
             ("SQL damp jadvallari", "mysqldump, pg_dump yoki SQLite dampidagi jadvallar qatorlar soni va hajmi bilan: 1 GB damp taxminan bir soniyada ro'yxatlanadi. Bitta jadvalni o'zi alohida tiklanadigan faylga saqlang yoki dampni har jadval uchun alohida fayllarga bo'ling: nomlari tartibida ular butun bazani tiklaydi."),
             ("Xavfsiz ulashish", "Fayl → Xavfsiz ulashish… belgilangan qismni yoki butun faylni issue'ga qo'yishdan oldin undagi tokenlar (GitHub, AWS, Slack, Stripe va Google kalitlari oldida nomi bo'lmasa ham), parollar, API kalitlari, cookie'lar, URL'lardagi sirlar va e-mail manzillarini (xohlasangiz IP manzillar va o'z shablonlaringizni ham) yashiradi. Har bir qiymat <email-3f9a2c> kabi belgiga aylanadi, oldindan ko'rish esa aynan nima yozilishini ko'rsatadi. Qoidalar keng tarqalgan sirlarni topadi, lekin hammasini emas, shuning uchun ulashishdan oldin tekshiring. bigtext-cli redact skriptlarda xuddi shuni qiladi."),
             ("Har qanday log uchun bitta so'rov", "Qidiruv panelini {} rejimiga o'tkazing: filtr rejimi faqat so'rovga mos qatorlarni qoldiradi, masalan nginx logida .status >= 500 and .method = POST. Maydon so'rovlari JSON Lines, logfmt hamda veb-server va syslog loglarining ustunlarini o'qiydi; or, not, qavslar, in (a, b) va .time >= 10:00 kabi vaqtlar bor. bigtext-cli query skriptlarda xuddi shuni qiladi."),
+            ("BigText'dan so'rang (ixtiyoriy AI)", "Ctrl+K ni bosing va o'z so'zlaringiz bilan so'rang, masalan, «barcha xatolarni top» yoki «taymautlar qachon boshlangan?». AI faylni hech qachon o'qimaydi: so'rovni BigText'ning o'z qadamlariga aylantiradi (darajalar filtri, o'zi yozgan muntazam ifoda bilan «Hammasini topish», maydon so'rovlari, vaqt gistogrammasi, jadval shartlari), ular kompyuteringizda bajariladi, model esa faqat sonlar va bir nechta satrni oladi, shuning uchun 50 GB fayl kichik fayldan qimmatga tushmaydi. Javoblar o'z satrlariga havola beradi, faylga o'zgartirish esa siz «Qo'llash»ni bosguningizcha kutadi. Qidiruv panelidagi AI tugmasi tavsif yoki namuna satrlardan naqsh yozadi. Provayder tanlamaguningizcha o'chiq: bulutdagi API (Anthropic, OpenAI, Gemini, Mistral, DeepSeek, OpenRouter va boshqalar) yoki Ollama, LM Studio yoxud llama.cpp orqali o'z kompyuteringizdagi model. bigtext-cli ask skriptlarda xuddi shuni qiladi."),
         ],
         "gallery_h2": "Skrinshotlar",
         "gallery": {
@@ -568,6 +573,7 @@ T = {
             "ishga tushishda avtomatik tekshiruvga rozi bo'lgan bo'lsangiz, kuniga bir marta. So'rov GitHub API'siga "
             "boradi va faqat BigText versiyasini o'z ichiga oladi; siz yoki fayllaringiz haqida hech narsa yo'q.",
             "Masofadagi fayllar: BigText faqat siz yozgan server yoki manzilga ulanadi.",
+            "AI yordamchisi: provayder tanlamaguningizcha (AI → AI sozlamalari…) o'chiq va hech narsa yubormaydi. Shundan keyin so'rov o'sha provayderga ochiq fayl haqidagi qisqa ma'lumot va BigText kompyuteringizda bajargan qadamlarning qisqa natijalari bilan boradi, faylning o'zi emas. Bulut provayderiga ketadigan satrlar avval «Xavfsiz ulashish»dagi kabi maxfiy ma'lumotlardan tozalanadi, bitta savol fayl matnidan ko'pi bilan 16 KB yuboradi, BigText esa birinchi so'rovdan oldin nima yuborilishini ko'rsatadi. O'z kompyuteringizdagi model bilan hech narsa tashqariga chiqmaydi. Kalitlar sozlamalarda emas, tizimning kalitlar omborida saqlanadi.",
             "Telemetriya, foydalanish statistikasi va xatolik hisobotlari yo'q.",
         ],
         "made_by": "Muallif:",
