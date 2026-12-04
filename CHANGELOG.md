@@ -18,6 +18,10 @@ All notable changes to BigText. Each release on
 - In the table view, Find next (and Go to line, a Find All result, an undo) scrolls sideways to
   the cell it lands on. Before, only the row came into view, and a match in a column out of
   sight had to be found with the horizontal scroll bar (discussion #20).
+- A click on a scroll bar's thumb no longer moves the view: the thumb stays where it was
+  grabbed, and a drag moves it as far as the pointer moves. Before, the view jumped to put the
+  thumb's middle under the pointer. A click on the track elsewhere still goes there. This holds
+  for the text, table and hex views (discussion #20).
 
 ## 0.17.0 — 2026-12-03
 

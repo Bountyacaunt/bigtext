@@ -1837,11 +1837,10 @@ fn horizontal_scrollbar(
         v.widgets.inactive.bg_fill
     };
     painter.rect_filled(thumb, 4.0, color);
-    if r.dragged() || r.is_pointer_button_down_on() {
-        if let Some(p) = r.interact_pointer_pos() {
-            let f =
-                ((p.x - bar.left() - thumb_w / 2.0) / (track_w - thumb_w).max(1.0)).clamp(0.0, 1.0);
-            st.scroll_x = f * max_scroll;
-        }
+    let frac = (st.scroll_x / max_scroll).clamp(0.0, 1.0) as f64;
+    let at = r.interact_pointer_pos().map(|p| p.x);
+    let to = super::scrollbar::thumb_drag(ui, &r, at, (bar.left(), track_w), (x, thumb_w), frac);
+    if let Some(f) = to {
+        st.scroll_x = f as f32 * max_scroll;
     }
 }

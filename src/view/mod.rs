@@ -9,5 +9,6 @@ pub mod hl_rows;
 pub mod indent;
 pub mod multi;
 pub mod pairs;
+pub mod scrollbar;
 pub mod table_view;
 pub mod text_view;

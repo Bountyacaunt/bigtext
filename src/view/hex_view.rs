@@ -199,12 +199,10 @@ pub fn show(ui: &mut Ui, doc: &mut Document, font_size: f32, take_focus: bool) {
             v.widgets.inactive.bg_fill
         },
     );
-    if r.dragged() || r.is_pointer_button_down_on() {
-        if let Some(p) = r.interact_pointer_pos() {
-            let f = ((p.y - bar.top() - thumb_h / 2.0) / (track - thumb_h).max(1.0)).clamp(0.0, 1.0)
-                as f64;
-            doc.view.hex_top = (f * total_rows.saturating_sub(1) as f64) as u64;
-        }
+    let at = r.interact_pointer_pos().map(|p| p.y);
+    let to = super::scrollbar::thumb_drag(ui, &r, at, (bar.top(), track), (ty, thumb_h), frac);
+    if let Some(f) = to {
+        doc.view.hex_top = (f * total_rows.saturating_sub(1) as f64) as u64;
     }
     let _ = Color32::TRANSPARENT;
 }

@@ -1684,6 +1684,68 @@ impl SelfTest {
             }),
         );
         s(
+            "scroll bar: a click on the thumb leaves the view; a drag moves it",
+            Box::new(|app, c| {
+                // big.txt: 65-byte lines, 6 MB, so the thumb has its least height (24).
+                const TOP: u64 = 65 * 40_000;
+                if c.first() {
+                    app.open_path(c.file("big.txt"));
+                    return Step::Wait;
+                }
+                if doc(app).title != "big.txt" || !wait_ready(app) {
+                    return if c.waited() > Duration::from_secs(10) {
+                        Step::Fail("big.txt did not open".into())
+                    } else {
+                        Step::Wait
+                    };
+                }
+                let d = doc(app);
+                let (top, len) = (d.view.top, d.buf.len());
+                let r = d.view.text_rect.unwrap_or(egui::Rect::NOTHING);
+                // 8 points below the thumb's middle, where a click used to move it.
+                let at = || {
+                    let y = r.top() + (r.height() - 24.0) * (TOP as f32 / len as f32) + 20.0;
+                    Pos2::new(r.right() + 7.0, y)
+                };
+                match c.mark {
+                    0 => {
+                        d.view.top = TOP;
+                        c.mark = 1;
+                        c.push(vec![], NONE);
+                        Step::Wait
+                    }
+                    1 => {
+                        c.click(at(), NONE);
+                        c.push(vec![], NONE);
+                        c.mark = 2;
+                        Step::Wait
+                    }
+                    2 => {
+                        if top != TOP {
+                            return Step::Fail(format!("a click moved the view: {TOP} → {top}"));
+                        }
+                        let a = at();
+                        c.drag(a, Pos2::new(a.x, a.y + 60.0));
+                        c.push(vec![], NONE);
+                        c.mark = 3;
+                        Step::Wait
+                    }
+                    _ => {
+                        let id = d.id;
+                        app.close_tab(id, true);
+                        if let Some(i) = app.docs.iter().position(|d| d.title == "edit.txt") {
+                            app.active = i;
+                        }
+                        // 60 of about 700 points: roughly 500 KB further on.
+                        check(
+                            top > TOP + 200_000 && top < TOP + 2_000_000,
+                            format!("a drag of 60 points moved the view {TOP} → {top}"),
+                        )
+                    }
+                }
+            }),
+        );
+        s(
             "search: the find bar counts the matches and numbers the one found (also from Find All)",
             Box::new(|app, c| {
                 if c.first() {

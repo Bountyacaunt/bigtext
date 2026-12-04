@@ -1350,14 +1350,23 @@ pub(crate) fn vertical_scrollbar(
     };
     painter.rect_filled(thumb, 4.0, color);
     paint_marks(&painter, doc, bar, v.dark_mode);
+    let pointer = r.interact_pointer_pos();
+    let to = super::scrollbar::thumb_drag(
+        ui,
+        &r,
+        pointer.map(|p| p.y),
+        (bar.top(), track_h),
+        (thumb_y, thumb_h),
+        frac,
+    );
+    if let Some(f) = to {
+        let target = start + (f * len as f64) as u64;
+        if let Ok(row) = rows::row_at(&doc.buf, target.min(doc.buf.len()), wrap) {
+            doc.view.top = row.start.max(start);
+        }
+    }
     if r.dragged() || r.is_pointer_button_down_on() {
-        if let Some(p) = r.interact_pointer_pos() {
-            let f = ((p.y - bar.top() - thumb_h / 2.0) / (track_h - thumb_h).max(1.0))
-                .clamp(0.0, 1.0) as f64;
-            let target = start + (f * len as f64) as u64;
-            if let Ok(row) = rows::row_at(&doc.buf, target.min(doc.buf.len()), wrap) {
-                doc.view.top = row.start.max(start);
-            }
+        if let Some(p) = pointer {
             // Where the drag is: "~Ln 45,357,933 · 48 %" next to the pointer.
             let (line, exact) = doc.buf.line_of(doc.view.top);
             let text = format!(
@@ -1574,12 +1583,11 @@ fn horizontal_scrollbar(
         v.widgets.inactive.bg_fill
     };
     painter.rect_filled(thumb, 4.0, color);
-    if r.dragged() || r.is_pointer_button_down_on() {
-        if let Some(p) = r.interact_pointer_pos() {
-            let f =
-                ((p.x - bar.left() - thumb_w / 2.0) / (track_w - thumb_w).max(1.0)).clamp(0.0, 1.0);
-            doc.view.scroll_x = f * max_scroll;
-        }
+    let frac = (doc.view.scroll_x / max_scroll).clamp(0.0, 1.0) as f64;
+    let at = r.interact_pointer_pos().map(|p| p.x);
+    let to = super::scrollbar::thumb_drag(ui, &r, at, (bar.left(), track_w), (x, thumb_w), frac);
+    if let Some(f) = to {
+        doc.view.scroll_x = f as f32 * max_scroll;
     }
 }
 
