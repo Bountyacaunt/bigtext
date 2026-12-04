@@ -1540,4 +1540,7 @@ pub static ZH: &[(&str, &str)] = &[
     ("Select the lines to explain first.", "请先选中要解释的行。"),
     ("The answer as a new document, to edit and save (a report, for example)", "把回答作为新文档打开，便于编辑和保存（例如报告）"),
     ("Write a short incident report in Markdown from the bookmarked lines: what happened and when, the evidence with line numbers, the likely cause, and what to check next.", "根据书签行用 Markdown 写一份简短的事件报告：发生了什么、何时发生、带行号的证据、可能的原因，以及接下来要检查什么。"),
+    // AI: asked once.
+    ("From now on, run steps that only read without asking", "以后不询问直接运行只读步骤"),
+    ("They only read the file and send its short results; steps that change it always wait for Apply (AI settings)", "它们只读取文件并发送简短结果；修改文件的步骤总会等待“应用”（AI 设置）"),
 ];

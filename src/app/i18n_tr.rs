@@ -1543,4 +1543,7 @@ pub static TR: &[(&str, &str)] = &[
     ("Select the lines to explain first.", "Önce açıklanacak satırları seçin."),
     ("The answer as a new document, to edit and save (a report, for example)", "Yanıtı düzenleyip kaydetmek için yeni bir belge olarak aç (örneğin bir rapor)"),
     ("Write a short incident report in Markdown from the bookmarked lines: what happened and when, the evidence with line numbers, the likely cause, and what to check next.", "Yer imli satırlardan Markdown ile kısa bir olay raporu yaz: ne zaman ne oldu, satır numaralarıyla kanıtlar, olası neden ve sırada neye bakılmalı."),
+    // AI: asked once.
+    ("From now on, run steps that only read without asking", "Bundan sonra yalnızca okuyan adımları sormadan çalıştır"),
+    ("They only read the file and send its short results; steps that change it always wait for Apply (AI settings)", "Yalnızca dosyayı okur ve kısa sonuçlarını gönderirler; dosyayı değiştiren adımlar her zaman Uygula'yı bekler (yapay zekâ ayarları)"),
 ];

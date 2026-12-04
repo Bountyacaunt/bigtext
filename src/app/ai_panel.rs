@@ -116,6 +116,9 @@ pub struct AiUi {
     pub confirm: Option<Confirm>,
     /// Stop pressed: the turn ends without another request.
     stopped: bool,
+    /// The first Run of a step that only reads, with a cloud provider: from now on such steps
+    /// run without asking (the settings' choice).
+    pub dont_ask: bool,
     pub usage: Usage,
     /// The first lines of the file, to try patterns on.
     samples: Vec<(u64, String)>,
@@ -141,6 +144,7 @@ impl Default for AiUi {
             job: None,
             confirm: None,
             stopped: false,
+            dont_ask: true,
             usage: Usage::default(),
             samples: Vec::new(),
         }
@@ -1187,6 +1191,7 @@ impl BigTextApp {
         let mut goto = None;
         let mut bookmark: Option<Vec<u64>> = None;
         let mut new_tab: Option<String> = None;
+        let mut dont_ask = self.ai.dont_ask;
         let mut fill = None;
         for e in &self.ai.entries {
             match e {
@@ -1203,7 +1208,12 @@ impl BigTextApp {
                 }
                 Entry::Card(i) => {
                     if let Some(c) = self.ai.cards.get(*i) {
-                        card_ui(ui, *i, c, &mut act, &mut fill);
+                        let offer = !self.ai.is_local()
+                            && !self.ai.cfg.auto_cloud
+                            && c.state == State::Waiting
+                            && c.step.call.as_ref().is_ok_and(|x| x.kind() == Kind::Read);
+                        let ask = if offer { Some(&mut dont_ask) } else { None };
+                        card_ui(ui, *i, c, &mut act, &mut fill, ask);
                     }
                 }
                 Entry::Answer(a) => {
@@ -1260,6 +1270,7 @@ impl BigTextApp {
                     .request_repaint_after(std::time::Duration::from_millis(250));
             }
         }
+        self.ai.dont_ask = dont_ask;
         if let Some((i, what)) = act {
             match what {
                 "run" => {
@@ -1267,6 +1278,27 @@ impl BigTextApp {
                         if c.state == State::Waiting {
                             self.ai.queue.push_back(i);
                         }
+                    }
+                    // Asked once: the other steps that only read run too, and later ones alone.
+                    if !self.ai.is_local() && !self.ai.cfg.auto_cloud && dont_ask {
+                        self.ai.cfg.auto_cloud = true;
+                        self.persist_state();
+                        let rest: Vec<usize> = self
+                            .ai
+                            .turn
+                            .iter()
+                            .copied()
+                            .filter(|&k| {
+                                k != i
+                                    && self.ai.cards[k].state == State::Waiting
+                                    && self.ai.cards[k]
+                                        .step
+                                        .call
+                                        .as_ref()
+                                        .is_ok_and(|x| x.kind() == Kind::Read)
+                            })
+                            .collect();
+                        self.ai.queue.extend(rest);
                     }
                 }
                 "skip" => self.ai.cards[i].state = State::Skipped,
@@ -1356,6 +1388,7 @@ fn card_ui(
     c: &Card,
     act: &mut Option<(usize, &'static str)>,
     fill: &mut Option<(usize, String)>,
+    dont_ask: Option<&mut bool>,
 ) {
     ui.add_space(3.0);
     egui::Frame::group(ui.style())
@@ -1475,6 +1508,10 @@ fn card_ui(
                     }
                     if ui.button(tr("Skip")).clicked() {
                         *act = Some((i, "skip"));
+                    }
+                    if let Some(d) = dont_ask {
+                        ui.checkbox(d, tr("From now on, run steps that only read without asking"))
+                            .on_hover_text(tr("They only read the file and send its short results; steps that change it always wait for Apply (AI settings)"));
                     }
                 }
                 State::Review => {

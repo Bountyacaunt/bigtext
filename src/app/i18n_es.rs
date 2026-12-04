@@ -1543,4 +1543,7 @@ pub static ES: &[(&str, &str)] = &[
     ("Select the lines to explain first.", "Primero selecciona las líneas que quieres explicar."),
     ("The answer as a new document, to edit and save (a report, for example)", "La respuesta como un documento nuevo, para editarla y guardarla (un informe, por ejemplo)"),
     ("Write a short incident report in Markdown from the bookmarked lines: what happened and when, the evidence with line numbers, the likely cause, and what to check next.", "Escribe un breve informe de incidente en Markdown a partir de las líneas marcadas: qué pasó y cuándo, las pruebas con números de línea, la causa probable y qué revisar después."),
+    // AI: asked once.
+    ("From now on, run steps that only read without asking", "A partir de ahora, ejecutar sin preguntar los pasos que solo leen"),
+    ("They only read the file and send its short results; steps that change it always wait for Apply (AI settings)", "Solo leen el archivo y envían sus resultados breves; los pasos que lo cambian siempre esperan a Aplicar (ajustes de IA)"),
 ];

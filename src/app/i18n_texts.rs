@@ -1716,4 +1716,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Select the lines to explain first.", "Сначала выделите строки, которые нужно объяснить.", "Avval tushuntirish kerak bo'lgan satrlarni belgilang."],
     ["The answer as a new document, to edit and save (a report, for example)", "Ответ как новый документ, чтобы править и сохранить (например, отчёт)", "Javobni yangi hujjat sifatida ochish: tahrirlash va saqlash uchun (masalan, hisobot)"],
     ["Write a short incident report in Markdown from the bookmarked lines: what happened and when, the evidence with line numbers, the likely cause, and what to check next.", "Напиши короткий отчёт об инциденте в Markdown по строкам с закладками: что и когда произошло, доказательства с номерами строк, вероятная причина и что проверить дальше.", "Xatcho'pdagi satrlar asosida Markdown'da qisqa hodisa hisobotini yoz: nima va qachon bo'ldi, satr raqamlari bilan dalillar, ehtimoliy sabab va keyin nimani tekshirish kerak."],
+    // AI: asked once.
+    ["From now on, run steps that only read without asking", "Дальше выполнять шаги, которые только читают, не спрашивая", "Bundan keyin faqat o'qiydigan qadamlarni so'ramasdan bajarish"],
+    ["They only read the file and send its short results; steps that change it always wait for Apply (AI settings)", "Они только читают файл и отправляют краткие результаты; шаги, которые его меняют, всегда ждут «Применить» (настройки ИИ)", "Ular faylni faqat o'qiydi va qisqa natijalarini yuboradi; faylni o'zgartiradigan qadamlar doim Qo'llashni kutadi (AI sozlamalari)"],
 ];
