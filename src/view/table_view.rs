@@ -697,7 +697,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
             delete_key = handle_keys(ui, doc, dialect, n_rows, data_start, cw);
         }
         if doc.view.scroll_to_caret || doc.view.center_caret {
-            match scroll_to_caret(doc, n_rows) {
+            match scroll_to_caret(doc, dialect, n_rows) {
                 Ok(()) => {
                     doc.view.scroll_to_caret = false;
                     doc.view.center_caret = false;
@@ -1781,11 +1781,16 @@ fn move_cell(doc: &mut Document, d: Dialect, data_start: u64, mv: CellMove) {
     doc.table_state.reveal_col = Some(c);
 }
 
-/// Brings the row with the caret on screen (after go to line, find next, a click elsewhere).
-fn scroll_to_caret(doc: &mut Document, n_rows: usize) -> Result<(), Pending> {
+/// Brings the cell with the caret on screen (after go to line, find next, a click elsewhere):
+/// its row, and its column right of the frozen ones.
+fn scroll_to_caret(doc: &mut Document, d: Dialect, n_rows: usize) -> Result<(), Pending> {
     let idx = record_index(doc);
     let tr = table_rows(&doc.buf, &idx);
     let row = tr.row_at(doc.view.caret)?;
+    if doc.table_state.reveal_col.is_none() {
+        doc.table_state.reveal_col =
+            read_line(doc, d, row).and_then(|l| l.field_at(doc.view.caret));
+    }
     let top = doc.view.top;
     let on_screen = row.start >= top && {
         let shown = tr.layout(top, n_rows.saturating_sub(1).max(1))?;

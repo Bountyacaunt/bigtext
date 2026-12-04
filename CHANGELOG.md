@@ -15,6 +15,9 @@ All notable changes to BigText. Each release on
   the text keeps its selection; in the text, an Esc with no selection or extra cursors to drop
   closes the bar (then zen mode). Before, Esc only took the focus out of the field, and the bar
   closed only with its × button (suggested in discussion #20).
+- In the table view, Find next (and Go to line, a Find All result, an undo) scrolls sideways to
+  the cell it lands on. Before, only the row came into view, and a match in a column out of
+  sight had to be found with the horizontal scroll bar (discussion #20).
 
 ## 0.17.0 — 2026-12-03
 

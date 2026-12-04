@@ -257,7 +257,8 @@ keyboard shortcuts.
   breaks opens in the text view. The arrow keys, Home / End,
   PageUp / PageDown and Ctrl+Home / Ctrl+End move the caret from cell to cell and the table
   follows it (up and down keep the column through shorter rows); with Ctrl the arrows scroll
-  without moving it.
+  without moving it. Find next, Go to line and Find All results bring the cell with the caret
+  into view, sideways too.
 - **Delete CSV columns**: click column headers to select them (Ctrl+click adds, Shift+click
   selects a range), then **Delete columns** (or the Delete key) removes them and their values
   from every row, after a confirmation that names them. Files up to 64 MB change as one undoable

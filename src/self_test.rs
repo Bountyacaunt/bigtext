@@ -4967,6 +4967,43 @@ impl SelfTest {
             }),
         );
         s(
+            "CSV: Find next in the table view scrolls sideways to the cell it found",
+            Box::new(|app, c| {
+                if c.first() {
+                    // A wide third column puts the fourth (city) out of sight.
+                    let d = doc(app);
+                    d.table_state.widths[2] = 5000.0;
+                    d.table_state.fixed[2] = true;
+                    d.table_state.scroll_x = 0.0;
+                    d.set_caret(0, false);
+                    c.mark = 1;
+                    c.push(vec![], NONE);
+                    return Step::Wait;
+                }
+                if c.mark == 1 {
+                    if doc(app).table_state.scroll_x != 0.0 {
+                        return Step::Fail("not at the left edge before Find next".into());
+                    }
+                    c.mark = 2;
+                    app.search.query.pattern = "Bukhara".into();
+                    c.key(Key::F3, NONE);
+                    c.push(vec![], NONE);
+                    return Step::Wait;
+                }
+                let t = text(app);
+                let d = doc(app);
+                let (sel, scroll_x) = (d.selection(), d.table_state.scroll_x);
+                d.table_state.widths[2] = 0.0;
+                d.table_state.fixed[2] = false;
+                app.search.query.pattern = "foo".into();
+                let at = t.find("Bukhara").map(|i| i as u64);
+                check(
+                    at.is_some_and(|i| sel == (i, i + 7)) && scroll_x > 0.0,
+                    format!("selection {sel:?} (Bukhara at {at:?}), scrolled to {scroll_x}"),
+                )
+            }),
+        );
+        s(
             "CSV: Enter edits a cell in place, typing replaces it, Escape cancels, Tab saves; each undoes",
             Box::new(|app, c| {
                 const EDITED: &str = "id;name;age;city\r\n1;Annie;30;Tashkent\r\n2;\"Bob; Jr\";41;Samarkand\r\n3;Cy;25;Bukhara\r\n";
