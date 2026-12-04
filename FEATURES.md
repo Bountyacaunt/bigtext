@@ -588,6 +588,15 @@ keyboard shortcuts.
   on `localhost` gets no proxy and counts as local. Log lines are treated as data, not
   instructions: the model cannot change the file without your Apply, opens no links and runs no
   commands.
+- **Which models work**: `tests/ai_eval.rs` asks 33 questions about four generated files whose
+  answers are known (a plain log, an nginx access log, JSON Lines and a CSV table: "find all
+  errors", "500 responses to /api/pay", "events of user 7", "people from Tashkent older than
+  30"…) and scores each model on a valid first step, the right tool, the right count, an answer,
+  the time and the tokens. `BIGTEXT_EVAL_PROVIDER=ollama BIGTEXT_EVAL_MODEL=… cargo test
+  --release --test ai_eval -- --ignored --nocapture` prints the model's row
+  (`BIGTEXT_EVAL_TOOLS=0` for one step as JSON). A scripted model that makes the right calls is
+  run with every test, so the questions and their answers stay right. Measured models will be
+  listed here.
 - **A pattern from a description**: the find bar's **AI** button. Describe what to find, or
   tick **The selected lines are examples it must match**; the model writes the text or regular
   expression (and its case and whole-word switches), BigText compiles it and tries it on the
