@@ -1684,4 +1684,16 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["{n} lines to delete", "строк к удалению: {n}", "o'chiriladigan satrlar: {n}"],
     ["{n} matches to replace", "совпадений к замене: {n}", "almashtiriladigan mosliklar: {n}"],
     ["{n} message patterns", "шаблонов сообщений: {n}", "{n} ta xabar shabloni"],
+    // AI: a pattern from a description.
+    ["Describe what to find; the AI writes the pattern and BigText checks it.", "Опишите, что найти: ИИ напишет шаблон, а BigText его проверит.", "Nima topish kerakligini yozing: AI namunani yozadi, BigText esa uni tekshiradi."],
+    ["Matches all {n} example lines.", "Совпадает со всеми примерами ({n} строк).", "Barcha {n} ta namuna satriga mos keladi."],
+    ["Pattern from a description", "Шаблон по описанию", "Tavsifdan namuna"],
+    ["Put it in the find field", "Поместить в поле поиска", "Qidiruv maydoniga qo'yish"],
+    ["The model did not manage a pattern that works.", "Модели не удалось написать работающий шаблон.", "Model ishlaydigan namuna yoza olmadi."],
+    ["The selected lines are examples it must match", "Выделенные строки — примеры, с которыми он должен совпадать", "Belgilangan satrlar u mos kelishi kerak bo'lgan namunalar"],
+    ["This sends the description, the example lines and the file's first 8 lines (secrets hidden) to {provider}.", "Будут отправлены описание, строки-примеры и первые 8 строк файла (секреты скрыты) провайдеру {provider}.", "Tavsif, namuna satrlar va faylning dastlabki 8 satri (maxfiy ma'lumotlar yashirilgan) {provider} ga yuboriladi."],
+    ["Use", "Использовать", "Ishlatish"],
+    ["Write the pattern", "Написать шаблон", "Namunani yozish"],
+    ["Write the pattern from a description or from the selected lines (AI)", "Написать шаблон по описанию или по выделенным строкам (ИИ)", "Namunani tavsifdan yoki belgilangan satrlardan yozish (AI)"],
+    ["e.g. IPv4 addresses, durations over 2 seconds, UUIDs", "например: IPv4-адреса, длительность больше 2 секунд, UUID", "masalan: IPv4 manzillar, 2 soniyadan uzun vaqtlar, UUID'lar"],
 ];

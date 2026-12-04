@@ -5799,6 +5799,70 @@ impl SelfTest {
             },
         );
         s(
+            "AI: the search bar's AI button writes a pattern, BigText checks it, Find All uses it (fake model)",
+            {
+                let mut server: Option<bigtext::ai::fake::FakeServer> = None;
+                Box::new(move |app, c| {
+                    use bigtext::ai::fake::{FakeReply, FakeServer};
+                    if c.first() {
+                        let s = match FakeServer::start(vec![
+                            // Does not compile: goes back to the model with the error.
+                            FakeReply::openai_text(r#"{"pattern": "(ERROR|\\[error\\]", "regex": true, "ignore_case": false, "whole_word": false, "explanation": "x"}"#),
+                            FakeReply::openai_text(r#"{"pattern": "ERROR|\\[error\\]", "regex": true, "ignore_case": false, "whole_word": false, "explanation": "Error lines in both styles."}"#),
+                        ]) {
+                            Ok(s) => s,
+                            Err(e) => return Step::Fail(e.to_string()),
+                        };
+                        fake_ai(app, &s.url);
+                        app.ai.open = false;
+                        server = Some(s);
+                        doc(app).set_caret(0, false);
+                        app.open_ai_regex();
+                        app.ai_regex.text = "error lines".into();
+                        app.ai_regex_start();
+                        return Step::Wait;
+                    }
+                    if c.mark == 0 {
+                        match &app.ai_regex.result {
+                            None if c.waited() < Duration::from_secs(10) => return Step::Wait,
+                            None => return Step::Fail("no pattern".into()),
+                            Some(Err(e)) => return Step::Fail(e.clone()),
+                            Some(Ok(idea)) => {
+                                if idea.pattern.text != r"ERROR|\[error\]" || idea.first != (2, 6) {
+                                    return Step::Fail(format!("{idea:?}"));
+                                }
+                            }
+                        }
+                        let fixed = server
+                            .as_ref()
+                            .and_then(|s| s.requests().get(1).map(|r| r.body.contains("does not compile")))
+                            .unwrap_or(false);
+                        if !fixed {
+                            return Step::Fail("the compile error did not go back to the model".into());
+                        }
+                        app.ai_regex_use(true);
+                        c.mark = 1;
+                        return Step::Wait;
+                    }
+                    let found = doc(app)
+                        .results
+                        .as_ref()
+                        .map(|r| r.data.lock().unwrap())
+                        .filter(|g| g.done)
+                        .map(|g| g.matches.len());
+                    match found {
+                        None if c.waited() < Duration::from_secs(5) => Step::Wait,
+                        _ => {
+                            let ok = found == Some(2) && app.search.query.regex && !app.ai_regex.open;
+                            app.search.open = false;
+                            app.search.show_results = false;
+                            check(ok, format!("Find All {found:?}, query {:?}", app.search.query))
+                        }
+                    }
+                })
+            },
+        );
+        s(
             "AI: a change waits for Apply, then Replace All makes it and Undo takes it back",
             {
                 let mut server: Option<bigtext::ai::fake::FakeServer> = None;

@@ -574,6 +574,12 @@ keyboard shortcuts.
   on `localhost` gets no proxy and counts as local. Log lines are treated as data, not
   instructions: the model cannot change the file without your Apply, opens no links and runs no
   commands.
+- **A pattern from a description**: the find bar's **AI** button. Describe what to find, or
+  tick **The selected lines are examples it must match**; the model writes the text or regular
+  expression (and its case and whole-word switches), BigText compiles it and tries it on the
+  examples, asking the model again with the problem when it does not compile or misses an
+  example (twice at most), and shows how many of the file's first lines it matches. **Use** puts
+  it in the find field; **Find All** runs it.
 
 ## Known limitations
 

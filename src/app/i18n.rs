@@ -181,6 +181,7 @@ mod tests {
         "app" / "welcome.rs",
         "app" / "ai_panel.rs",
         "app" / "ai_settings.rs",
+        "app" / "ai_regex.rs",
         "app" / "archive.rs",
         "app" / "column_chart.rs",
         "app" / "clipboard.rs",

@@ -1,6 +1,7 @@
 //! Application shell: tabs, menus, dialogs, status bar and background-job plumbing.
 
 pub mod ai_panel;
+pub mod ai_regex;
 pub mod ai_settings;
 pub mod alerts;
 pub mod archive;
@@ -465,6 +466,8 @@ pub struct BigTextApp {
     pub patterns: patterns_window::PatternsUi,
     /// AI → Ask BigText.
     pub ai: ai_panel::AiUi,
+    /// The search bar's AI button: a pattern from a description.
+    pub ai_regex: ai_regex::RegexUi,
     pub log_report: log_report::ReportUi,
     pub log_sources: log_sources::SourcesUi,
     pub alerts: alerts::AlertsUi,
@@ -919,6 +922,7 @@ impl BigTextApp {
             range: time_range::TimeRangeUi::default(),
             patterns: patterns_window::PatternsUi::default(),
             ai: ai_panel::AiUi::default(),
+            ai_regex: ai_regex::RegexUi::default(),
             log_report: log_report::ReportUi::default(),
             log_sources: log_sources::SourcesUi::default(),
             alerts: alerts::AlertsUi::default(),
@@ -3097,6 +3101,7 @@ impl eframe::App for BigTextApp {
         self.patterns_window(&ctx);
         self.ai_settings_window(&ctx);
         self.ai_confirm_window(&ctx);
+        self.ai_regex_window(&ctx);
         self.log_report_window(&ctx);
         self.values_window(&ctx);
         self.join_window(&ctx);

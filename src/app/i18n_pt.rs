@@ -1511,4 +1511,16 @@ pub static PT: &[(&str, &str)] = &[
     ("{n} lines to delete", "{n} linhas a excluir"),
     ("{n} matches to replace", "{n} correspondências a substituir"),
     ("{n} message patterns", "{n} padrões de mensagem"),
+    // AI: a pattern from a description.
+    ("Describe what to find; the AI writes the pattern and BigText checks it.", "Descreva o que procurar: a IA escreve o padrão e o BigText o verifica."),
+    ("Matches all {n} example lines.", "Corresponde às {n} linhas de exemplo."),
+    ("Pattern from a description", "Padrão a partir de uma descrição"),
+    ("Put it in the find field", "Colocar no campo de busca"),
+    ("The model did not manage a pattern that works.", "O modelo não conseguiu um padrão que funcione."),
+    ("The selected lines are examples it must match", "As linhas selecionadas são exemplos que ele deve encontrar"),
+    ("This sends the description, the example lines and the file's first 8 lines (secrets hidden) to {provider}.", "Isto envia a descrição, as linhas de exemplo e as primeiras 8 linhas do arquivo (segredos ocultos) para {provider}."),
+    ("Use", "Usar"),
+    ("Write the pattern", "Escrever o padrão"),
+    ("Write the pattern from a description or from the selected lines (AI)", "Escrever o padrão a partir de uma descrição ou das linhas selecionadas (IA)"),
+    ("e.g. IPv4 addresses, durations over 2 seconds, UUIDs", "ex.: endereços IPv4, durações acima de 2 segundos, UUIDs"),
 ];

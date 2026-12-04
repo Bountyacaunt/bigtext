@@ -29,6 +29,11 @@ All notable changes to BigText. Each release on
   Lines sent to a cloud provider pass through Share safely's redaction first, one question sends
   at most 16 KB of file text (adjustable), BigText shows what it will send before the first
   request to each provider, and a journal of what was sent is kept only if you turn it on.
+- **AI** button in the find bar: describe what to find ("IPv4 addresses", "durations over 2
+  seconds") or select example lines, and the AI writes the pattern. BigText compiles it (an
+  error goes back to the model to fix), checks that it matches every example line and says how
+  many of the file's first lines it matches; **Use** puts it in the find field, **Find All**
+  runs it.
 
 ## 0.18.0 — 2026-12-04
 

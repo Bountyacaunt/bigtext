@@ -1511,4 +1511,16 @@ pub static TR: &[(&str, &str)] = &[
     ("{n} lines to delete", "silinecek {n} satır"),
     ("{n} matches to replace", "değiştirilecek {n} eşleşme"),
     ("{n} message patterns", "{n} mesaj kalıbı"),
+    // AI: a pattern from a description.
+    ("Describe what to find; the AI writes the pattern and BigText checks it.", "Ne aranacağını yazın: yapay zekâ kalıbı yazar, BigText denetler."),
+    ("Matches all {n} example lines.", "{n} örnek satırın tümüyle eşleşiyor."),
+    ("Pattern from a description", "Açıklamadan kalıp"),
+    ("Put it in the find field", "Arama alanına koy"),
+    ("The model did not manage a pattern that works.", "Model çalışan bir kalıp yazamadı."),
+    ("The selected lines are examples it must match", "Seçili satırlar eşleşmesi gereken örneklerdir"),
+    ("This sends the description, the example lines and the file's first 8 lines (secrets hidden) to {provider}.", "Bu, açıklamayı, örnek satırları ve dosyanın ilk 8 satırını (gizli bilgiler gizlenmiş) {provider} sağlayıcısına gönderir."),
+    ("Use", "Kullan"),
+    ("Write the pattern", "Kalıbı yaz"),
+    ("Write the pattern from a description or from the selected lines (AI)", "Kalıbı bir açıklamadan ya da seçili satırlardan yaz (yapay zekâ)"),
+    ("e.g. IPv4 addresses, durations over 2 seconds, UUIDs", "örn. IPv4 adresleri, 2 saniyeden uzun süreler, UUID'ler"),
 ];

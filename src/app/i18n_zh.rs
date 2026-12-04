@@ -1508,4 +1508,16 @@ pub static ZH: &[(&str, &str)] = &[
     ("{n} lines to delete", "{n} 行将被删除"),
     ("{n} matches to replace", "{n} 处匹配将被替换"),
     ("{n} message patterns", "{n} 个消息模式"),
+    // AI: a pattern from a description.
+    ("Describe what to find; the AI writes the pattern and BigText checks it.", "描述要查找的内容：AI 编写模式，BigText 检查它。"),
+    ("Matches all {n} example lines.", "匹配全部 {n} 行示例。"),
+    ("Pattern from a description", "根据描述生成模式"),
+    ("Put it in the find field", "填入查找框"),
+    ("The model did not manage a pattern that works.", "模型没能写出可用的模式。"),
+    ("The selected lines are examples it must match", "选中的行是它必须匹配的示例"),
+    ("This sends the description, the example lines and the file's first 8 lines (secrets hidden) to {provider}.", "这会把描述、示例行和文件前 8 行（机密已隐藏）发送给 {provider}。"),
+    ("Use", "使用"),
+    ("Write the pattern", "编写模式"),
+    ("Write the pattern from a description or from the selected lines (AI)", "根据描述或选中的行编写模式（AI）"),
+    ("e.g. IPv4 addresses, durations over 2 seconds, UUIDs", "例如：IPv4 地址、超过 2 秒的耗时、UUID"),
 ];
