@@ -6,6 +6,7 @@
 // 4.3 GB/s) over a 1 GiB buffer.
 #![allow(clippy::chunks_exact_to_as_chunks)]
 
+pub mod ai;
 pub mod brackets;
 pub mod codec;
 pub mod column_edit;
