@@ -1531,4 +1531,13 @@ pub static ZH: &[(&str, &str)] = &[
     ("Table rows", "表格行"),
     ("Values of a pattern", "模式的取值"),
     ("{n} groups", "{n} 个分组"),
+    // AI: explain, report.
+    ("Bookmark the lines that matter first (Ctrl+F2).", "请先为重要的行添加书签（Ctrl+F2）。"),
+    ("Bookmarked lines", "书签行"),
+    ("Explain the selected text: what it says, the likely cause, and what to check next.", "解释选中的文本：它说了什么、可能的原因，以及接下来要检查什么。"),
+    ("Explain the selection", "解释选中内容"),
+    ("Incident report from bookmarks", "根据书签生成事件报告"),
+    ("Select the lines to explain first.", "请先选中要解释的行。"),
+    ("The answer as a new document, to edit and save (a report, for example)", "把回答作为新文档打开，便于编辑和保存（例如报告）"),
+    ("Write a short incident report in Markdown from the bookmarked lines: what happened and when, the evidence with line numbers, the likely cause, and what to check next.", "根据书签行用 Markdown 写一份简短的事件报告：发生了什么、何时发生、带行号的证据、可能的原因，以及接下来要检查什么。"),
 ];

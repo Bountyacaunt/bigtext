@@ -1534,4 +1534,13 @@ pub static ES: &[(&str, &str)] = &[
     ("Table rows", "Filas de la tabla"),
     ("Values of a pattern", "Valores de un patrón"),
     ("{n} groups", "{n} grupos"),
+    // AI: explain, report.
+    ("Bookmark the lines that matter first (Ctrl+F2).", "Primero marca las líneas importantes (Ctrl+F2)."),
+    ("Bookmarked lines", "Líneas marcadas"),
+    ("Explain the selected text: what it says, the likely cause, and what to check next.", "Explica el texto seleccionado: qué dice, la causa probable y qué revisar después."),
+    ("Explain the selection", "Explicar la selección"),
+    ("Incident report from bookmarks", "Informe de incidente desde los marcadores"),
+    ("Select the lines to explain first.", "Primero selecciona las líneas que quieres explicar."),
+    ("The answer as a new document, to edit and save (a report, for example)", "La respuesta como un documento nuevo, para editarla y guardarla (un informe, por ejemplo)"),
+    ("Write a short incident report in Markdown from the bookmarked lines: what happened and when, the evidence with line numbers, the likely cause, and what to check next.", "Escribe un breve informe de incidente en Markdown a partir de las líneas marcadas: qué pasó y cuándo, las pruebas con números de línea, la causa probable y qué revisar después."),
 ];

@@ -22,6 +22,10 @@ All notable changes to BigText. Each release on
   steps, so it can investigate ("when did the errors start?"), or one step for small models.
   **Bookmark these lines** under an answer turns the lines it names into bookmarks (the
   evidence, F2 between them), and ★ on a step saves its search to the saved searches.
+  **AI → Explain the selection** explains the selected lines (what they say, the likely cause,
+  what to check next); **AI → Incident report from bookmarks** writes a Markdown report from the
+  bookmarked lines and their context, and **Open in a new tab** puts an answer in a new document
+  to edit and save.
 - **AI → AI settings…**: providers through their own API: Anthropic (Claude) natively, and
   OpenAI, Google Gemini, Mistral, DeepSeek, xAI, Groq, OpenRouter, Qwen, Kimi and GLM, or a model
   on your own computer with Ollama, LM Studio, llama.cpp or vLLM, through the OpenAI-compatible

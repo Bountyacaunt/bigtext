@@ -1707,4 +1707,13 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Table rows", "Строки таблицы", "Jadval qatorlari"],
     ["Values of a pattern", "Значения шаблона", "Namuna qiymatlari"],
     ["{n} groups", "групп: {n}", "{n} ta guruh"],
+    // AI: explain, report.
+    ["Bookmark the lines that matter first (Ctrl+F2).", "Сначала поставьте закладки на важные строки (Ctrl+F2).", "Avval muhim satrlarni xatcho'pga qo'shing (Ctrl+F2)."],
+    ["Bookmarked lines", "Строки с закладками", "Xatcho'pdagi satrlar"],
+    ["Explain the selected text: what it says, the likely cause, and what to check next.", "Объясни выделенный текст: что в нём сказано, вероятная причина и что проверить дальше.", "Belgilangan matnni tushuntir: unda nima deyilgan, ehtimoliy sababi va keyin nimani tekshirish kerak."],
+    ["Explain the selection", "Объяснить выделенное", "Belgilanganni tushuntirish"],
+    ["Incident report from bookmarks", "Отчёт об инциденте по закладкам", "Xatcho'plardan hodisa hisoboti"],
+    ["Select the lines to explain first.", "Сначала выделите строки, которые нужно объяснить.", "Avval tushuntirish kerak bo'lgan satrlarni belgilang."],
+    ["The answer as a new document, to edit and save (a report, for example)", "Ответ как новый документ, чтобы править и сохранить (например, отчёт)", "Javobni yangi hujjat sifatida ochish: tahrirlash va saqlash uchun (masalan, hisobot)"],
+    ["Write a short incident report in Markdown from the bookmarked lines: what happened and when, the evidence with line numbers, the likely cause, and what to check next.", "Напиши короткий отчёт об инциденте в Markdown по строкам с закладками: что и когда произошло, доказательства с номерами строк, вероятная причина и что проверить дальше.", "Xatcho'pdagi satrlar asosida Markdown'da qisqa hodisa hisobotini yoz: nima va qachon bo'ldi, satr raqamlari bilan dalillar, ehtimoliy sabab va keyin nimani tekshirish kerak."],
 ];

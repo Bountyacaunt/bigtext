@@ -557,7 +557,11 @@ keyboard shortcuts.
   with a local model, and with a cloud one once allowed. Answers are short, in the interface's
   language, with clickable `L123` line links; **Bookmark these lines** makes the lines an
   answer names bookmarks (its evidence), and ★ on a search step saves that search under the
-  question's name. A question may take up to 8 steps (an
+  question's name. **AI → Explain the selection** asks about the selected text (the model reads
+  only the selection); **AI → Incident report from bookmarks** has the model read the bookmarked
+  lines with two lines of context each and write a Markdown report (what happened and when, the
+  evidence with line numbers, the likely cause, what to check next); **Copy** and **Open in a
+  new tab** under an answer keep it. A question may take up to 8 steps (an
   investigation: histogram, patterns over a time range, the context of a line) or 1; the panel
   shows the tokens used and, for Anthropic's models, the cost.
 - **AI providers** (**AI → AI settings…**): Anthropic's Messages API (Claude; Claude Opus 5.5 by

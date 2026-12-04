@@ -1534,4 +1534,13 @@ pub static TR: &[(&str, &str)] = &[
     ("Table rows", "Tablo satırları"),
     ("Values of a pattern", "Bir kalıbın değerleri"),
     ("{n} groups", "{n} grup"),
+    // AI: explain, report.
+    ("Bookmark the lines that matter first (Ctrl+F2).", "Önce önemli satırlara yer imi koyun (Ctrl+F2)."),
+    ("Bookmarked lines", "Yer imli satırlar"),
+    ("Explain the selected text: what it says, the likely cause, and what to check next.", "Seçili metni açıkla: ne söylüyor, olası neden ne ve sırada neye bakılmalı."),
+    ("Explain the selection", "Seçimi açıkla"),
+    ("Incident report from bookmarks", "Yer imlerinden olay raporu"),
+    ("Select the lines to explain first.", "Önce açıklanacak satırları seçin."),
+    ("The answer as a new document, to edit and save (a report, for example)", "Yanıtı düzenleyip kaydetmek için yeni bir belge olarak aç (örneğin bir rapor)"),
+    ("Write a short incident report in Markdown from the bookmarked lines: what happened and when, the evidence with line numbers, the likely cause, and what to check next.", "Yer imli satırlardan Markdown ile kısa bir olay raporu yaz: ne zaman ne oldu, satır numaralarıyla kanıtlar, olası neden ve sırada neye bakılmalı."),
 ];

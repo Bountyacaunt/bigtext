@@ -321,6 +321,13 @@ line numbers.",
         schema: || object(vec![], &[]),
     },
     Tool {
+        name: "bookmarks",
+        kind: Kind::Read,
+        description: "The lines the user bookmarked (at most 30), each with two lines of context \
+before and after: the evidence the user collected, for a report or an explanation.",
+        schema: || object(vec![], &[]),
+    },
+    Tool {
         name: "extract_values",
         kind: Kind::Read,
         description: "Counts the different texts a regular expression matches, or its first \
@@ -604,6 +611,7 @@ pub enum Call {
         min_ms: i64,
     },
     Selection,
+    Bookmarks,
     ExtractValues {
         pat: Pattern,
         top: usize,
@@ -666,6 +674,7 @@ impl Call {
             Call::TimeGaps { .. } => "time_gaps",
             Call::Selection => "selection",
             Call::ExtractValues { .. } => "extract_values",
+            Call::Bookmarks => "bookmarks",
             Call::TableRows { .. } => "table_rows",
             Call::ColumnStats { .. } => "column_stats",
             Call::GroupBy { .. } => "group_by",
@@ -890,7 +899,10 @@ impl Call {
                 m.insert("end_line".into(), json!(end));
                 m.insert("text".into(), json!(text));
             }
-            Call::FileProfile | Call::Selection | Call::Histogram { pat: None } => {}
+            Call::FileProfile
+            | Call::Selection
+            | Call::Bookmarks
+            | Call::Histogram { pat: None } => {}
         }
         Value::Object(m)
     }
@@ -1164,6 +1176,10 @@ pub fn parse(name: &str, input: &Value) -> Result<Call, String> {
             a.known(&[])?;
             Call::Selection
         }
+        "bookmarks" => {
+            a.known(&[])?;
+            Call::Bookmarks
+        }
         "extract_values" => {
             a.known(&["pattern", "ignore_case", "top"])?;
             let pat = Pattern {
@@ -1398,6 +1414,8 @@ pub struct Run<'a> {
     pub name: &'a str,
     /// The user's selection (bytes), for `selection`.
     pub selection: Option<(u64, u64)>,
+    /// The user's bookmarks (line starts), for `bookmarks`.
+    pub bookmarks: &'a [u64],
     /// Hides secrets in the text the model sees (see `privacy`).
     pub redact: &'a mut dyn FnMut(&str) -> String,
 }
@@ -1956,6 +1974,40 @@ pub fn run(r: &mut Run, call: &Call) -> Result<Output, String> {
             o
         }
         Call::ExtractValues { pat, top } => extract_values(r, pat, *top)?,
+        Call::Bookmarks => {
+            if r.bookmarks.is_empty() {
+                return Err("there are no bookmarks (Ctrl+F2 bookmarks a line)".into());
+            }
+            let mut out = Vec::new();
+            let mut lines = Vec::new();
+            let mut bytes = 0;
+            for &off in r.bookmarks.iter().take(30) {
+                let n = line_no(buf, off);
+                let first = n.saturating_sub(2).max(1);
+                let Ok(start) = start_of_line(buf, first) else {
+                    continue;
+                };
+                let around: Vec<Value> = lines_from(buf, start, n - first + 3)
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (_, _, t))| json!({"line": first + i as u64, "text": (r.redact)(t)}))
+                    .collect();
+                bytes += around.iter().map(|x| x.to_string().len()).sum::<usize>();
+                lines.push(n);
+                out.push(json!({"bookmark": n, "lines": around}));
+                if bytes > RESULT_TEXT_MAX * 3 {
+                    break;
+                }
+            }
+            let n = out.len() as u64;
+            let mut o = Output::new(
+                json!({"bookmarks": r.bookmarks.len(), "shown": out}),
+                "{n} bookmarks",
+                Some(n),
+            );
+            o.lines = lines;
+            o
+        }
         Call::TableRows { conds } => table_rows(r, conds)?,
         Call::ColumnStats { column } => column_stats(r, column)?,
         Call::GroupBy { column, sum, top } => group_by(r, column, sum.as_deref(), *top)?,
@@ -2518,6 +2570,7 @@ mod tests {
             cancel: &cancel,
             name: "app.log",
             selection: Some((0, 10)),
+            bookmarks: &[0, 137],
             redact: &mut id,
         };
         run(&mut r, &call)
@@ -2669,6 +2722,12 @@ mod tests {
         assert!(go(LOG, "read_lines", json!({"start_line": 99}))
             .unwrap_err()
             .contains("has 7 lines"));
+        let o = go(LOG, "bookmarks", json!({})).unwrap();
+        assert_eq!(o.lines, vec![1, 4]);
+        assert_eq!(
+            o.for_model["shown"][1]["lines"].as_array().unwrap().len(),
+            5
+        );
         let o = go(LOG, "selection", json!({})).unwrap();
         assert_eq!(o.for_model["text"], "2024-05-01");
     }

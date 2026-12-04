@@ -5878,6 +5878,93 @@ impl SelfTest {
             },
         );
         s(
+            "AI: Explain the selection and the report from bookmarks read only what the user chose (fake model)",
+            {
+                let mut server: Option<bigtext::ai::fake::FakeServer> = None;
+                Box::new(move |app, c| {
+                    use crate::app::ai_panel::Entry;
+                    use bigtext::ai::fake::{FakeReply, FakeServer};
+                    let answers = |app: &BigTextApp| {
+                        app.ai
+                            .entries
+                            .iter()
+                            .filter(|e| matches!(e, Entry::Answer(_)))
+                            .count()
+                    };
+                    let line4: u64 = LEVELS_LOG
+                        .split_inclusive('\n')
+                        .take(3)
+                        .map(str::len)
+                        .sum::<usize>() as u64;
+                    if c.first() {
+                        let s = match FakeServer::start(vec![
+                            FakeReply::openai_tool("selection", "{}"),
+                            FakeReply::openai_text("L4: a database call timed out."),
+                            FakeReply::openai_tool("bookmarks", "{}"),
+                            FakeReply::openai_text("# Incident\n\nThe database timed out (L4)."),
+                        ]) {
+                            Ok(s) => s,
+                            Err(e) => return Step::Fail(e.to_string()),
+                        };
+                        fake_ai(app, &s.url);
+                        server = Some(s);
+                        let d = doc(app);
+                        d.view.anchor = line4;
+                        d.view.caret = line4 + 36;
+                        app.ai_explain();
+                        return Step::Wait;
+                    }
+                    if let Some(e) = app.ai.entries.iter().find_map(|e| match e {
+                        Entry::Error(e) => Some(e.clone()),
+                        _ => None,
+                    }) {
+                        return Step::Fail(e);
+                    }
+                    let want = c.mark as usize + 1;
+                    if answers(app) < want || app.ai.busy() {
+                        return if c.waited() > Duration::from_secs(10) {
+                            Step::Fail(format!("{} answers, want {want}", answers(app)))
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    let reqs = server.as_ref().map(|s| s.requests()).unwrap_or_default();
+                    let tool_result = |i: usize| {
+                        reqs.get(i)
+                            .and_then(|r| {
+                                r.json()["messages"]
+                                    .as_array()?
+                                    .iter()
+                                    .rev()
+                                    .find(|m| m["role"] == "tool")?["content"]
+                                    .as_str()
+                                    .map(str::to_string)
+                            })
+                            .unwrap_or_default()
+                    };
+                    if c.mark == 0 {
+                        let r = tool_result(1);
+                        if !r.contains("ERROR db timeout") || r.contains("INFO start") {
+                            return Step::Fail(format!("the selection step gave {r}"));
+                        }
+                        doc(app).set_caret(0, false);
+                        doc(app).bookmarks = vec![line4];
+                        app.ai_report();
+                        c.mark = 1;
+                        return Step::Wait;
+                    }
+                    let r = tool_result(3);
+                    doc(app).bookmarks.clear();
+                    app.ai.clear();
+                    app.ai.open = false;
+                    check(
+                        r.contains("\"bookmark\":4") && r.contains("ERROR db timeout"),
+                        format!("the bookmarks step gave {r}"),
+                    )
+                })
+            },
+        );
+        s(
             "AI: a change waits for Apply, then Replace All makes it and Undo takes it back",
             {
                 let mut server: Option<bigtext::ai::fake::FakeServer> = None;

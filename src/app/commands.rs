@@ -153,6 +153,8 @@ pub enum Cmd {
     /// AI → Ask BigText.
     AskAi,
     AiSettings,
+    AiExplain,
+    AiReport,
 }
 
 const fn key(m: Modifiers, k: Key) -> Option<KeyboardShortcut> {
@@ -183,7 +185,7 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 impl Cmd {
-    pub const ALL: [Cmd; 128] = [
+    pub const ALL: [Cmd; 130] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenFolder,
@@ -312,6 +314,8 @@ impl Cmd {
         Cmd::About,
         Cmd::AskAi,
         Cmd::AiSettings,
+        Cmd::AiExplain,
+        Cmd::AiReport,
     ];
 
     /// Every command, the text operations included.
@@ -483,6 +487,8 @@ impl Cmd {
             Cmd::UnpackDir => "Unpacked copies folder…",
             Cmd::AskAi => "Ask BigText…",
             Cmd::AiSettings => "AI settings…",
+            Cmd::AiExplain => "Explain the selection",
+            Cmd::AiReport => "Incident report from bookmarks",
             Cmd::Text(op) => op.name(),
             Cmd::Theme(t) => t.label(),
             Cmd::CodeTheme(t) => t.label(),
@@ -591,7 +597,7 @@ impl Cmd {
             | Cmd::UnpackDir
             | Cmd::CheckUpdates
             | Cmd::About => "Help",
-            Cmd::AskAi | Cmd::AiSettings => "AI",
+            Cmd::AskAi | Cmd::AiSettings | Cmd::AiExplain | Cmd::AiReport => "AI",
             _ => "View",
         }
     }
@@ -878,6 +884,8 @@ impl BigTextApp {
             Cmd::Properties => self.open_properties(),
             Cmd::AskAi => self.open_ask(),
             Cmd::AiSettings => self.open_ai_settings(),
+            Cmd::AiExplain => self.ai_explain(),
+            Cmd::AiReport => self.ai_report(),
             Cmd::CompareBackup => {
                 if let Some(p) = self.docs.get(self.active).and_then(|d| d.path.as_deref()) {
                     let bak = bigtext::save::backup_path_for(p);
@@ -1588,9 +1596,11 @@ impl BigTextApp {
                 }
             });
             ui.menu_button(tr("AI"), |ui| {
-                for c in [Cmd::AskAi, Cmd::AiSettings] {
+                for c in [Cmd::AskAi, Cmd::AiExplain, Cmd::AiReport] {
                     run = run.or(self.item(ui, c));
                 }
+                ui.separator();
+                run = run.or(self.item(ui, Cmd::AiSettings));
             });
             ui.menu_button(tr("Help"), |ui| {
                 for c in [Cmd::Palette, Cmd::Shortcuts] {

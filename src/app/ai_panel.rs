@@ -222,6 +222,7 @@ fn tool_label(name: &str) -> &'static str {
         "delete_lines" => tr("Delete lines"),
         "replace_lines" => tr("Replace lines"),
         "extract_values" => tr("Values of a pattern"),
+        "bookmarks" => tr("Bookmarked lines"),
         "table_rows" => tr("Table rows"),
         "column_stats" => tr("Column statistics"),
         "group_by" => tr("Rows per value"),
@@ -335,6 +336,37 @@ impl BigTextApp {
         if !self.ai.cfg.enabled() {
             self.open_ai_settings();
         }
+    }
+
+    /// AI → Explain the selection.
+    pub(crate) fn ai_explain(&mut self) {
+        if !self
+            .docs
+            .get(self.active)
+            .is_some_and(|d| d.has_selection())
+        {
+            self.notify(tr("Select the lines to explain first.").into(), None);
+            return;
+        }
+        self.ai.open = true;
+        self.ai_ask(tr("Explain the selected text: what it says, the likely cause, and what to check next.").into());
+    }
+
+    /// AI → Incident report from bookmarks.
+    pub(crate) fn ai_report(&mut self) {
+        if self
+            .docs
+            .get(self.active)
+            .is_none_or(|d| d.bookmarks.is_empty())
+        {
+            self.notify(
+                tr("Bookmark the lines that matter first (Ctrl+F2).").into(),
+                None,
+            );
+            return;
+        }
+        self.ai.open = true;
+        self.ai_ask(tr("Write a short incident report in Markdown from the bookmarked lines: what happened and when, the evidence with line numbers, the likely cause, and what to check next.").into());
     }
 
     /// Asks `question` about the active file (also from the menu and the self-test).
@@ -658,6 +690,7 @@ impl BigTextApp {
             };
             let (snap, name, version) = (d.buf.snapshot(), d.title.clone(), d.version);
             let selection = d.has_selection().then(|| d.selection());
+            let bookmarks = d.bookmarks.clone();
             let privacy = self.ai.privacy();
             self.ai.cards[i].state = State::Running;
             self.ai.cards[i].version = version;
@@ -670,6 +703,7 @@ impl BigTextApp {
                         cancel,
                         name: &name,
                         selection,
+                        bookmarks: &bookmarks,
                         redact: &mut f,
                     },
                     &call,
@@ -1152,6 +1186,7 @@ impl BigTextApp {
         let mut act: Option<(usize, &'static str)> = None;
         let mut goto = None;
         let mut bookmark: Option<Vec<u64>> = None;
+        let mut new_tab: Option<String> = None;
         let mut fill = None;
         for e in &self.ai.entries {
             match e {
@@ -1175,16 +1210,26 @@ impl BigTextApp {
                     ui.add_space(4.0);
                     answer_ui(ui, a, &mut goto);
                     let lines: Vec<u64> = line_links(a).into_iter().map(|l| l.2).collect();
-                    if !lines.is_empty()
-                        && ui
-                            .small_button(tr("Bookmark these lines"))
-                            .on_hover_text(tr(
-                                "The lines this answer names, as bookmarks (F2 jumps between them)",
-                            ))
+                    ui.horizontal(|ui| {
+                        if !lines.is_empty()
+                            && ui
+                                .small_button(tr("Bookmark these lines"))
+                                .on_hover_text(tr("The lines this answer names, as bookmarks (F2 jumps between them)"))
+                                .clicked()
+                        {
+                            bookmark = Some(lines);
+                        }
+                        if ui.small_button(tr("Copy")).clicked() {
+                            ui.ctx().copy_text(a.clone());
+                        }
+                        if ui
+                            .small_button(tr("Open in a new tab"))
+                            .on_hover_text(tr("The answer as a new document, to edit and save (a report, for example)"))
                             .clicked()
-                    {
-                        bookmark = Some(lines);
-                    }
+                        {
+                            new_tab = Some(a.clone());
+                        }
+                    });
                 }
                 Entry::Error(e) => {
                     ui.colored_label(ui.visuals().error_fg_color, e);
@@ -1293,6 +1338,13 @@ impl BigTextApp {
         }
         if let Some(lines) = bookmark {
             self.ai_bookmark(lines);
+        }
+        if let Some(text) = new_tab {
+            self.new_doc();
+            if let Some(d) = self.docs.get_mut(self.active) {
+                d.edit(0..0, text.as_bytes(), super::document::EditKind::Other);
+                d.lang = Some(crate::view::highlight::Lang::Markdown);
+            }
         }
     }
 }
