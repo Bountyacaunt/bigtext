@@ -562,7 +562,7 @@ impl BigTextApp {
                         }
                     });
                 if ui.button(tr("Other font file…")).clicked() {
-                    if let Some(p) = rfd::FileDialog::new()
+                    if let Some(p) = crate::app::native_dialog::file()
                         .set_title(tr("Font"))
                         .add_filter(tr("Fonts"), &["ttf", "otf", "ttc"])
                         .pick_file()

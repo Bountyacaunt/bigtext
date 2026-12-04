@@ -1300,7 +1300,7 @@ impl BigTextApp {
         if !self.docs.get(self.active).is_some_and(|d| d.is_ready()) {
             return;
         }
-        if let Some(other) = rfd::FileDialog::new()
+        if let Some(other) = crate::app::native_dialog::file()
             .set_title(tr("Compare with…"))
             .pick_file()
         {
@@ -1497,7 +1497,7 @@ impl BigTextApp {
             }
             _ => format!("{a}.diff"),
         };
-        if let Some(target) = rfd::FileDialog::new()
+        if let Some(target) = crate::app::native_dialog::file()
             .set_title(tr("Save as .diff…"))
             .set_file_name(name)
             .add_filter("diff", &["diff", "patch"])
@@ -1581,7 +1581,7 @@ impl BigTextApp {
         if !self.docs.get(self.active).is_some_and(|d| d.is_ready()) {
             return;
         }
-        if let Some(p) = rfd::FileDialog::new()
+        if let Some(p) = crate::app::native_dialog::file()
             .set_title(tr("Apply patch…"))
             .add_filter("diff, patch", &["diff", "patch"])
             .add_filter("*", &["*"])

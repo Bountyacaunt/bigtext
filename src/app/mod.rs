@@ -50,6 +50,7 @@ pub mod match_count;
 pub mod match_values;
 pub mod merge_logs;
 pub mod multi_cursor;
+pub mod native_dialog;
 pub mod nav;
 pub mod notify;
 pub mod only_in;
@@ -1810,7 +1811,7 @@ impl BigTextApp {
     }
 
     fn open_dialog(&mut self) {
-        if let Some(files) = rfd::FileDialog::new()
+        if let Some(files) = crate::app::native_dialog::file()
             .set_title(i18n::tr("Open"))
             .pick_files()
         {
@@ -2218,7 +2219,7 @@ impl BigTextApp {
                     self.start_write(doc, path, ops::WriteSpec::TextOp { op, range }, checked);
                 }
             }
-            (3, ConfirmAction::LowSpace(l)) => match rfd::FileDialog::new()
+            (3, ConfirmAction::LowSpace(l)) => match crate::app::native_dialog::file()
                 .set_title(i18n::tr("Folder for unpacked copies"))
                 .pick_folder()
             {
@@ -2595,8 +2596,9 @@ impl eframe::App for BigTextApp {
         }
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let t0 = Instant::now();
+        native_dialog::remember(frame);
         let ctx = ui.ctx().clone();
         CTX.with(|c| *c.borrow_mut() = Some(ctx.clone()));
         self.track_jumps();

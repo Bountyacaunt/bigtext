@@ -321,7 +321,7 @@ enum Act {
 impl BigTextApp {
     /// File → Open folder…
     pub(crate) fn open_folder_dialog(&mut self) {
-        let mut dlg = rfd::FileDialog::new().set_title(tr("Open folder"));
+        let mut dlg = crate::app::native_dialog::file().set_title(tr("Open folder"));
         if let Some(dir) = self.folder.root.as_deref().or_else(|| {
             self.docs
                 .get(self.active)

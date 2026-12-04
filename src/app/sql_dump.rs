@@ -376,7 +376,7 @@ impl BigTextApp {
             .get(self.active)
             .and_then(|d| d.path.as_ref())
             .and_then(|p| p.parent().map(|p| p.to_path_buf()));
-        let mut dlg = rfd::FileDialog::new().set_title(tr("Folder for the files"));
+        let mut dlg = crate::app::native_dialog::file().set_title(tr("Folder for the files"));
         if let Some(s) = start {
             dlg = dlg.set_directory(s);
         }

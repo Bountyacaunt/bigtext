@@ -1746,6 +1746,40 @@ impl SelfTest {
             }),
         );
         s(
+            "file dialogs belong to the window, so a click on it cannot put them behind",
+            Box::new(|_app, _c| {
+                #[cfg(windows)]
+                {
+                    // A helper finds the dialog, notes its owner and closes it.
+                    let found = std::sync::Arc::new(std::sync::Mutex::new(None));
+                    let f = found.clone();
+                    std::thread::spawn(move || {
+                        for _ in 0..200 {
+                            if let Some(d) = win_dialog::find() {
+                                *f.lock().unwrap() = Some(win_dialog::owner(d));
+                                win_dialog::close(d);
+                                return;
+                            }
+                            std::thread::sleep(Duration::from_millis(50));
+                        }
+                    });
+                    let picked = crate::app::native_dialog::file()
+                        .set_title("BigText self-test")
+                        .pick_file();
+                    let owner = *found.lock().unwrap();
+                    check(
+                        picked.is_none() && owner == Some(true),
+                        format!(
+                            "picked {picked:?}; owned by a window of BigText: {owner:?} (None: \
+                             no dialog found)"
+                        ),
+                    )
+                }
+                #[cfg(not(windows))]
+                Step::Skip("checked on Windows".into())
+            }),
+        );
+        s(
             "search: the find bar counts the matches and numbers the one found (also from Find All)",
             Box::new(|app, c| {
                 if c.first() {
@@ -10727,5 +10761,49 @@ impl SelfTest {
             let _ = std::fs::set_permissions(self.ctx.file("ro.txt"), p);
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+}
+
+/// The file dialog this process has open, for the step that checks its owner.
+#[cfg(windows)]
+mod win_dialog {
+    use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetClassNameW, GetWindow, GetWindowThreadProcessId, IsWindowVisible,
+        PostMessageW, GW_OWNER, WM_CLOSE,
+    };
+
+    fn ours(h: HWND) -> bool {
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(h, &mut pid) };
+        pid == std::process::id()
+    }
+
+    /// A visible dialog window (class `#32770`) of this process, as a number (HWND is a pointer,
+    /// which cannot cross threads).
+    pub fn find() -> Option<isize> {
+        unsafe extern "system" fn each(h: HWND, out: LPARAM) -> BOOL {
+            let mut class = [0u16; 16];
+            let n = unsafe { GetClassNameW(h, class.as_mut_ptr(), class.len() as i32) };
+            let is_dialog = String::from_utf16_lossy(&class[..n.max(0) as usize]) == "#32770";
+            if is_dialog && ours(h) && unsafe { IsWindowVisible(h) } != 0 {
+                unsafe { *(out as *mut isize) = h as isize };
+                return 0;
+            }
+            1
+        }
+        let mut found: isize = 0;
+        unsafe { EnumWindows(Some(each), &mut found as *mut isize as LPARAM) };
+        (found != 0).then_some(found)
+    }
+
+    /// Whether the dialog's owner is a window of this process.
+    pub fn owner(d: isize) -> bool {
+        let o = unsafe { GetWindow(d as HWND, GW_OWNER) };
+        !o.is_null() && ours(o)
+    }
+
+    pub fn close(d: isize) {
+        unsafe { PostMessageW(d as HWND, WM_CLOSE, 0, 0) };
     }
 }

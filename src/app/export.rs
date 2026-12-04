@@ -211,7 +211,7 @@ impl BigTextApp {
                 dialect,
                 repeat_header: header && d.table_state.header,
             });
-        let mut dlg = rfd::FileDialog::new().set_title(tr("Folder for the parts"));
+        let mut dlg = crate::app::native_dialog::file().set_title(tr("Folder for the parts"));
         if let Some(dir) = d
             .unpacked_from
             .as_ref()

@@ -253,7 +253,7 @@ impl BigTextApp {
             });
         });
         if add {
-            if let Some(files) = rfd::FileDialog::new()
+            if let Some(files) = crate::app::native_dialog::file()
                 .set_title(tr("Add files…"))
                 .pick_files()
             {

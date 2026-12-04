@@ -22,6 +22,9 @@ All notable changes to BigText. Each release on
   grabbed, and a drag moves it as far as the pointer moves. Before, the view jumped to put the
   thumb's middle under the pointer. A click on the track elsewhere still goes there. This holds
   for the text, table and hex views (discussion #20).
+- File dialogs (Open, Open folder, Save as, Compare with and the others) belong to BigText's
+  window. Before, a click on BigText while one was open put the dialog behind it, and BigText,
+  waiting for the dialog, looked hung (discussion #20).
 
 ## 0.17.0 — 2026-12-03
 

@@ -178,7 +178,7 @@ impl BigTextApp {
                     .as_deref()
                     .map(bigtext::decompress::inner_name)
                     .unwrap_or_else(|| d.title.clone());
-                let mut dlg = rfd::FileDialog::new()
+                let mut dlg = crate::app::native_dialog::file()
                     .set_title(super::i18n::tr("Save As"))
                     .set_file_name(name);
                 if let Some(dir) = d

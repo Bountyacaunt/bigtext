@@ -372,7 +372,8 @@ impl BigTextApp {
                         ui.horizontal(|ui| {
                             ui.add(TextEdit::singleline(&mut self.files.dir).desired_width(300.0));
                             if ui.button(tr("Browse…")).clicked() {
-                                let mut dlg = rfd::FileDialog::new().set_title(tr("Folder"));
+                                let mut dlg =
+                                    crate::app::native_dialog::file().set_title(tr("Folder"));
                                 if !self.files.dir.is_empty() {
                                     dlg = dlg.set_directory(&self.files.dir);
                                 }

@@ -60,7 +60,7 @@ fn open_text(path: &std::path::Path) -> Result<bigtext::text::TextBuf, String> {
 
 impl BigTextApp {
     pub(crate) fn compare_json_dialog(&mut self) {
-        let mut dlg = rfd::FileDialog::new()
+        let mut dlg = crate::app::native_dialog::file()
             .set_title(tr("Compare JSON with"))
             .add_filter("JSON", &["json"]);
         if let Some(dir) = self

@@ -791,7 +791,7 @@ impl BigTextApp {
             .and_then(|p| p.file_name())
             .map(|n| format!("{} (recovered)", n.to_string_lossy()))
             .unwrap_or_else(|| format!("{}.txt", j.title));
-        let Some(target) = rfd::FileDialog::new()
+        let Some(target) = crate::app::native_dialog::file()
             .set_title(tr("Save text as"))
             .set_file_name(name)
             .save_file()

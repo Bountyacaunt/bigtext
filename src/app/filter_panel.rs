@@ -670,7 +670,9 @@ impl BigTextApp {
         title: &str,
         name: &str,
     ) -> Option<std::path::PathBuf> {
-        let mut dlg = rfd::FileDialog::new().set_title(title).set_file_name(name);
+        let mut dlg = crate::app::native_dialog::file()
+            .set_title(title)
+            .set_file_name(name);
         if let Some(dir) = self
             .docs
             .get(self.active)

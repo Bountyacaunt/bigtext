@@ -99,7 +99,7 @@ impl BigTextApp {
             }
             ui.horizontal(|ui| {
                 if ui.button(tr("Choose folder…")).clicked() {
-                    if let Some(dir) = rfd::FileDialog::new().set_title(tr("Folder for unpacked copies")).pick_folder() {
+                    if let Some(dir) = crate::app::native_dialog::file().set_title(tr("Folder for unpacked copies")).pick_folder() {
                         set = Some(Some(dir));
                     }
                 }

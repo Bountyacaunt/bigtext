@@ -145,7 +145,7 @@ impl BigTextApp {
     }
 
     pub(crate) fn export_settings(&mut self) {
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = crate::app::native_dialog::file()
             .set_title(tr("Export settings"))
             .set_file_name("bigtext.settings")
             .save_file()
@@ -165,7 +165,7 @@ impl BigTextApp {
     }
 
     pub(crate) fn import_settings(&mut self, ctx: &egui::Context) {
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = crate::app::native_dialog::file()
             .set_title(tr("Import settings"))
             .add_filter("BigText settings", &["settings", "txt"])
             .pick_file()
