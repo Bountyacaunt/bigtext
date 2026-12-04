@@ -57,7 +57,7 @@ T = {
          "binäre Suche liest wenige hundert Kilobyte eines 50-GB-Logs. Zeilen markieren, um die Zeit zwischen ihnen zu sehen."),
         ("Komprimierte Logs und Pipes", ".gz- und .zst-Dateien direkt öffnen, einen Befehl in BigText leiten "
          "(journalctl -f | bigtext -) oder app.log:120 von der Kommandozeile an einer Zeile öffnen."),
-        ("CSV-Tabellen", "CSV- und TSV-Dateien öffnen sich als Tabelle, die so schnell scrollt wie Text. Nach einer Spalte sortieren, Spaltenstatistiken, nach einer Spalte filtern und Spalten umbenennen, verschieben, exportieren oder löschen. Ein Datensatz mit Zeilenumbrüchen in Anführungszeichen ist eine Zeile. Mit Enter bearbeiten Sie eine Zelle direkt in der Tabelle, und die Pfeiltasten gehen von Zelle zu Zelle."),
+        ("CSV-Tabellen", "CSV- und TSV-Dateien öffnen sich als Tabelle, die so schnell scrollt wie Text. Nach einer Spalte sortieren, Spaltenstatistiken, nach einer Spalte filtern und Spalten umbenennen, verschieben, exportieren oder löschen. Ein Datensatz mit Zeilenumbrüchen in Anführungszeichen ist eine Zeile. Mit Enter oder einem Doppelklick bearbeiten Sie eine Zelle direkt in der Tabelle, und die Pfeiltasten gehen von Zelle zu Zelle."),
         ("Textwerkzeuge", "Zeilen sortieren, Duplikate entfernen und umkehren, Groß-/Kleinschreibung ändern, Leerraum "
          "entfernen, JSON formatieren oder minimieren und viele Zeilen auf einmal mit einer Spaltenauswahl per Alt+Ziehen "
          "bearbeiten."),

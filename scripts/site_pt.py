@@ -55,7 +55,7 @@ T = {
          "lê algumas centenas de kilobytes de um log de 50 GB. Selecione linhas para ver o tempo entre elas."),
         ("Logs compactados e pipes", "Abra arquivos .gz e .zst diretamente, envie um comando ao BigText por pipe "
          "(journalctl -f | bigtext -) ou abra app.log:120 numa linha pela linha de comando."),
-        ("Tabelas CSV", "Arquivos CSV e TSV abrem como uma tabela que rola tão rápido quanto texto. Ordene por uma coluna, veja estatísticas da coluna, filtre por uma coluna e renomeie, mova, exporte ou exclua colunas. Um registro com quebras de linha entre aspas é uma linha só. Edite uma célula na própria tabela com Enter e passe de uma célula a outra com as setas."),
+        ("Tabelas CSV", "Arquivos CSV e TSV abrem como uma tabela que rola tão rápido quanto texto. Ordene por uma coluna, veja estatísticas da coluna, filtre por uma coluna e renomeie, mova, exporte ou exclua colunas. Um registro com quebras de linha entre aspas é uma linha só. Edite uma célula na própria tabela com Enter ou com um clique duplo e passe de uma célula a outra com as setas."),
         ("Ferramentas de texto", "Ordene, remova duplicatas e inverta linhas, mude maiúsculas, apare espaços, formate ou "
          "minifique JSON e edite muitas linhas de uma vez com uma seleção de coluna por Alt+arrastar."),
         ("Do seu jeito", "Uma paleta de comandos (Ctrl+Shift+P), atalhos que você pode mudar, qualquer fonte monoespaçada "

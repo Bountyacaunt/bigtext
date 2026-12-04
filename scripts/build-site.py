@@ -29,7 +29,7 @@ DOCS = ROOT / "docs"
 BASE = "https://erkinbek.github.io/bigtext/"
 REPO = "https://github.com/Erkinbek/bigtext"
 RELEASES = REPO + "/releases/latest"
-VERSION = "0.17.0"
+VERSION = "0.18.0"
 # When the demo animation (docs/img/demo.mp4) was last recorded.
 DEMO_DATE = "2026-11-12"
 
@@ -119,7 +119,7 @@ T = {
             ("Filter and highlight", "Show only the lines that match, or only those that don't, like grep over the whole file, and save them to a new file. Paint patterns such as ERROR in their own colours and see on the scrollbar where the matches cluster."),
             ("Jump to a time", "Type 14:32:05 and land on the first log line at that time: a binary search reads a few hundred kilobytes of a 50 GB log. Select lines to see the time between them."),
             ("Compressed logs and pipes", "Open .gz and .zst files directly, pipe a command into BigText (journalctl -f | bigtext -), or open app.log:120 at a line from the command line."),
-            ("CSV tables", "CSV and TSV files open as a table that scrolls as fast as text. Sort by a column, get column statistics, filter by a column, and rename, move, export or delete columns. A record whose quoted fields hold line breaks is one row. Edit a cell in place with Enter, and move from cell to cell with the arrow keys."),
+            ("CSV tables", "CSV and TSV files open as a table that scrolls as fast as text. Sort by a column, get column statistics, filter by a column, and rename, move, export or delete columns. A record whose quoted fields hold line breaks is one row. Edit a cell in place with Enter or a double click, and move from cell to cell with the arrow keys."),
             ("Text tools", "Sort, de-duplicate and reverse lines, change case, trim whitespace, pretty-print or minify JSON, and edit many lines at once with an Alt+drag column selection."),
             ("Your way", "A command palette (Ctrl+Shift+P), shortcuts you can change, any monospaced font, and an interface in English, Russian, Uzbek, Chinese, Spanish, Portuguese, German or Turkish."),
             ("Log analysis", "A level bar with ERROR, WARN, INFO and DEBUG filters and F8 to the next error, a time histogram, log fields, message patterns, top values, time gaps, and the lines around each match or with the same request id."),
@@ -287,7 +287,7 @@ T = {
             ("Фильтр и подсветка", "Показывайте только строки с совпадениями или, наоборот, без них, как grep по всему файлу, и сохраняйте их в новый файл. Подсвечивайте шаблоны вроде ERROR своими цветами и смотрите на полосе прокрутки, где скапливаются совпадения."),
             ("Переход ко времени", "Введите 14:32:05 и окажетесь на первой строке лога с этим временем: двоичный поиск читает несколько сотен килобайт из лога на 50 ГБ. Выделите строки, чтобы увидеть время между ними."),
             ("Сжатые логи и конвейеры", "Открывайте файлы .gz и .zst напрямую, передавайте BigText вывод команды (journalctl -f | bigtext -) или открывайте app.log:120 сразу на нужной строке из командной строки."),
-            ("Таблицы CSV", "CSV и TSV открываются таблицей, которая прокручивается так же быстро, как текст. Сортировка по столбцу, статистика столбца, фильтр по столбцу, переименование, перемещение, экспорт и удаление столбцов. Запись, в кавычках которой есть переводы строк, — одна строка таблицы. Ячейку можно править прямо в таблице по Enter, а стрелки переходят от ячейки к ячейке."),
+            ("Таблицы CSV", "CSV и TSV открываются таблицей, которая прокручивается так же быстро, как текст. Сортировка по столбцу, статистика столбца, фильтр по столбцу, переименование, перемещение, экспорт и удаление столбцов. Запись, в кавычках которой есть переводы строк, — одна строка таблицы. Ячейку можно править прямо в таблице по Enter или двойному щелчку, а стрелки переходят от ячейки к ячейке."),
             ("Инструменты для текста", "Сортировка, удаление повторов и разворот строк, смена регистра, удаление пробелов, форматирование и сжатие JSON, правка многих строк сразу выделением столбцом (Alt+перетаскивание)."),
             ("Как вам удобно", "Палитра команд (Ctrl+Shift+P), настраиваемые сочетания клавиш, любой моноширинный шрифт и интерфейс на английском, русском, узбекском, китайском, испанском, португальском, немецком или турецком."),
             ("Анализ логов", "Панель уровней с фильтрами ERROR, WARN, INFO и DEBUG и F8 к следующей ошибке, гистограмма по времени, поля логов, шаблоны сообщений, частые значения, разрывы во времени, а также строки вокруг каждого совпадения или с тем же id запроса."),
@@ -456,7 +456,7 @@ T = {
             ("Filtr va ajratish", "Faqat mosligi bor satrlarni yoki, aksincha, mosligi yo'qlarini butun fayl bo'ylab grep kabi ko'rsating va yangi faylga saqlang. ERROR kabi shablonlarni o'z rangida ajrating va mosliklar qayerda to'planganini aylantirish chizig'ida ko'ring."),
             ("Vaqtga o'tish", "14:32:05 ni yozing va logdagi shu vaqtli birinchi satrga o'tasiz: ikkilik qidiruv 50 GB logning bir necha yuz kilobaytinigina o'qiydi. Satrlarni belgilab, ular orasidagi vaqtni ko'ring."),
             ("Siqilgan loglar va konveyer", ".gz va .zst fayllarni to'g'ridan-to'g'ri oching, buyruq chiqishini BigText ga uzating (journalctl -f | bigtext -) yoki buyruq qatoridan app.log:120 ni kerakli satrda oching."),
-            ("CSV jadvallar", "CSV va TSV fayllar matn kabi tez aylanadigan jadval bo'lib ochiladi. Ustun bo'yicha saralash, ustun statistikasi, ustun bo'yicha filtr, ustunlarni qayta nomlash, surish, eksport qilish va o'chirish. Qo'shtirnoq ichida satr oxiri bo'lgan yozuv jadvalda bitta qator bo'ladi. Katakni Enter bilan joyida tahrirlash va strelkalar bilan katakdan katakka o'tish mumkin."),
+            ("CSV jadvallar", "CSV va TSV fayllar matn kabi tez aylanadigan jadval bo'lib ochiladi. Ustun bo'yicha saralash, ustun statistikasi, ustun bo'yicha filtr, ustunlarni qayta nomlash, surish, eksport qilish va o'chirish. Qo'shtirnoq ichida satr oxiri bo'lgan yozuv jadvalda bitta qator bo'ladi. Katakni Enter yoki ikki marta bosish bilan joyida tahrirlash va strelkalar bilan katakdan katakka o'tish mumkin."),
             ("Matn vositalari", "Satrlarni saralash, takrorlarini olib tashlash va teskari tartiblash, harf registrini o'zgartirish, bo'shliqlarni tozalash, JSON ni formatlash va ixchamlash, Alt+sudrash bilan ustunli belgilab ko'p satrni birdaniga tahrirlash."),
             ("O'zingizga qulay", "Buyruqlar palitrasi (Ctrl+Shift+P), o'zgartiriladigan tezkor tugmalar, istalgan bir xil kenglikdagi shrift va ingliz, rus, o'zbek, xitoy, ispan, portugal, nemis yoki turk tilidagi interfeys."),
             ("Loglarni tahlil qilish", "ERROR, WARN, INFO va DEBUG filtrli darajalar paneli va F8 bilan keyingi xatoga o'tish, vaqt gistogrammasi, log maydonlari, xabar shablonlari, eng ko'p uchraydigan qiymatlar, vaqtdagi uzilishlar, har bir moslik atrofidagi yoki bir xil so'rov id'li satrlar."),
