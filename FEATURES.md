@@ -595,8 +595,14 @@ keyboard shortcuts.
   the time and the tokens. `BIGTEXT_EVAL_PROVIDER=ollama BIGTEXT_EVAL_MODEL=… cargo test
   --release --test ai_eval -- --ignored --nocapture` prints the model's row
   (`BIGTEXT_EVAL_TOOLS=0` for one step as JSON). A scripted model that makes the right calls is
-  run with every test, so the questions and their answers stay right. Measured models will be
-  listed here.
+  run with every test, so the questions and their answers stay right. A count counts as found
+  when a step finds it or the answer says it. Measured so far (on 2026-12-04, a measurement, not
+  a recommendation):
+
+  | Model | Where | Mode | Valid first step | Right tool | Right count | Answered | Time per question | Tokens per question |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | qwen3.8:27b-q8_0 (Ollama 0.40, RTX 5090) | local | tool calling, up to 8 steps | 100 % | 97 % | 96 % | 100 % | 8.4 s | 14,200 |
+  | qwen3.8:27b-q8_0 (Ollama 0.40, RTX 5090) | local | JSON, 1 step | 100 % | 97 % | 96 % | 100 % | 8.8 s | 6,200 |
 - **A pattern from a description**: the find bar's **AI** button. Describe what to find, or
   tick **The selected lines are examples it must match**; the model writes the text or regular
   expression (and its case and whole-word switches), BigText compiles it and tries it on the

@@ -39,6 +39,8 @@ struct Case {
     tools: &'static [&'static str],
     /// The count a right step finds (its result's `n`), when the question has one.
     n: Option<u64>,
+    /// Another right count, when the question can be read two ways.
+    n_alt: Option<u64>,
     /// A right call: (tool, arguments), for `cases_are_right`.
     oracle: (&'static str, Value),
 }
@@ -308,12 +310,22 @@ fn cases(t: &Truth) -> Vec<Case> {
         question,
         tools,
         n,
+        n_alt: None,
         oracle,
     };
     let search = &["find_all", "filter_lines", "count"][..];
     let fields = &["field_query", "filter_lines", "find_all", "count"][..];
     let table = &["table_rows", "find_all", "filter_lines", "count"][..];
-    vec![
+    // key=value pairs in a plain log are logfmt fields too.
+    let keyed = &["find_all", "filter_lines", "count", "field_query"][..];
+    let table_count = &[
+        "table_rows",
+        "group_by",
+        "find_all",
+        "filter_lines",
+        "count",
+    ][..];
+    let mut v = vec![
         c(
             "app.log",
             "Find all errors",
@@ -358,7 +370,7 @@ fn cases(t: &Truth) -> Vec<Case> {
         c(
             "app.log",
             "What happened in request r-123?",
-            search,
+            keyed,
             Some(t.request_123),
             (
                 "filter_lines",
@@ -368,7 +380,7 @@ fn cases(t: &Truth) -> Vec<Case> {
         c(
             "app.log",
             "How many lines are from user 42?",
-            search,
+            keyed,
             Some(t.user_42),
             ("count", json!({"pattern": "user=42", "whole_word": true})),
         ),
@@ -537,7 +549,7 @@ fn cases(t: &Truth) -> Vec<Case> {
         c(
             "people.csv",
             "How many people are named Ann?",
-            table,
+            table_count,
             Some(t.anns),
             (
                 "table_rows",
@@ -578,7 +590,14 @@ fn cases(t: &Truth) -> Vec<Case> {
                 json!({"pattern": "Tashkent", "replacement": "Toshkent"}),
             ),
         ),
-    ]
+    ];
+    // "db timeout after 5000 ms" took more than 2 seconds too.
+    for case in &mut v {
+        if case.question == "Requests that took more than 2 seconds" {
+            case.n_alt = Some(t.slow_2s + t.db_timeouts);
+        }
+    }
+    v
 }
 
 fn open(path: &Path) -> TextBuf {
@@ -653,7 +672,10 @@ fn ask(p: &Provider, cfg: &Config, dir: &Path, case: &Case) -> Score {
             let first_ok = done.iter().find(|d| d.step.call.is_ok());
             let right_tool = first_ok.is_some_and(|d| case.tools.contains(&d.step.name.as_str()));
             let counts: Vec<u64> = done.iter().filter_map(|d| d.output.as_ref()?.n).collect();
-            let right_count = case.n.map(|n| counts.contains(&n));
+            // A step found it, or the answer says it (a group's rows, a sum of two counts).
+            let said = numbers(&answer);
+            let right = |n: u64| counts.contains(&n) || said.contains(&n);
+            let right_count = case.n.map(|n| right(n) || case.n_alt.is_some_and(right));
             let note = done
                 .iter()
                 .map(|d| format!("{} {}", d.step.name, d.step.input))
@@ -671,6 +693,44 @@ fn ask(p: &Provider, cfg: &Config, dir: &Path, case: &Case) -> Score {
             }
         }
     }
+}
+
+/// The whole numbers in a text ("1,204" too), not the line links (L123).
+fn numbers(text: &str) -> Vec<u64> {
+    let c: Vec<char> = format!(" {text} ").chars().collect();
+    // "1,204" → "1204".
+    let b: Vec<char> = c
+        .windows(3)
+        .filter(|w| !(w[1] == ',' && w[0].is_ascii_digit() && w[2].is_ascii_digit()))
+        .map(|w| w[1])
+        .collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i].is_ascii_digit() {
+            let j = (i..b.len())
+                .find(|&k| !b[k].is_ascii_digit())
+                .unwrap_or(b.len());
+            if !(i > 0 && b[i - 1] == 'L') {
+                if let Ok(n) = b[i..j].iter().collect::<String>().parse() {
+                    out.push(n);
+                }
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+#[test]
+fn numbers_in_answers() {
+    assert_eq!(
+        numbers("Ann has 47 rows; 1,204 lines (L12, L1,300)."),
+        vec![47, 1204]
+    );
+    assert_eq!(numbers("47"), vec![47]);
 }
 
 /// A model that makes each case's right call, then answers.
