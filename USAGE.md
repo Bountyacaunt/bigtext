@@ -61,6 +61,7 @@ bigtext-cli csv FILE cut|drop COLS | sort --by COL | where COND... | stats COL |
 bigtext-cli values FIELD FILE [-o OUT]                         a JSON Lines / logfmt field's values
 bigtext-cli gaps FILE [--min 30s]                              time gaps, with line numbers
 bigtext-cli patterns FILE [--top N] [--rare] [-o OUT]          message templates with counts
+bigtext-cli ask FILE QUESTION... [--plan] [--json]            the AI assistant (AI → AI settings)
 ```
 
 `bigtext-cli --help` lists every command; `bigtext-cli COMMAND --help` (or `-h`) prints only that
@@ -70,6 +71,11 @@ command's part.
 `filter`, `count` and `levels` take several files, `*.log` patterns (expanded on Windows too) and
 `-r DIR --names '*.log;*.gz'`, printing `file:` before each line (count: per file and a total),
 or `--out-dir DIR` for one output per input; compressed inputs are unpacked on the way.
+`ask` uses the provider set up in the app (or `--provider ID --model M --url URL`, the key from
+the provider's environment variable such as `ANTHROPIC_API_KEY`, or the keychain): the model plans
+BigText's steps, which run on your computer, and gets only the file's profile and the steps'
+short results. It prints each step on stderr and the answer on stdout, never changes the file,
+and `--plan` prints the first step planned without running it.
 `filter` and `count` take more patterns: `-e PAT` (each must match, or one of them with `--any`)
 and `--not PAT`. `filter` and `levels` take `-A N` / `-B N` / `-C N` (lines after / before / around each match),
 `--entries` (whole log entries) and `-n` (line numbers, `12:` a match and `13-` context), with
@@ -83,7 +89,7 @@ times).
 | 0 | Done: something was found, or the files are the same | all |
 | 1 | Nothing was found | `filter`, `grep`, `count`, `levels`, `extract`, `jsonl` / `query`, `values`, `gaps`, `report` (no requests), `csv … where`, `head`, `tail`, `slice`, `replace`, `saved`, `sqldump tables` and `sqldump split` (no tables), `split` (an empty file) |
 | 1 | The files differ, or the check found problems | `diff`, `only-in` (lines only in A), `jsondiff`, `diff-table`, `validate` |
-| 2 | An error: a wrong option, a file that cannot be read or written; with several files, any of them | all |
+| 2 | An error: a wrong option, a file that cannot be read or written; with several files, any of them; for `ask`, the provider's error | all |
 
 The commands that write a converted or reordered file (`convert`, `sort`, `uniq`, `transform`,
 `format`, `derive`, `pivot`, `join`, `merge`, `redact`, `patterns`, `stats`, `csv … cut`, `drop`,

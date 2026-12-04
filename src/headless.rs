@@ -213,13 +213,26 @@ COMMAND --help (or -h) prints only that command's part of this help;
         --header / --no-header, --skip N and --quote ' override that (also
         for validate).
 
+  ask FILE QUESTION... [--plan] [--json] [--provider ID] [--model M]
+          [--url URL] [--steps N] [--settings FILE]
+        Asks the AI provider set up in the app (AI -> AI settings) about the
+        file, as Ask BigText does: the model plans BigText's steps, which run
+        here, and gets only the file's profile and the steps' short results
+        (secrets hidden as the settings say). Prints each step on stderr and
+        the answer; --plan only prints the first step planned, without running
+        it; --json the answer, the steps and the tokens as JSON. It never
+        changes the file. --provider anthropic|openai|ollama|… and --model,
+        --url override the settings; the key comes from the provider's
+        environment variable (ANTHROPIC_API_KEY, …, BIGTEXT_AI_KEY) or the
+        system keychain. Exit code 2 when the provider fails.
+
 -o OUT ending in .gz, .zst, .xz or .bz2 is written compressed.
 
 Exit codes: 0 done, 1 nothing found (for diff, only-in, jsondiff, diff-table
 and validate: the files differ, or there are problems), 2 error.
 ";
 
-const COMMANDS: [&str; 35] = [
+const COMMANDS: [&str; 36] = [
     "filter",
     "levels",
     "count",
@@ -255,6 +268,7 @@ const COMMANDS: [&str; 35] = [
     "replace",
     "saved",
     "csv",
+    "ask",
 ];
 
 /// Whether `arg` starts a command of the windowed program: `--filter`. A bare `filter` is a
@@ -1756,6 +1770,198 @@ fn settings_path(a: &Args) -> Res<PathBuf> {
     }
 }
 
+/// `ask FILE QUESTION…`: the AI assistant from the command line (see [`crate::ai::agent::drive`]).
+fn cmd_ask(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res<i32> {
+    use crate::ai::agent::{drive, Config, Next, Session};
+    use crate::ai::config::{resolve_key, AiConfig};
+    use crate::ai::privacy::Redact;
+    use crate::ai::profile::Profile;
+    use crate::ai::tools;
+    let a = Args::parse(
+        args,
+        &["--json", "--plan"],
+        &["--provider", "--model", "--url", "--steps", "--settings"],
+    )?;
+    let Some((file, words)) = a.rest.split_first() else {
+        return fail("ask needs a FILE and a question");
+    };
+    let question = words.join(" ");
+    if question.trim().is_empty() {
+        return fail("ask needs a question after the FILE");
+    }
+    // The app's AI settings, when there are any.
+    let lines: Vec<String> = match settings_path(&a).ok().map(std::fs::read) {
+        Some(Ok(b)) => String::from_utf8_lossy(&b)
+            .lines()
+            .filter(|l| l.starts_with("ai_"))
+            .map(str::to_string)
+            .collect(),
+        _ => Vec::new(),
+    };
+    let mut cfg = AiConfig::from_lines(&lines);
+    if let Some(id) = a.opt(&["--provider"]) {
+        if crate::ai::preset(id).is_none() {
+            let ids: Vec<&str> = crate::ai::PRESETS.iter().map(|p| p.id).collect();
+            return fail(format!(
+                "unknown provider {id}; the providers are: {}",
+                ids.join(", ")
+            ));
+        }
+        cfg.provider = id.to_string();
+    }
+    let Some(mut p) = cfg.provider() else {
+        return fail("no AI provider is set up: choose one in the app (AI -> AI settings) or give --provider");
+    };
+    if let Some(m) = a.opt(&["--model"]) {
+        p.model = m.to_string();
+    }
+    if let Some(u) = a.opt(&["--url"]) {
+        p.url = u.to_string();
+    }
+    let preset = crate::ai::preset(&p.id).ok_or_else(|| Fail("unknown provider".into()))?;
+    let store = crate::ai::keys::KeyStore::for_this_copy();
+    p.key = resolve_key(&store, preset).0;
+    p.check().map_err(|e| Fail(e.user_text()))?;
+    let steps = match a.opt(&["--steps"]) {
+        Some(n) => n
+            .parse::<usize>()
+            .ok()
+            .filter(|n| (1..=8).contains(n))
+            .ok_or_else(|| Fail(format!("--steps takes 1 to 8, not {n}")))?,
+        None => cfg.steps as usize,
+    };
+    let (buf, _) = open(Path::new(file))?;
+    let local = p.is_local();
+    let mut privacy = cfg.privacy.clone();
+    if local {
+        privacy.redact = cfg.redact_local;
+    }
+    let cancel = CancelToken::new();
+    let name = Path::new(file)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut red = Redact::new(&privacy);
+    let profile = Profile::build(&buf, &name, &cancel).to_json(&mut |s| red.text(s));
+    let conf = cfg.conf(&p.id);
+    let mut session = Session::new(Config {
+        tools: conf.map(|c| c.tools).unwrap_or(true),
+        max_steps: steps,
+        explain: true,
+        // The command line never changes the file.
+        writes: false,
+        effort: (p.protocol == crate::ai::Protocol::Anthropic).then_some(cfg.effort),
+        max_tokens: 8192,
+        language: "English".into(),
+        limit: privacy.limit,
+    });
+    let json = a.flag(&["--json"]);
+    let say = |err: &mut dyn Write, s: String| {
+        if !json {
+            let _ = writeln!(err, "{s}");
+        }
+    };
+    say(
+        err,
+        format!(
+            "Asking {} ({}, {}): the file's profile and the steps' short results are sent, never the file.",
+            preset.name,
+            p.model.trim(),
+            if local { "on this computer" } else { "cloud" }
+        ),
+    );
+    if a.flag(&["--plan"]) {
+        session.ask(&question, Some(&profile));
+        let reply = p
+            .send(&session.request(), &cancel, &mut |_| {})
+            .map_err(|e| Fail(e.user_text()))?;
+        return match session.on_reply(&reply) {
+            Next::Calls(steps) => {
+                for st in &steps {
+                    let checked = match &st.call {
+                        Ok(_) => String::new(),
+                        Err(e) => format!(" (invalid: {e})"),
+                    };
+                    if json {
+                        writeln!(
+                            out,
+                            "{}",
+                            serde_json::json!({"tool": st.name, "input": st.input, "note": st.note, "error": st.call.as_ref().err()})
+                        )?;
+                    } else {
+                        writeln!(out, "{} {}{checked}", st.name, st.input)?;
+                    }
+                }
+                Ok(0)
+            }
+            Next::Answer(t) => {
+                writeln!(out, "{t}")?;
+                Ok(0)
+            }
+            Next::Again => fail("the model did not reply with a step"),
+        };
+    }
+    let mut red = Redact::new(&privacy);
+    let mut redact = |s: &str| red.text(s);
+    let mut run = |c: &tools::Call| {
+        tools::run(
+            &mut tools::Run {
+                buf: &buf,
+                cancel: &cancel,
+                name: &name,
+                selection: None,
+                bookmarks: &[],
+                redact: &mut redact,
+            },
+            c,
+        )
+    };
+    let (answer, done) = drive(
+        &mut session,
+        &p,
+        &question,
+        Some(&profile),
+        &mut run,
+        &cancel,
+        &mut |_| {},
+    )
+    .map_err(|e| Fail(e.user_text()))?;
+    if json {
+        let steps: Vec<serde_json::Value> = done
+            .iter()
+            .map(|d| {
+                serde_json::json!({
+                    "tool": d.step.name,
+                    "input": d.step.input,
+                    "error": d.step.call.as_ref().err(),
+                    "n": d.output.as_ref().and_then(|o| o.n),
+                    "lines": d.output.as_ref().map(|o| o.lines.clone()).unwrap_or_default(),
+                })
+            })
+            .collect();
+        let u = session.usage;
+        writeln!(
+            out,
+            "{}",
+            serde_json::json!({"answer": answer, "steps": steps, "model": p.model.trim(),
+                "tokens": {"input": u.total_input(), "output": u.output}})
+        )?;
+    } else {
+        for d in &done {
+            let what = match (&d.step.call, &d.output) {
+                (Err(e), _) => format!("not run: {e}"),
+                (Ok(_), Some(o)) => o
+                    .summary
+                    .replace("{n}", &o.n.map(|n| n.to_string()).unwrap_or_default()),
+                (Ok(_), None) => "failed".into(),
+            };
+            say(err, format!("  {} {} -> {what}", d.step.name, d.step.input));
+        }
+        writeln!(out, "{}", answer.trim())?;
+    }
+    Ok(0)
+}
+
 /// `--saved NAME [--settings FILE]` replaced by the saved search's pattern and switches.
 fn with_saved(rest: &[String]) -> Res<Vec<String>> {
     let Some(i) = rest.iter().position(|a| a == "--saved") else {
@@ -3142,6 +3348,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         "replace" => cmd_replace(rest, out),
         "csv" => cmd_csv(rest, out),
         "saved" => cmd_saved(rest, out),
+        "ask" => cmd_ask(rest, out, err),
         "head" => cmd_head_tail(rest, out, true),
         "tail" => cmd_head_tail(rest, out, false),
         "slice" => cmd_slice(rest, out),
@@ -3191,6 +3398,72 @@ mod tests {
         let p = dir.path().join(name);
         std::fs::write(&p, text).unwrap();
         p.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn ask_runs_the_steps_and_prints_the_answer() {
+        use crate::ai::fake::{FakeReply, FakeServer};
+        let dir = tempfile::tempdir().unwrap();
+        let log = file(
+            &dir,
+            "app.log",
+            b"2024-05-01 10:00:00 INFO start\n2024-05-01 10:00:01 ERROR db timeout\n",
+        );
+        let none = file(&dir, "none.txt", b"# none\n");
+        let server = FakeServer::start(vec![
+            FakeReply::openai_tool("levels", r#"{"levels":["error"]}"#),
+            FakeReply::openai_text("1 error line: L2."),
+            FakeReply::openai_tool("count", r#"{"pattern":"INFO"}"#),
+        ])
+        .unwrap();
+        // The app's settings: this provider, with tool calling on.
+        let settings = file(
+            &dir,
+            "state.txt",
+            format!("ai_provider=custom\nai_conf=custom|1|fake|{}\n", server.url).as_bytes(),
+        );
+        let (code, out, err) = run_args(&[
+            "ask",
+            &log,
+            "find",
+            "all",
+            "errors",
+            "--settings",
+            &settings,
+        ]);
+        assert_eq!(code, 0, "{err}");
+        assert_eq!(out.trim(), "1 error line: L2.", "{err}");
+        assert!(err.contains("levels"), "{err}");
+        assert!(err.contains("on this computer"), "{err}");
+        let body = server.requests()[0].json();
+        assert!(body["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| t["function"]["name"] != "replace_all"));
+        let (code, out, _) = run_args(&[
+            "ask",
+            &log,
+            "how many INFO lines?",
+            "--plan",
+            "--provider",
+            "custom",
+            "--url",
+            &server.url,
+            "--model",
+            "fake",
+            "--settings",
+            &settings,
+        ]);
+        assert_eq!(code, 0);
+        assert_eq!(out.trim(), r#"count {"pattern":"INFO"}"#);
+        let (code, _, err) = run_args(&["ask", &log, "x", "--settings", &none]);
+        assert_eq!(code, 2);
+        assert!(err.contains("no AI provider is set up"), "{err}");
+        let (code, _, err) =
+            run_args(&["ask", &log, "x", "--provider", "nope", "--settings", &none]);
+        assert_eq!(code, 2);
+        assert!(err.contains("the providers are: anthropic"), "{err}");
     }
 
     #[test]

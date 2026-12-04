@@ -12,6 +12,7 @@
 pub mod agent;
 pub mod anthropic;
 pub mod chat;
+pub mod config;
 pub mod fake;
 pub mod http;
 pub mod keys;

@@ -269,7 +269,10 @@ impl Session {
         }));
         let Some(obj) = json_object(&text) else {
             self.fixes += 1;
-            if self.fixes > 2 || text.trim().is_empty() {
+            if text.trim().is_empty() {
+                return Next::Answer("The model gave an empty answer.".into());
+            }
+            if self.fixes > 2 {
                 return Next::Answer(text);
             }
             self.push_user(vec![Block::Text(

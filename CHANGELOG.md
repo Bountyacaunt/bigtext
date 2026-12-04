@@ -26,6 +26,11 @@ All notable changes to BigText. Each release on
   what to check next); **AI → Incident report from bookmarks** writes a Markdown report from the
   bookmarked lines and their context, and **Open in a new tab** puts an answer in a new document
   to edit and save.
+- **`bigtext-cli ask FILE QUESTION`**: the assistant for scripts, with the provider set up in the
+  app (or `--provider`, `--model`, `--url`): the steps run on your computer, each is printed on
+  stderr and the answer on stdout (`--json`: the answer, the steps with their counts and lines,
+  and the tokens). `--plan` prints the first step planned without running it. It never changes
+  the file.
 - **AI → AI settings…**: providers through their own API: Anthropic (Claude) natively, and
   OpenAI, Google Gemini, Mistral, DeepSeek, xAI, Groq, OpenRouter, Qwen, Kimi and GLM, or a model
   on your own computer with Ollama, LM Studio, llama.cpp or vLLM, through the OpenAI-compatible
