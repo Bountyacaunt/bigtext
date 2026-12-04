@@ -1257,7 +1257,11 @@ pub fn parse(name: &str, input: &Value) -> Result<Call, String> {
         }
         "time_gaps" => {
             a.known(&["min"])?;
-            let min = a.str("min")?.unwrap_or_else(|| "1m".into());
+            let min = match map.get("min") {
+                // A bare number is seconds, as in "30".
+                Some(Value::Number(n)) => n.to_string(),
+                _ => a.str("min")?.unwrap_or_else(|| "1m".into()),
+            };
             let min_ms = crate::gaps::parse_duration(&min).ok_or_else(|| {
                 format!("\"min\": \"{min}\" is not a duration like \"30s\", \"5m\" or \"1h\"")
             })?;
@@ -1296,15 +1300,26 @@ pub fn parse(name: &str, input: &Value) -> Result<Call, String> {
                     .as_object()
                     .ok_or("each condition is an object {column, op, value}")?;
                 let a = Args(o);
-                a.known(&["column", "op", "operator", "value"])?;
+                // {"column": "city", "is": "Tashkent"}: the operator as the value's key.
+                let short = (!o.contains_key("op")
+                    && !o.contains_key("operator")
+                    && !o.contains_key("value")
+                    && o.len() == 2)
+                    .then(|| o.iter().find(|(k, _)| k.as_str() != "column"))
+                    .flatten()
+                    .map(|(k, v)| (k.clone(), v.clone()));
+                if short.is_none() {
+                    a.known(&["column", "op", "operator", "value"])?;
+                }
                 let column = match o.get("column") {
                     Some(Value::Number(n)) => n.to_string(),
                     _ => a.need_str("column")?,
                 };
                 // `operator` and the usual short names mean the same; nothing else is guessed.
-                let op = match a.str("op")? {
-                    Some(op) => op,
-                    None => a.str("operator")?.ok_or("\"op\" is missing")?,
+                let op = match (&short, a.str("op")?) {
+                    (Some((k, _)), _) => k.clone(),
+                    (None, Some(op)) => op,
+                    (None, None) => a.str("operator")?.ok_or("\"op\" is missing")?,
                 };
                 let op = match op.trim().to_ascii_lowercase().as_str() {
                     "contains" | "like" => crate::csv::CondOp::Contains,
@@ -1317,9 +1332,11 @@ pub fn parse(name: &str, input: &Value) -> Result<Call, String> {
                     "not_empty" | "is_not_empty" | "not_blank" => crate::csv::CondOp::NotEmpty,
                     o => return Err(format!("unknown op \"{o}\"; the ops are contains, not_contains, is, is_not, greater, less, empty, not_empty")),
                 };
-                let value = match o.get("value") {
+                let value = match short.as_ref().map(|x| &x.1).or(o.get("value")) {
                     Some(Value::Number(n)) => n.to_string(),
-                    _ => a.str("value")?.unwrap_or_default(),
+                    Some(Value::String(v)) => v.clone(),
+                    Some(Value::Null) | None => String::new(),
+                    Some(v) => return Err(format!("the value of the condition on \"{column}\" must be text or a number, not {v}")),
                 };
                 if op.takes_value() && value.is_empty() {
                     return Err(format!("the condition on \"{column}\" needs a value"));
@@ -1770,6 +1787,7 @@ pub fn run(r: &mut Run, call: &Call) -> Result<Output, String> {
             }
             let mut v = json!({"matches": count, "first_lines": s.out});
             range_json(&mut v, r, range);
+            regex_hint(&mut v, pat, count);
             let mut o = Output::new(v, "{n} matches", Some(count));
             o.lines = s.lines;
             o.show = Some(Show::FindAll {
@@ -1789,6 +1807,9 @@ pub fn run(r: &mut Run, call: &Call) -> Result<Output, String> {
             let (n, _) = filter_count(r, &m, spec, 0)?;
             let mut v = json!({"lines": n});
             range_json(&mut v, r, range);
+            if !*invert {
+                regex_hint(&mut v, pat, n);
+            }
             Output::new(v, "{n} lines", Some(n))
         }
         Call::FilterLines {
@@ -1808,6 +1829,9 @@ pub fn run(r: &mut Run, call: &Call) -> Result<Output, String> {
             let (n, s) = filter_count(r, &m, spec, RESULT_LINES)?;
             let mut v = json!({"lines": n, "first_lines": s.out});
             range_json(&mut v, r, range);
+            if !*invert {
+                regex_hint(&mut v, pat, n);
+            }
             let mut o = Output::new(v, "{n} lines", Some(n));
             o.lines = s.lines;
             o.show = Some(Show::Filter {
@@ -2214,6 +2238,25 @@ fn clip_block(text: &str) -> String {
         out.push_str("\n…");
     }
     out
+}
+
+/// No match for a pattern searched as text that looks like a regular expression (`\b`, `\d`,
+/// `\.`, `.*`): the model probably forgot `regex: true`. It is told so; the pattern is not
+/// changed, since such text can be meant literally (a Windows path has `\d` in `C:\data`).
+fn regex_hint(v: &mut Value, pat: &Pattern, found: u64) {
+    if found > 0 || pat.regex {
+        return;
+    }
+    let t = &pat.text;
+    let looks = [
+        "\\b", "\\d", "\\w", "\\s", "\\.", ".*", ".+", "\\(", "[0-9]", "(?i)",
+    ]
+    .iter()
+    .any(|x| t.contains(x))
+        || (t.contains('|') && t.contains('('));
+    if looks {
+        v["hint"] = json!("nothing matched the pattern as plain text; it looks like a regular expression: set \"regex\": true if it is one");
+    }
 }
 
 /// A regular expression for the whole lines that contain a match of `pat`, line break
@@ -2947,6 +2990,36 @@ mod tests {
         )
         .unwrap();
         assert_eq!(parse(c.name(), &c.input()).unwrap(), c);
+    }
+
+    #[test]
+    fn hints_and_short_forms() {
+        let o = go(LOG, "count", json!({"pattern": "timeout\\b"})).unwrap();
+        assert_eq!(o.n, Some(0));
+        assert!(o.for_model["hint"].as_str().unwrap().contains("regex"));
+        let o = go(LOG, "find_all", json!({"pattern": "C:\\data"})).unwrap();
+        assert!(o.for_model.get("hint").is_some());
+        let o = go(LOG, "count", json!({"pattern": "timeout"})).unwrap();
+        assert!(o.for_model.get("hint").is_none());
+        assert_eq!(
+            parse("time_gaps", &json!({"min": 90})).unwrap(),
+            Call::TimeGaps { min_ms: 90_000 }
+        );
+        let c = parse("table_rows", &json!({"conditions": [{"column": "city", "is": "Tashkent"}, {"column": "age", "greater": 30}]})).unwrap();
+        assert_eq!(
+            c,
+            Call::TableRows {
+                conds: vec![
+                    ("city".into(), crate::csv::CondOp::Equals, "Tashkent".into()),
+                    ("age".into(), crate::csv::CondOp::Greater, "30".into())
+                ]
+            }
+        );
+        assert!(parse(
+            "table_rows",
+            &json!({"conditions": [{"column": "city", "near": "x"}]})
+        )
+        .is_err());
     }
 
     #[test]
