@@ -92,7 +92,14 @@ When you can answer (after a tool result, or when no tool is needed):\n\
         ));
     }
     s.push_str(
-        "\nExample: {\"tool\": \"find_all\", \"args\": {\"pattern\": \"\\\\b(ERROR|FATAL)\\\\b\", \
+        "\nArguments with a syntax of their own:\n\
+- field_query: {\"query\": \".status >= 500 and .method == \\\"POST\\\"\"}: fields start with a dot \
+(.user.id), text in double quotes, and / or / not, in (…), contains, ~ regex.\n\
+- table_rows: {\"conditions\": [{\"column\": \"city\", \"op\": \"is\", \"value\": \"Tashkent\"}, \
+{\"column\": \"age\", \"op\": \"greater\", \"value\": \"30\"}]}; op is contains, not_contains, is, is_not, \
+greater, less, empty or not_empty.\n\
+- levels: {\"levels\": [\"error\", \"warn\"]}. from / to are times like \"14:30\", never line numbers.\n\
+\nExample: {\"tool\": \"find_all\", \"args\": {\"pattern\": \"\\\\b(ERROR|FATAL)\\\\b\", \
 \"regex\": true}, \"note\": \"Finding the error lines.\"}\n",
     );
     s

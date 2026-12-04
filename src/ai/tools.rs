@@ -985,6 +985,13 @@ impl Args<'_> {
     }
 
     fn times(&self) -> Result<Times, String> {
+        for k in ["from", "to"] {
+            if let Some(Value::Number(n)) = self.0.get(k) {
+                return Err(format!(
+                    "\"{k}\": {n} is a number; from and to are times (not line numbers), written like \"14:30\""
+                ));
+            }
+        }
         let t = Times {
             from: self.str("from")?.filter(|s| !s.trim().is_empty()),
             to: self.str("to")?.filter(|s| !s.trim().is_empty()),
@@ -992,12 +999,98 @@ impl Args<'_> {
         for (k, v) in [("from", &t.from), ("to", &t.to)] {
             if let Some(v) = v {
                 if crate::timestamp::parse_input(v).is_none() {
-                    return Err(format!("\"{k}\": \"{v}\" is not a time BigText reads; write it like \"14:30\" or \"2024-05-01 14:30:00\""));
+                    return Err(format!("\"{k}\": \"{v}\" is not a time BigText reads; from and to are times (not line numbers), written like \"14:30\" or \"2024-05-01 14:30:00\""));
                 }
             }
         }
         Ok(t)
     }
+}
+
+const FIELD_QUERY_HELP: &str = "fields start with a dot and text is in double quotes: \
+.status >= 500 and .method == \"POST\", .user.id == 7, .level in (\"error\", \"fatal\")";
+
+/// A field query as the model wrote it, made to parse when its meaning is plain: a field written
+/// without its dot (`user.id == 7`) gets one, and 'single quotes' become double ones.
+pub fn field_query_text(q: &str) -> Result<String, String> {
+    let q = q.trim();
+    let first = match crate::jsonq::FieldQuery::parse(q) {
+        Ok(_) => return Ok(q.to_string()),
+        Err(e) => e,
+    };
+    let fixed = add_field_dots(&single_to_double_quotes(q));
+    if crate::jsonq::FieldQuery::parse(&fixed).is_ok() {
+        return Ok(fixed);
+    }
+    Err(format!(
+        "the field query does not parse: {first}; {FIELD_QUERY_HELP}"
+    ))
+}
+
+/// 'x' as "x", outside double quotes.
+fn single_to_double_quotes(q: &str) -> String {
+    let mut out = String::with_capacity(q.len());
+    let mut in_double = false;
+    for c in q.chars() {
+        match c {
+            '"' => {
+                in_double = !in_double;
+                out.push(c);
+            }
+            '\'' if !in_double => out.push('"'),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// A dot before each field name that a comparison follows (`user.id == 7`, `status=404`), outside
+/// quoted text.
+fn add_field_dots(q: &str) -> String {
+    let ops = ["==", "!=", ">=", "<=", "=", ">", "<", "~"];
+    let words = ["contains", "in", "exists", "missing"];
+    let b: Vec<char> = q.chars().collect();
+    let mut out = String::with_capacity(q.len() + 8);
+    let mut i = 0;
+    let mut in_quote = false;
+    while i < b.len() {
+        let c = b[i];
+        if c == '"' {
+            in_quote = !in_quote;
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        let starts_word = !in_quote
+            && (c.is_alphabetic() || c == '_' || c == '@')
+            && (i == 0 || b[i - 1].is_whitespace() || b[i - 1] == '(' || b[i - 1] == '!');
+        if !starts_word {
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        let end = (i..b.len())
+            .find(|&j| !(b[j].is_alphanumeric() || "_.@-".contains(b[j])))
+            .unwrap_or(b.len());
+        let word: String = b[i..end].iter().collect();
+        let rest: String = b[end..].iter().collect();
+        let rest_t = rest.trim_start();
+        let lower = word.to_ascii_lowercase();
+        let is_keyword = ["and", "or", "not"].contains(&lower.as_str());
+        let compared = ops.iter().any(|o| rest_t.starts_with(o))
+            || words.iter().any(|w| {
+                rest_t.len() > w.len()
+                    && rest_t[..w.len()].eq_ignore_ascii_case(w)
+                    && !rest_t[w.len()..].starts_with(|ch: char| ch.is_alphanumeric() || ch == '_')
+                    && rest.len() > rest_t.len()
+            });
+        if compared && !is_keyword {
+            out.push('.');
+        }
+        out.push_str(&word);
+        i = end;
+    }
+    out
 }
 
 /// An empty pattern, or a regular expression that does not compile, with the engine's message.
@@ -1064,9 +1157,7 @@ pub fn parse(name: &str, input: &Value) -> Result<Call, String> {
         }
         "field_query" => {
             a.known(&keys(&["query"], false, true))?;
-            let query = a.need_str("query")?;
-            crate::jsonq::FieldQuery::parse(&query)
-                .map_err(|e| format!("the field query does not parse: {e}"))?;
+            let query = field_query_text(&a.need_str("query")?)?;
             Call::FieldQuery {
                 query,
                 times: a.times()?,
@@ -1205,21 +1296,25 @@ pub fn parse(name: &str, input: &Value) -> Result<Call, String> {
                     .as_object()
                     .ok_or("each condition is an object {column, op, value}")?;
                 let a = Args(o);
-                a.known(&["column", "op", "value"])?;
+                a.known(&["column", "op", "operator", "value"])?;
                 let column = match o.get("column") {
                     Some(Value::Number(n)) => n.to_string(),
                     _ => a.need_str("column")?,
                 };
-                let op = a.need_str("op")?;
-                let op = match op.as_str() {
-                    "contains" => crate::csv::CondOp::Contains,
-                    "not_contains" => crate::csv::CondOp::NotContains,
-                    "is" | "equals" | "==" | "=" => crate::csv::CondOp::Equals,
-                    "is_not" | "!=" => crate::csv::CondOp::NotEquals,
-                    "greater" | ">" => crate::csv::CondOp::Greater,
-                    "less" | "<" => crate::csv::CondOp::Less,
-                    "empty" => crate::csv::CondOp::Empty,
-                    "not_empty" => crate::csv::CondOp::NotEmpty,
+                // `operator` and the usual short names mean the same; nothing else is guessed.
+                let op = match a.str("op")? {
+                    Some(op) => op,
+                    None => a.str("operator")?.ok_or("\"op\" is missing")?,
+                };
+                let op = match op.trim().to_ascii_lowercase().as_str() {
+                    "contains" | "like" => crate::csv::CondOp::Contains,
+                    "not_contains" | "does_not_contain" | "not_like" => crate::csv::CondOp::NotContains,
+                    "is" | "equals" | "eq" | "==" | "=" => crate::csv::CondOp::Equals,
+                    "is_not" | "not_equals" | "ne" | "neq" | "!=" | "<>" => crate::csv::CondOp::NotEquals,
+                    "greater" | "greater_than" | "gt" | ">" => crate::csv::CondOp::Greater,
+                    "less" | "less_than" | "lt" | "<" => crate::csv::CondOp::Less,
+                    "empty" | "is_empty" | "blank" => crate::csv::CondOp::Empty,
+                    "not_empty" | "is_not_empty" | "not_blank" => crate::csv::CondOp::NotEmpty,
                     o => return Err(format!("unknown op \"{o}\"; the ops are contains, not_contains, is, is_not, greater, less, empty, not_empty")),
                 };
                 let value = match o.get("value") {
@@ -2852,6 +2947,42 @@ mod tests {
         )
         .unwrap();
         assert_eq!(parse(c.name(), &c.input()).unwrap(), c);
+    }
+
+    #[test]
+    fn plain_mistakes_in_arguments_are_forgiven() {
+        let q = |s: &str| field_query_text(s);
+        assert_eq!(q(".status >= 500").unwrap(), ".status >= 500");
+        assert_eq!(q("user.id == 7").unwrap(), ".user.id == 7");
+        assert_eq!(q("status=404").unwrap(), ".status=404");
+        assert_eq!(
+            q("client == '10.0.0.5'").unwrap(),
+            ".client == \"10.0.0.5\""
+        );
+        assert_eq!(
+            q("level == error && status == 503").unwrap(),
+            ".level == error && .status == 503"
+        );
+        assert_eq!(
+            q("(method in (\"GET\", \"POST\")) and not url contains \"/a b\"").unwrap(),
+            "(.method in (\"GET\", \"POST\")) and not .url contains \"/a b\""
+        );
+        // Not plain: it stays an error, with the syntax.
+        let e = q("status:5*").unwrap_err();
+        assert!(e.contains("fields start with a dot"), "{e}");
+        let c = parse(
+            "table_rows",
+            &json!({"conditions": [{"column": "age", "operator": "gt", "value": 30}]}),
+        )
+        .unwrap();
+        assert_eq!(
+            c,
+            Call::TableRows {
+                conds: vec![("age".into(), crate::csv::CondOp::Greater, "30".into())]
+            }
+        );
+        let e = parse("filter_lines", &json!({"pattern": "x", "from": 2})).unwrap_err();
+        assert!(e.contains("not line numbers"), "{e}");
     }
 
     #[test]
