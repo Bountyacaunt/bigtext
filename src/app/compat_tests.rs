@@ -359,6 +359,7 @@ fn assert_same(a: &Persisted, b: &Persisted) {
         wrap_column,
         ruler,
         column_ruler,
+        toolbar,
         json_crumb,
         log_sources,
         alert_options,

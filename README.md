@@ -262,4 +262,5 @@ requested by the user or the person installing or operating it.
 - Telegram: [@ErkinPardayev](https://t.me/ErkinPardayev)
 - E-mail: [erkin.pardayev@gmail.com](mailto:erkin.pardayev@gmail.com)
 
-Licensed under the [MIT license](LICENSE).
+Licensed under the [MIT license](LICENSE). The toolbar icons are [Phosphor Icons](https://phosphoricons.com)
+([MIT license](LICENSE-PHOSPHOR)).
