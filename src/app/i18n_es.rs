@@ -1014,6 +1014,7 @@ pub static ES: &[(&str, &str)] = &[
     ("Click a column header to select it", "Haz clic en el encabezado de una columna para seleccionarla"),
     ("Custom", "Personalizado"),
     ("Delimiter character", "Carácter delimitador"),
+    ("Keep at least one column", "Deje al menos una columna"),
     ("Export the table as", "Exportar la tabla como"),
     ("Header", "Encabezado"),
     ("Split at your own character", "Dividir por tu propio carácter"),

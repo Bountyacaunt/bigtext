@@ -1190,6 +1190,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Click a column header to select it", "Щёлкните заголовок столбца, чтобы выбрать его", "Tanlash uchun ustun sarlavhasini bosing"],
     ["Custom", "Пользовательский", "Maxsus"],
     ["Delimiter character", "Символ разделителя", "Ajratuvchi belgi"],
+    ["Keep at least one column", "Оставьте хотя бы один столбец", "Kamida bitta ustun qolsin"],
     ["Export the table as", "Экспортировать таблицу как", "Jadvalni eksport qilish"],
     ["Header", "Заголовок", "Sarlavha"],
     ["Split at your own character", "Разделять по своему символу", "O'z belgingiz bo'yicha ajratish"],
