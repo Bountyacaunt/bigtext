@@ -1394,6 +1394,22 @@ mod tests {
         d.buf.read(0..d.buf.len()).unwrap().to_vec()
     }
 
+    /// A delimiter chosen on the CSV toolbar while the file loads waits for the dialect to be
+    /// guessed, instead of leaving the header and the rest unguessed.
+    #[test]
+    fn a_delimiter_chosen_while_loading_waits_for_the_guess() {
+        use crate::view::table_view::{guess_dialect, use_delim};
+        let (_t, mut d) = doc(b"name,city\nann,Riga\nbob,Oslo\n");
+        d.state = DocState::Loading;
+        use_delim(&mut d, b';');
+        assert_eq!(d.table_state.dialect, None);
+        assert_eq!(d.table_state.want_delim, Some(b';'));
+        d.state = DocState::Ready;
+        guess_dialect(&mut d);
+        assert_eq!(d.table_state.dialect.map(|x| x.delim), Some(b';'));
+        assert_eq!(d.table_state.want_delim, None);
+    }
+
     /// The byte order mark is not part of line 1: line commands leave it where it is.
     #[test]
     fn line_commands_keep_the_byte_order_mark() {

@@ -78,6 +78,8 @@ pub struct TableState {
     /// selected ones.
     pub ncols: usize,
     pub selected_names: Vec<String>,
+    /// A delimiter chosen before the file could be read: applied once the rest is guessed.
+    pub want_delim: Option<u8>,
 }
 
 /// A cell edited in place (Enter, or typing over it).
@@ -142,6 +144,7 @@ impl Default for TableState {
             editing: None,
             ncols: 0,
             selected_names: Vec::new(),
+            want_delim: None,
         }
     }
 }
@@ -613,9 +616,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
     let area = ui.available_rect_before_wrap();
     let id = ui.id().with(("tableview", doc.id));
     let visuals = ui.visuals().clone();
-    if doc.table_state.dialect.is_none() {
-        detect_dialect(doc);
-    }
+    guess_dialect(doc);
     if doc.table_state.pending.is_some() {
         apply_pending(doc);
     }
@@ -1410,11 +1411,28 @@ fn paint_text(
     }
 }
 
+/// The dialect guessed once the file can be read, then a delimiter chosen before that.
+pub(crate) fn guess_dialect(doc: &mut Document) {
+    if doc.table_state.dialect.is_none() {
+        detect_dialect(doc);
+    }
+    if doc.table_state.dialect.is_some() {
+        if let Some(delim) = doc.table_state.want_delim.take() {
+            use_delim(doc, delim);
+        }
+    }
+}
+
 /// The CSV toolbar's delimiter buttons: the table split at `delim`, the rest of the dialect
 /// guessed first when the file was not shown as a table yet.
 pub(crate) fn use_delim(doc: &mut Document, delim: u8) {
     if doc.table_state.dialect.is_none() {
         detect_dialect(doc);
+    }
+    // Still loading: the header, the lines to skip and the quote are guessed first.
+    if doc.table_state.dialect.is_none() {
+        doc.table_state.want_delim = Some(delim);
+        return;
     }
     if doc.table_state.dialect.map(|d| d.delim) != Some(delim) {
         doc.table_state.set_delim(delim);
