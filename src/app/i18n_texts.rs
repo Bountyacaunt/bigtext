@@ -346,20 +346,14 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Export this column…", "Экспортировать этот столбец…", "Bu ustunni eksport qilish…"],
     ["Export selected columns…", "Экспортировать выбранные столбцы…", "Tanlangan ustunlarni eksport qilish…"],
     ["Delete…", "Удалить…", "O'chirish…"],
-    ["Delimiter", "Разделитель", "Ajratgich"],
     ["Comma", "Запятая", "Vergul"],
     ["Semicolon", "Точка с запятой", "Nuqtali vergul"],
     ["Tab", "Табуляция", "Tabulyatsiya"],
     ["Pipe", "Вертикальная черта", "Vertikal chiziq"],
     ["Other", "Другой", "Boshqa"],
     ["First row is header", "Первая строка — заголовок", "Birinchi qator — sarlavha"],
-    ["{n} columns · click a column header to select it", "Столбцов: {n} · щёлкните заголовок, чтобы выбрать столбец", "{n} ta ustun · tanlash uchun ustun sarlavhasini bosing"],
-    ["{n} of {total} columns selected", "Выбрано столбцов: {n} из {total}", "{total} tadan {n} ta ustun tanlandi"],
     ["The document is read-only", "Документ только для чтения", "Hujjat faqat o'qish uchun"],
-    ["Keep at least one column", "Оставьте хотя бы один столбец", "Kamida bitta ustun qolsin"],
-    ["Delete the selected columns and their values from every row (Delete key)", "Удалить выбранные столбцы и их значения из всех строк (клавиша Delete)", "Tanlangan ustunlar va ularning qiymatlarini barcha qatorlardan o'chirish (Delete tugmasi)"],
     ["Clear selection", "Снять выбор", "Tanlovni bekor qilish"],
-    ["Text view", "Текстовый вид", "Matn ko'rinishi"],
     ["Show the file as text (Ctrl+T)", "Показать файл как текст (Ctrl+T)", "Faylni matn sifatida ko'rsatish (Ctrl+T)"],
     // Export and split.
     ["Saved {size} to {file}.", "Сохранено {size} в {file}.", "{size} {file} ga saqlandi."],
@@ -809,7 +803,6 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Check rows…", "Проверить строки…", "Qatorlarni tekshirish…"],
     ["Check table rows…", "Проверить строки таблицы…", "Jadval qatorlarini tekshirish…"],
     // Table detection.
-    ["Table…", "Таблица…", "Jadval…"],
     ["Skip lines before the table", "Пропустить строки перед таблицей", "Jadvaldan oldingi satrlarni o'tkazib yuborish"],
     ["Quote", "Кавычка", "Qo'shtirnoq"],
     // Frozen and hidden columns.
@@ -817,7 +810,6 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Freeze columns up to here", "Закрепить столбцы до этого", "Shu ustungacha muzlatish"],
     ["Hide from the view", "Скрыть из вида", "Ko'rinishdan yashirish"],
     ["{n} hidden · Show all", "Скрыто: {n} · Показать все", "{n} ta yashirin · Hammasini ko'rsatish"],
-    ["Show the columns hidden from the view", "Показать скрытые столбцы", "Yashirilgan ustunlarni ko'rsatish"],
     // Joining tables.
     ["Join tables…", "Объединить таблицы…", "Jadvallarni birlashtirish…"],
     ["Join tables", "Объединить таблицы", "Jadvallarni birlashtirish"],

@@ -610,7 +610,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
         .fonts_mut(|f| (f.glyph_width(&font, 'M'), f.row_height(&font)));
     let cw = cw.max(1.0);
     let rh = (fh + 8.0).round();
-    let full = ui.available_rect_before_wrap();
+    let area = ui.available_rect_before_wrap();
     let id = ui.id().with(("tableview", doc.id));
     let visuals = ui.visuals().clone();
     if doc.table_state.dialect.is_none() {
@@ -623,7 +623,6 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
     let codec = doc.buf.codec;
     let len = doc.buf.len();
 
-    let area = full;
     let (line_est, _) = doc.buf.line_count();
     let gutter_w = if env.show_gutter {
         text_view::digits(line_est).max(3) as f32 * cw + 16.0
@@ -857,7 +856,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
     let can_delete = !selected.is_empty() && selected.len() < ncols && doc.editable();
     if delete_key && can_delete {
         let cols: Vec<usize> = selected.iter().copied().collect();
-        let names = cols.iter().map(|&c| name(c)).collect();
+        let names = doc.table_state.selected_names.clone();
         env.actions.push(TableAction::DeleteColumns { cols, names });
     }
 
