@@ -157,8 +157,8 @@ impl BigTextApp {
             let Some(d) = self.docs.get_mut(self.active) else {
                 return;
             };
-            // Hex view goes before the table (Cmd::HexView leaves `table` as it was).
-            let table = d.table && !d.hex;
+            // Not shown in hex view (csv_bar_visible), which goes before the table.
+            let table = d.table;
             let delim = d.table_state.dialect.map(|x| x.delim);
             let editable = d.editable();
             if tool(
@@ -348,10 +348,9 @@ fn custom_delim(
         let r = ui.add(egui::TextEdit::singleline(&mut s).desired_width(40.0));
         r.request_focus();
         // The last character typed replaces the one before, so the field needs no clearing.
-        if let Some(last) = s.chars().last() {
-            s = last.to_string();
-        }
-        if let Some(c) = s.chars().next().filter(|&c| valid_delim(c as u32)) {
+        let last = s.chars().last();
+        s = last.map(String::from).unwrap_or_default();
+        if let Some(c) = last.filter(|&c| valid_delim(c as u32)) {
             if r.changed() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 *chosen = Some(c as u8);
                 ui.close();
@@ -382,7 +381,6 @@ fn custom_delim(
     }
 }
 
-/// A delimiter one can type and that is not a quote.
 /// A Custom delimiter: a character one can type that is not a quote.
 pub(super) fn valid_delim(c: u32) -> bool {
     u8::try_from(c).is_ok_and(|b| b.is_ascii_graphic() && b != b'"' && b != b'\'')
