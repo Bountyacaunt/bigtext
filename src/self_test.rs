@@ -751,6 +751,7 @@ fn fake_ai(app: &mut BigTextApp, url: &str) {
         url: url.into(),
         model: "fake".into(),
         tools: true,
+        workspace: String::new(),
     });
     app.ai.cfg.auto_local = true;
     app.ai.provider = None;

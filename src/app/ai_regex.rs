@@ -426,6 +426,7 @@ mod tests {
             url: url.into(),
             model: "fake".into(),
             key: None,
+            workspace: String::new(),
         }
     }
 

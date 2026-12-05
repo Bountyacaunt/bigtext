@@ -15,6 +15,8 @@ pub struct ProviderConf {
     pub model: String,
     /// Tool calling (several steps); off: one step planned as JSON.
     pub tools: bool,
+    /// The workspace of an Anthropic organization key (empty: none, or ANTHROPIC_WORKSPACE_ID).
+    pub workspace: String,
 }
 
 impl ProviderConf {
@@ -25,6 +27,7 @@ impl ProviderConf {
             model: p.model.into(),
             // Small local models often plan better in JSON than with tool calls.
             tools: p.needs_key,
+            workspace: String::new(),
         }
     }
 }
@@ -106,6 +109,7 @@ impl AiConfig {
             url: c.url,
             model: c.model,
             key: None,
+            workspace: c.workspace,
         })
     }
 
@@ -137,6 +141,10 @@ impl AiConfig {
                 c.model.replace('|', ""),
                 c.url
             ));
+            let ws = c.workspace.trim();
+            if !ws.is_empty() && !ws.contains(['\n', '\r']) {
+                out.push(format!("ai_workspace={}|{ws}", c.id));
+            }
         }
         let p = &self.privacy;
         out.push(format!(
@@ -172,12 +180,23 @@ impl AiConfig {
                         (it.next(), it.next(), it.next(), it.next())
                     {
                         if preset(id).is_some() {
+                            let workspace = c.conf(id).map(|x| x.workspace).unwrap_or_default();
                             c.set_conf(ProviderConf {
                                 id: id.into(),
                                 url: url.into(),
                                 model: model.into(),
                                 tools: t == "1",
+                                workspace,
                             });
+                        }
+                    }
+                }
+                // A line of its own, so that 0.19.0 reads the ai_conf lines as before.
+                "ai_workspace" => {
+                    if let Some((id, ws)) = v.split_once('|') {
+                        if let Some(mut pc) = c.conf(id) {
+                            pc.workspace = ws.trim().into();
+                            c.set_conf(pc);
                         }
                     }
                 }
@@ -275,7 +294,11 @@ mod tests {
             url: "http://localhost:11434/v1".into(),
             model: "qwen3:8b".into(),
             tools: false,
+            workspace: String::new(),
         });
+        let mut a = ProviderConf::from_preset(preset("anthropic").unwrap());
+        a.workspace = "wrkspc_test".into();
+        c.set_conf(a);
         c.asked.push("anthropic".into());
         c.remember("find all errors");
         c.remember("multi\nline");
@@ -285,6 +308,10 @@ mod tests {
         let p = back.provider().unwrap();
         assert_eq!(p.model, "qwen3:8b");
         assert!(p.key.is_none());
+        assert!(c
+            .to_lines()
+            .contains(&"ai_workspace=anthropic|wrkspc_test".to_string()));
+        assert_eq!(back.conf("anthropic").unwrap().workspace, "wrkspc_test");
         // Unknown providers and odd values are ignored.
         let odd = AiConfig::from_lines(&[
             "ai_conf=nope|1|m|u".into(),

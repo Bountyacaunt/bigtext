@@ -247,6 +247,14 @@ impl BigTextApp {
                                 ui.end_row();
                             }
                         }
+                        if p.protocol == bigtext::ai::Protocol::Anthropic {
+                            ui.label(tr("Workspace ID"));
+                            changed |= ui
+                                .add(egui::TextEdit::singleline(&mut c.workspace).desired_width(300.0).hint_text(tr("only for an organization key")))
+                                .on_hover_text(tr("Needed only when the API key is not scoped to a workspace: the workspace's ID from the Console (Settings → Workspaces). Empty: ANTHROPIC_WORKSPACE_ID, if it is set."))
+                                .changed();
+                            ui.end_row();
+                        }
                         let local = bigtext::ai::http::is_local(&c.url);
                         ui.label("");
                         ui.label(egui::RichText::new(if local {

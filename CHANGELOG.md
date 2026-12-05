@@ -3,6 +3,16 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Fixed
+
+- **An Anthropic API key of the organization** (not scoped to a workspace) no longer fails with
+  HTTP 400 asking for the `anthropic-workspace-id` header: **AI → AI settings…** has a
+  **Workspace ID** field for Anthropic, sent with every request and with the model list (empty:
+  `ANTHROPIC_WORKSPACE_ID`, if it is set), and `bigtext-cli ask` takes `--workspace ID`. The
+  error now says where to enter it.
+
 ## 0.19.0 — 2026-12-05
 
 ### Added

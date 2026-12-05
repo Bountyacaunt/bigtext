@@ -72,7 +72,8 @@ command's part.
 `-r DIR --names '*.log;*.gz'`, printing `file:` before each line (count: per file and a total),
 or `--out-dir DIR` for one output per input; compressed inputs are unpacked on the way.
 `ask` uses the provider set up in the app (or `--provider ID --model M --url URL`, the key from
-the provider's environment variable such as `ANTHROPIC_API_KEY`, or the keychain): the model plans
+the provider's environment variable such as `ANTHROPIC_API_KEY`, or the keychain; `--workspace ID`
+or `ANTHROPIC_WORKSPACE_ID` for an Anthropic organization key not scoped to a workspace): the model plans
 BigText's steps, which run on your computer, and gets only the file's profile and the steps'
 short results. It prints each step on stderr and the answer on stdout, never changes the file,
 and `--plan` prints the first step planned without running it.

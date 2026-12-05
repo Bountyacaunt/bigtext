@@ -562,7 +562,7 @@ keyboard shortcuts.
   lines with two lines of context each and write a Markdown report (what happened and when, the
   evidence with line numbers, the likely cause, what to check next); **Copy** and **Open in a
   new tab** under an answer keep it. For scripts, `bigtext-cli ask FILE QUESTION` asks the
-  provider set up in the app (or one given with `--provider`, `--model`, `--url`), runs the steps
+  provider set up in the app (or one given with `--provider`, `--model`, `--url`, `--workspace`), runs the steps
   (never one that changes the file), prints each on stderr and the answer on stdout, or with
   `--json` the answer, the steps with their counts and lines and the tokens; `--plan` prints the
   first step planned without running it. A question may take up to 8 steps (an
@@ -575,7 +575,9 @@ keyboard shortcuts.
   (Ollama, LM Studio, llama.cpp, vLLM). The address and model are editable and the model list
   comes from the provider; **Test connection** checks the key and whether the model calls
   tools; without tool calling the model plans one step as JSON, which small local models manage
-  more often. Answers stream and can be stopped; busy providers are retried after
+  more often. An Anthropic API key of the organization, not scoped to a workspace, needs the
+  workspace's ID (**Workspace ID**, or `ANTHROPIC_WORKSPACE_ID`), sent as the
+  `anthropic-workspace-id` header. Answers stream and can be stopped; busy providers are retried after
   `retry-after`. Keys: the provider's environment variable (`ANTHROPIC_API_KEY`,
   `OPENAI_API_KEY`, … or `BIGTEXT_AI_KEY`), else the system keychain (Windows Credential
   Manager, the macOS keychain, the Secret Service on Linux via `secret-tool`), else (portable

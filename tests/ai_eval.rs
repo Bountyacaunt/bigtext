@@ -767,6 +767,7 @@ fn cases_are_right() {
         url: server.url.clone(),
         model: "oracle".into(),
         key: None,
+        workspace: String::new(),
     };
     let cfg = Config::default();
     for case in &cases {

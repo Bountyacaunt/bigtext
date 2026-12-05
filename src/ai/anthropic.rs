@@ -11,10 +11,14 @@ use crate::jobs::CancelToken;
 /// The API version BigText speaks.
 pub const VERSION: &str = "2026-10-21";
 
-fn headers(key: Option<&str>) -> Vec<(&'static str, String)> {
+fn headers(key: Option<&str>, workspace: Option<&str>) -> Vec<(&'static str, String)> {
     let mut h = vec![("anthropic-version", VERSION.to_string())];
     if let Some(k) = key {
         h.push(("x-api-key", k.to_string()));
+    }
+    // An organization key that is not scoped to a workspace names one in every request.
+    if let Some(w) = workspace {
+        h.push(("anthropic-workspace-id", w.to_string()));
     }
     h
 }
@@ -124,12 +128,13 @@ fn about_extras(message: &str) -> bool {
 pub fn send(
     base: &str,
     key: Option<&str>,
+    workspace: Option<&str>,
     req: &Request,
     cancel: &CancelToken,
     on_event: &mut dyn FnMut(Event),
 ) -> Result<Reply, AiError> {
     let url = format!("{base}/messages");
-    let h = headers(key);
+    let h = headers(key, workspace);
     let (mut extras, mut no_thinking) = (true, false);
     loop {
         let b = serde_json::to_vec(&body(req, extras, no_thinking)).unwrap_or_default();
@@ -376,8 +381,16 @@ fn parse_whole(text: &str) -> Result<Reply, AiError> {
     })
 }
 
-pub fn models(base: &str, key: Option<&str>) -> Result<Vec<String>, AiError> {
-    let text = http::get(&format!("{base}/models?limit=1000"), &headers(key), key)?;
+pub fn models(
+    base: &str,
+    key: Option<&str>,
+    workspace: Option<&str>,
+) -> Result<Vec<String>, AiError> {
+    let text = http::get(
+        &format!("{base}/models?limit=1000"),
+        &headers(key, workspace),
+        key,
+    )?;
     super::openai::model_ids(&text)
 }
 
@@ -465,6 +478,7 @@ mod tests {
         let r = send(
             &server.url,
             Some("sk-ant-test"),
+            None,
             &req,
             &CancelToken::new(),
             &mut |e| seen.push(format!("{e:?}")),
@@ -483,6 +497,42 @@ mod tests {
         assert_eq!(reqs[0].path, "/messages");
         assert_eq!(reqs[0].header("x-api-key"), Some("sk-ant-test"));
         assert_eq!(reqs[0].header("anthropic-version"), Some(VERSION));
+        assert_eq!(reqs[0].header("anthropic-workspace-id"), None);
+    }
+
+    #[test]
+    fn an_organization_key_names_its_workspace() {
+        let server = FakeServer::start(vec![
+            FakeReply::anthropic_text("ok"),
+            FakeReply::json(r#"{"data":[{"id":"claude-opus-5-5"}]}"#),
+        ])
+        .unwrap();
+        let msgs = [Message::user("hi")];
+        let req = Request {
+            model: "m",
+            system: "",
+            messages: &msgs,
+            tools: &[],
+            max_tokens: 100,
+            json: None,
+            effort: None,
+        };
+        send(
+            &server.url,
+            Some("k"),
+            Some("wrkspc_test"),
+            &req,
+            &CancelToken::new(),
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(
+            models(&server.url, Some("k"), Some("wrkspc_test")).unwrap(),
+            vec!["claude-opus-5-5"]
+        );
+        for r in server.requests() {
+            assert_eq!(r.header("anthropic-workspace-id"), Some("wrkspc_test"));
+        }
     }
 
     #[test]
@@ -505,6 +555,7 @@ mod tests {
         let r = send(
             &server.url,
             Some("k"),
+            None,
             &req,
             &CancelToken::new(),
             &mut |_| {},
@@ -537,6 +588,7 @@ mod tests {
         let e = send(
             &server.url,
             Some("k"),
+            None,
             &req,
             &CancelToken::new(),
             &mut |_| {},

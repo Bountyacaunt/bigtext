@@ -201,6 +201,9 @@ pub struct Provider {
     pub url: String,
     pub model: String,
     pub key: Option<String>,
+    /// The workspace an Anthropic organization key works in (empty: none, or
+    /// ANTHROPIC_WORKSPACE_ID); see [`Provider::workspace`].
+    pub workspace: String,
 }
 
 impl std::fmt::Debug for Provider {
@@ -212,6 +215,7 @@ impl std::fmt::Debug for Provider {
             .field("url", &self.url)
             .field("model", &self.model)
             .field("key", &self.key.as_ref().map(|_| "…"))
+            .field("workspace", &self.workspace)
             .finish()
     }
 }
@@ -224,6 +228,7 @@ impl Provider {
             url: p.url.into(),
             model: p.model.into(),
             key: None,
+            workspace: String::new(),
         }
     }
 
@@ -239,6 +244,19 @@ impl Provider {
 
     fn key(&self) -> Option<&str> {
         self.key.as_deref().map(str::trim).filter(|k| !k.is_empty())
+    }
+
+    /// The workspace to name in each request, for an Anthropic API key that belongs to the
+    /// organization rather than to one workspace (Anthropic answers 400 without it): the one set
+    /// up, else ANTHROPIC_WORKSPACE_ID, as Anthropic's own tools read it.
+    pub fn workspace(&self) -> Option<String> {
+        if self.protocol != Protocol::Anthropic {
+            return None;
+        }
+        workspace_or(
+            &self.workspace,
+            std::env::var("ANTHROPIC_WORKSPACE_ID").ok(),
+        )
     }
 
     /// Why requests cannot be sent yet, if they cannot.
@@ -274,8 +292,16 @@ impl Provider {
         if req.model.is_empty() {
             req.model = self.model.trim();
         }
+        let workspace = self.workspace();
         http::with_retries(cancel, || match self.protocol {
-            Protocol::Anthropic => anthropic::send(self.base(), self.key(), &req, cancel, on_event),
+            Protocol::Anthropic => anthropic::send(
+                self.base(),
+                self.key(),
+                workspace.as_deref(),
+                &req,
+                cancel,
+                on_event,
+            ),
             Protocol::OpenAi => openai::send(self.base(), self.key(), &req, cancel, on_event),
         })
     }
@@ -286,15 +312,40 @@ impl Provider {
             return Err(AiError::Setup("Enter the provider's address.".into()));
         }
         match self.protocol {
-            Protocol::Anthropic => anthropic::models(self.base(), self.key()),
+            Protocol::Anthropic => {
+                anthropic::models(self.base(), self.key(), self.workspace().as_deref())
+            }
             Protocol::OpenAi => openai::models(self.base(), self.key()),
         }
     }
 }
 
+/// `set` when it is not blank, else `env` when that is not.
+fn workspace_or(set: &str, env: Option<String>) -> Option<String> {
+    let set = set.trim();
+    if !set.is_empty() {
+        return Some(set.to_string());
+    }
+    env.map(|w| w.trim().to_string()).filter(|w| !w.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_workspace_set_up_wins_over_the_environment() {
+        assert_eq!(workspace_or(" w1 ", Some("w2".into())), Some("w1".into()));
+        assert_eq!(workspace_or("", Some(" w2 ".into())), Some("w2".into()));
+        assert_eq!(workspace_or(" ", Some(" ".into())), None);
+        assert_eq!(workspace_or("", None), None);
+        let mut o = Provider::from_preset(preset("ollama").unwrap());
+        o.workspace = "w1".into();
+        assert_eq!(o.workspace(), None);
+        let mut a = Provider::from_preset(preset("anthropic").unwrap());
+        a.workspace = "w1".into();
+        assert_eq!(a.workspace(), Some("w1".into()));
+    }
 
     #[test]
     fn presets_are_unique_and_complete() {

@@ -214,7 +214,7 @@ COMMAND --help (or -h) prints only that command's part of this help;
         for validate).
 
   ask FILE QUESTION... [--plan] [--json] [--provider ID] [--model M]
-          [--url URL] [--steps N] [--settings FILE]
+          [--url URL] [--workspace ID] [--steps N] [--settings FILE]
         Asks the AI provider set up in the app (AI -> AI settings) about the
         file, as Ask BigText does: the model plans BigText's steps, which run
         here, and gets only the file's profile and the steps' short results
@@ -224,7 +224,9 @@ COMMAND --help (or -h) prints only that command's part of this help;
         changes the file. --provider anthropic|openai|ollama|… and --model,
         --url override the settings; the key comes from the provider's
         environment variable (ANTHROPIC_API_KEY, …, BIGTEXT_AI_KEY) or the
-        system keychain. Exit code 2 when the provider fails.
+        system keychain. --workspace names the workspace for an Anthropic
+        organization key that is not scoped to one (or ANTHROPIC_WORKSPACE_ID).
+        Exit code 2 when the provider fails.
 
 -o OUT ending in .gz, .zst, .xz or .bz2 is written compressed.
 
@@ -1780,7 +1782,14 @@ fn cmd_ask(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res<i32
     let a = Args::parse(
         args,
         &["--json", "--plan"],
-        &["--provider", "--model", "--url", "--steps", "--settings"],
+        &[
+            "--provider",
+            "--model",
+            "--url",
+            "--workspace",
+            "--steps",
+            "--settings",
+        ],
     )?;
     let Some((file, words)) = a.rest.split_first() else {
         return fail("ask needs a FILE and a question");
@@ -1817,6 +1826,9 @@ fn cmd_ask(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res<i32
     }
     if let Some(u) = a.opt(&["--url"]) {
         p.url = u.to_string();
+    }
+    if let Some(w) = a.opt(&["--workspace"]) {
+        p.workspace = w.to_string();
     }
     let preset = crate::ai::preset(&p.id).ok_or_else(|| Fail("unknown provider".into()))?;
     let store = crate::ai::keys::KeyStore::for_this_copy();

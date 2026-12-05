@@ -440,6 +440,7 @@ mod tests {
             url: server.url.clone(),
             model: "fake".into(),
             key: None,
+            workspace: String::new(),
         }
     }
 

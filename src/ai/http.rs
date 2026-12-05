@@ -55,11 +55,16 @@ impl AiError {
                     529 => "The provider is overloaded",
                     _ => "The provider answered with an error",
                 };
-                if message.is_empty() {
+                let mut t = if message.is_empty() {
                     format!("{what} (HTTP {code}).")
                 } else {
                     format!("{what} (HTTP {code}): {message}")
+                };
+                // An Anthropic organization key that is not scoped to a workspace.
+                if *code == 400 && message.contains("anthropic-workspace-id") {
+                    t.push_str(" In BigText: enter the workspace's ID under AI → AI settings → Workspace ID (bigtext-cli ask --workspace ID), or set ANTHROPIC_WORKSPACE_ID.");
                 }
+                t
             }
             AiError::Protocol(e) => format!("Unexpected answer from the provider: {e}"),
             AiError::Setup(e) => e.clone(),
@@ -418,6 +423,12 @@ mod tests {
             retry_after: None,
         };
         assert!(e.user_text().contains("did not accept the key"));
+        let ws = AiError::Status {
+            code: 400,
+            message: "This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header with the ID of the workspace to use.".into(),
+            retry_after: None,
+        };
+        assert!(ws.user_text().contains("AI → AI settings → Workspace ID"));
         assert!(!e.retryable());
         assert!(AiError::Status {
             code: 529,
