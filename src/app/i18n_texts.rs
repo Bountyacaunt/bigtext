@@ -512,7 +512,8 @@ pub static TEXTS: &[[&str; 3]] = &[
     // Matching brackets.
     ["Go to matching bracket", "Перейти к парной скобке", "Juft qavsga o'tish"],
     ["No matching bracket", "Нет парной скобки", "Juft qavs topilmadi"],
-    ["Show whitespace and line breaks", "Показывать пробелы и переводы строк", "Bo'shliqlar va satr oxirlarini ko'rsatish"],
+    ["Show spaces and tabs", "Показывать пробелы и табуляцию", "Bo'shliqlar va tablarni ko'rsatish"],
+    ["Show line breaks and end of file", "Показывать переводы строк и конец файла", "Qator uzilishlari va fayl oxirini ko'rsatish"],
     // JSON structure and JSON Lines.
     ["JSON structure", "Структура JSON", "JSON tuzilmasi"],
     ["Open JSON Lines as table", "Открыть JSON Lines как таблицу", "JSON Lines ni jadval sifatida ochish"],

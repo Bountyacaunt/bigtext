@@ -269,6 +269,8 @@ pub struct Settings {
     /// View → Show whitespace and line breaks, in text and in code (off: indent guides only).
     pub show_ws: bool,
     pub show_ws_code: bool,
+    /// View → Show line breaks and end of file.
+    pub show_breaks: bool,
     /// View → Theme → Code colours.
     pub code_theme: theme::CodeTheme,
     /// Filter view: lines shown before and after each match, and whole log entries.
@@ -869,6 +871,7 @@ impl BigTextApp {
                 saved: Vec::new(),
                 show_ws: false,
                 show_ws_code: false,
+                show_breaks: false,
                 code_theme: Default::default(),
                 filter_context: 0,
                 filter_entries: false,
@@ -1031,6 +1034,9 @@ impl BigTextApp {
             app.ai.cfg = ai_settings::AiConfig::from_lines(&state.ai);
             app.settings.show_ws = state.show_ws.unwrap_or(false);
             app.settings.show_ws_code = state.show_ws_code.unwrap_or(false);
+            // Line breaks were shown with the whitespace of other text before they had their own
+            // switch.
+            app.settings.show_breaks = state.show_breaks.unwrap_or(app.settings.show_ws);
             if let Some(root) = state.folder.take() {
                 app.restore_folder(
                     root,
@@ -2890,6 +2896,7 @@ impl eframe::App for BigTextApp {
         let show_ws = text_view::ShowWs {
             text: self.settings.show_ws,
             code: self.settings.show_ws_code,
+            breaks: self.settings.show_breaks,
         };
         let show_gutter = self.settings.show_gutter;
         let column_ruler = self.settings.column_ruler;

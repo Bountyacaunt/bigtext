@@ -348,6 +348,7 @@ fn assert_same(a: &Persisted, b: &Persisted) {
         saved,
         show_ws,
         show_ws_code,
+        show_breaks,
         code_theme,
         pinned,
         filter_ctx,
