@@ -27,8 +27,10 @@ bash "$here/metainfo.sh" "$app/usr/share/metainfo/io.github.erkinbek.bigtext.app
 # libxkbcommon (the two share private structures and must be one version) and libxcb-xkb, which
 # it needs. libX11, libxcb, libGL and libwayland every desktop has; AppImages leave those to
 # the system.
+# awk reads to the end: leaving early would kill ldconfig with SIGPIPE, and pipefail then stops
+# the script (exit 141) whenever ldconfig had not written everything yet (the v0.19.0 build).
 for lib in libxkbcommon.so.0 libxkbcommon-x11.so.0 libxcb-xkb.so.1; do
-  src="$(ldconfig -p | awk -v n="$lib" '$1 == n && /x86-64/ { print $NF; exit }')"
+  src="$(ldconfig -p | awk -v n="$lib" '$1 == n && /x86-64/ && f == "" { f = $NF } END { print f }')"
   [ -n "$src" ] || { echo "build-appimage.sh: $lib is not installed (libxkbcommon-x11-0)" >&2; exit 1; }
   install -Dm644 "$(readlink -f "$src")" "$app/usr/lib/$lib"
   patchelf --set-rpath '$ORIGIN' "$app/usr/lib/$lib"
