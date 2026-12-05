@@ -286,6 +286,8 @@ pub struct Settings {
     pub wrap_column: Option<u16>,
     /// View → Ruler at column.
     pub ruler: Option<u16>,
+    /// View → Column ruler: a scale of columns above the text.
+    pub column_ruler: bool,
     /// The JSON path at the caret in the status bar.
     pub json_crumb: bool,
     /// Edit → External tools.
@@ -876,6 +878,7 @@ impl BigTextApp {
                 show_gutter: true,
                 wrap_column: None,
                 ruler: None,
+                column_ruler: false,
                 json_crumb: true,
                 tools: Vec::new(),
             },
@@ -1005,6 +1008,7 @@ impl BigTextApp {
             app.settings.show_gutter = state.gutter.unwrap_or(true);
             app.settings.wrap_column = state.wrap_column.flatten();
             app.settings.ruler = state.ruler.flatten();
+            app.settings.column_ruler = state.column_ruler.unwrap_or(false);
             app.settings.json_crumb = state.json_crumb.unwrap_or(true);
             if let Some(l) = &state.log_sources {
                 app.log_sources.set_line(l);
@@ -2888,6 +2892,7 @@ impl eframe::App for BigTextApp {
             code: self.settings.show_ws_code,
         };
         let show_gutter = self.settings.show_gutter;
+        let column_ruler = self.settings.column_ruler;
         let (wrap_column, ruler) = (
             self.settings.wrap_column.map(usize::from),
             self.settings.ruler.map(usize::from),
@@ -2920,6 +2925,7 @@ impl eframe::App for BigTextApp {
                         pane: 0,
                         show_ws,
                         show_gutter,
+                        column_ruler,
                         wrap_column,
                         ruler,
                         diff: None,
@@ -2965,6 +2971,7 @@ impl eframe::App for BigTextApp {
                                 pane: 0,
                                 show_ws,
                                 show_gutter,
+                                column_ruler,
                                 wrap_column,
                                 ruler,
                                 diff: None,
@@ -2981,6 +2988,7 @@ impl eframe::App for BigTextApp {
                                 pane: 0,
                                 show_ws,
                                 show_gutter,
+                                column_ruler,
                                 wrap_column,
                                 ruler,
                                 diff: None,
@@ -3014,6 +3022,7 @@ impl eframe::App for BigTextApp {
                                     pane: 0,
                                     show_ws,
                                     show_gutter,
+                                    column_ruler,
                                     wrap_column,
                                     ruler,
                                     diff: None,
@@ -3031,6 +3040,7 @@ impl eframe::App for BigTextApp {
                                     pane: 1,
                                     show_ws,
                                     show_gutter,
+                                    column_ruler,
                                     wrap_column,
                                     ruler,
                                     diff: None,

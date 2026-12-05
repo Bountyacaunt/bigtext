@@ -1012,6 +1012,7 @@ pub static PT: &[(&str, &str)] = &[
     ("No lines between these times.", "Nenhuma linha entre esses horários."),
     ("The document has no timestamps to go by.", "O documento não tem carimbos de data/hora em que se basear."),
     ("Line numbers", "Números de linha"),
+    ("Column ruler", "Régua de colunas"),
     ("Between times", "Entre horários"),
     ("To (inclusive)", "Até (inclusive)"),
     ("The log's lines in time order are found by binary search; an empty field means its start or end.", "As linhas do log em ordem cronológica são encontradas por busca binária; um campo vazio significa o início ou o fim."),

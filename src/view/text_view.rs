@@ -55,6 +55,8 @@ pub struct ViewEnv<'a> {
     pub wrap_column: Option<usize>,
     /// View → Ruler at column.
     pub ruler: Option<usize>,
+    /// View → Column ruler: a scale of columns above the text.
+    pub column_ruler: bool,
     /// The lines a comparison marks in this pane (side by side).
     pub diff: Option<DiffOverlay<'a>>,
 }
@@ -111,6 +113,83 @@ struct Loose {
     text: String,
     /// How far it advances as egui draws it.
     adv: f32,
+}
+
+/// View → Column ruler: a band above the text with a tick on the left edge of every column, a
+/// longer one every 5 and a number every 10 (counted from 0, as the ticks), and a block on the
+/// cell after the caret. It is laid out from the text's cells, so tabs, wide characters and
+/// wrapped rows read as they show.
+struct RulerScale {
+    height: f32,
+    font: FontId,
+    /// The width of a digit in `font`.
+    digit: f32,
+}
+
+impl RulerScale {
+    fn new(ui: &Ui, text_font: &FontId) -> RulerScale {
+        let font = FontId::monospace((text_font.size * 0.6).max(6.0));
+        let (digit, label_h) = ui
+            .ctx()
+            .fonts_mut(|f| (f.glyph_width(&font, '0'), f.row_height(&font)));
+        RulerScale {
+            height: (label_h + 4.0).round(),
+            font,
+            digit,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn paint(
+        &self,
+        painter: &egui::Painter,
+        band: Rect,
+        text_x: egui::Rangef,
+        cells: Range<u32>,
+        x_of: &dyn Fn(u32) -> f32,
+        cw: f32,
+        caret_cell: Option<u32>,
+        look: &Look,
+    ) {
+        painter.rect_filled(band, 0.0, look.gutter);
+        let base = band.bottom() - 1.0;
+        painter.hline(
+            band.x_range(),
+            painter.round_to_pixel_center(base + 0.5),
+            egui::Stroke::new(1.0, look.line_no.gamma_multiply(0.6)),
+        );
+        let p = painter.with_clip_rect(Rect::from_x_y_ranges(text_x, band.y_range()));
+        let tick = egui::Stroke::new(1.0, look.line_no);
+        let h = base - band.top();
+        // A number reaches left of its tick, so ticks just before the band are drawn too.
+        for c in cells.start.saturating_sub(3)..cells.end + 1 {
+            let x = p.round_to_pixel_center(x_of(c));
+            let len = match (c % 10, c % 5) {
+                (0, _) => h,
+                (_, 0) => (h * 0.5).round(),
+                _ => (h * 0.25).round().max(2.0),
+            };
+            p.vline(x, (base - len)..=base, tick);
+            if c % 10 == 0 && c > 0 {
+                // The last digit stands over column `c`, the others to the left of the tick.
+                p.text(
+                    pos2(x + self.digit + 0.5, band.top()),
+                    Align2::RIGHT_TOP,
+                    c.to_string(),
+                    self.font.clone(),
+                    look.line_no,
+                );
+            }
+        }
+        if let Some(c) = caret_cell {
+            let x = x_of(c);
+            p.rect_filled(
+                Rect::from_min_max(pos2(x + 1.0, base - (h * 0.45).round()), pos2(x + cw, base)),
+                0.0,
+                look.line_no_active,
+            );
+        }
+    }
 }
 
 /// Rows of code are this much taller than the font's line, as in code editors.
@@ -312,8 +391,10 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
     if !show_h {
         doc.view.scroll_x = 0.0;
     }
+    let scale = env.column_ruler.then(|| RulerScale::new(ui, &font));
+    let ruler_h = scale.as_ref().map_or(0.0, |s| s.height);
     let text_rect = Rect::from_min_max(
-        pos2(full.left() + gutter_w + GUTTER_GAP, full.top()),
+        pos2(full.left() + gutter_w + GUTTER_GAP, full.top() + ruler_h),
         pos2(
             full.right() - SCROLLBAR,
             full.bottom() - if show_h { SCROLLBAR } else { 0.0 },
@@ -512,6 +593,8 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
     let mut advances: HashMap<String, f32> = HashMap::new();
     // Where the caret was drawn, for the input method's window.
     let mut caret_rect: Option<Rect> = None;
+    // The cell after the caret, for the column ruler.
+    let mut caret_cell: Option<u32> = None;
     for (i, row) in rows.iter().enumerate() {
         let y = text_rect.top() + i as f32 * m.rh;
         if y > text_rect.bottom() {
@@ -863,6 +946,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             );
         }
         if row_has_caret {
+            caret_cell = Some(cell_for(caret));
             let mut x = x_of(cell_for(caret));
             let preedit = &doc.view.preedit;
             if focused && active_pane && !preedit.text.is_empty() {
@@ -1089,6 +1173,19 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
                 egui::Stroke::new(1.0, weak.gamma_multiply(0.45)),
             );
         }
+    }
+    if let Some(s) = &scale {
+        let band = Rect::from_min_max(full.min, pos2(text_rect.right(), text_rect.top()));
+        s.paint(
+            &painter,
+            band,
+            text_rect.x_range(),
+            first_cell..first_cell + vis_cells,
+            &x_of,
+            m.cw,
+            caret_cell,
+            &look,
+        );
     }
     if focused && doc.is_ready() {
         // The input method puts its candidate window next to the caret (kept in the text area).
