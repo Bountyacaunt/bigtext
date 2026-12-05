@@ -488,7 +488,13 @@ pub(super) fn parse(text: &str) -> Persisted {
             "toolbar" => p.toolbar = Some(v == "1"),
             "csv_bar" => p.csv_bar = Some(v == "1"),
             // One ASCII character; empty: none chosen.
-            "custom_delim" => p.custom_delim = Some(v.bytes().next().filter(|b| b.is_ascii())),
+            "custom_delim" => {
+                p.custom_delim = Some(
+                    v.bytes()
+                        .next()
+                        .filter(|&b| super::toolbar::valid_delim(b.into())),
+                )
+            }
             "json_crumb" => p.json_crumb = Some(v == "1"),
             "log_sources" => p.log_sources = Some(v.to_string()),
             "alert_options" => p.alert_options = Some(v.to_string()),
@@ -583,7 +589,7 @@ pub(super) fn serialize(p: &Persisted) -> String {
     }
     if let Some(c) = p.custom_delim {
         let c = c
-            .filter(|c| c.is_ascii() && !c.is_ascii_control())
+            .filter(|&c| super::toolbar::valid_delim(c.into()))
             .map(char::from);
         s.push_str(&format!(
             "custom_delim={}\n",

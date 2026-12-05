@@ -101,7 +101,7 @@ impl BigTextApp {
             match *item {
                 Gap => gap(ui),
                 Button(cmd, glyph) => {
-                    if self.icon_button(ui, cmd, glyph) {
+                    if self.cmd_tool(ui, cmd, glyph) {
                         run = Some(cmd);
                     }
                 }
@@ -111,7 +111,7 @@ impl BigTextApp {
             ui.menu_button("»", |ui| {
                 for item in &items[fit..] {
                     if let Button(cmd, glyph) = *item {
-                        let on = BigTextApp::is_toggle(cmd) && self.is_on(cmd);
+                        let on = self.is_on(cmd);
                         let b =
                             egui::Button::new(format!("{glyph}  {}", tr(cmd.label()))).selected(on);
                         if ui.add_enabled(self.button_enabled(cmd), b).clicked() {
@@ -133,11 +133,6 @@ impl BigTextApp {
         }
     }
 
-    fn icon_button(&self, ui: &mut Ui, cmd: Cmd, glyph: &str) -> bool {
-        let on = BigTextApp::is_toggle(cmd) && self.is_on(cmd);
-        tool(ui, glyph, &self.tip(cmd), self.button_enabled(cmd), on)
-    }
-
     /// A command's name with its key, as in the menu.
     fn tip(&self, cmd: Cmd) -> String {
         match self.keymap.get(cmd) {
@@ -149,7 +144,7 @@ impl BigTextApp {
     pub(super) fn csv_bar_visible(&self) -> bool {
         self.docs
             .get(self.active)
-            .is_some_and(|d| d.table || (self.settings.csv_bar && !d.hex))
+            .is_some_and(|d| !d.hex && (d.table || self.settings.csv_bar))
     }
 
     /// View → CSV toolbar: how the document splits into columns, and the table's tools.
@@ -162,7 +157,8 @@ impl BigTextApp {
             let Some(d) = self.docs.get_mut(self.active) else {
                 return;
             };
-            let table = d.table;
+            // Hex view goes before the table (Cmd::HexView leaves `table` as it was).
+            let table = d.table && !d.hex;
             let delim = d.table_state.dialect.map(|x| x.delim);
             let editable = d.editable();
             if tool(
@@ -314,8 +310,13 @@ impl BigTextApp {
     }
 
     fn cmd_tool(&self, ui: &mut Ui, cmd: Cmd, glyph: &str) -> bool {
-        let on = BigTextApp::is_toggle(cmd) && self.is_on(cmd);
-        tool(ui, glyph, &self.tip(cmd), self.enabled(cmd), on)
+        tool(
+            ui,
+            glyph,
+            &self.tip(cmd),
+            self.button_enabled(cmd),
+            self.is_on(cmd),
+        )
     }
 }
 
@@ -339,13 +340,13 @@ fn custom_delim(
     let field = |ui: &mut Ui, chosen: &mut Option<u8>| {
         ui.label(tr("Delimiter character"));
         let mut s: String = ui.data_mut(|m| m.get_temp(id)).unwrap_or_default();
-        let r = ui.add(
-            egui::TextEdit::singleline(&mut s)
-                .desired_width(40.0)
-                .char_limit(1),
-        );
+        let r = ui.add(egui::TextEdit::singleline(&mut s).desired_width(40.0));
         r.request_focus();
-        if let Some(c) = s.chars().next().filter(|c| valid_delim(*c)) {
+        // The last character typed replaces the one before, so the field needs no clearing.
+        if let Some(last) = s.chars().last() {
+            s = last.to_string();
+        }
+        if let Some(c) = s.chars().next().filter(|&c| valid_delim(c as u32)) {
             if r.changed() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 *chosen = Some(c as u8);
                 ui.close();
@@ -377,8 +378,9 @@ fn custom_delim(
 }
 
 /// A delimiter one can type and that is not a quote.
-fn valid_delim(c: char) -> bool {
-    c.is_ascii_graphic() && c != '"' && c != '\''
+/// A Custom delimiter: a character one can type that is not a quote.
+pub(super) fn valid_delim(c: u32) -> bool {
+    u8::try_from(c).is_ok_and(|b| b.is_ascii_graphic() && b != b'"' && b != b'\'')
 }
 
 fn with_column(tip: &'static str) -> String {

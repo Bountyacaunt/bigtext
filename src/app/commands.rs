@@ -1280,7 +1280,7 @@ impl BigTextApp {
         }
     }
 
-    pub(super) fn is_toggle(cmd: Cmd) -> bool {
+    fn is_toggle(cmd: Cmd) -> bool {
         matches!(
             cmd,
             Cmd::ReadOnly
