@@ -104,6 +104,10 @@ pub struct Persisted {
     pub column_ruler: Option<bool>,
     /// View → Toolbar.
     pub toolbar: Option<bool>,
+    /// View → CSV toolbar.
+    pub csv_bar: Option<bool>,
+    /// The CSV toolbar's Custom delimiter (`Some(None)`: not chosen).
+    pub custom_delim: Option<Option<u8>>,
     /// The JSON path at the caret in the status bar.
     pub json_crumb: Option<bool>,
     /// File → Open container or service log…: the server and the choices.
@@ -482,6 +486,9 @@ pub(super) fn parse(text: &str) -> Persisted {
             "ruler" => p.ruler = v.parse::<u16>().ok().map(|c| (c > 0).then_some(c)),
             "column_ruler" => p.column_ruler = Some(v == "1"),
             "toolbar" => p.toolbar = Some(v == "1"),
+            "csv_bar" => p.csv_bar = Some(v == "1"),
+            // One ASCII character; empty: none chosen.
+            "custom_delim" => p.custom_delim = Some(v.bytes().next().filter(|b| b.is_ascii())),
             "json_crumb" => p.json_crumb = Some(v == "1"),
             "log_sources" => p.log_sources = Some(v.to_string()),
             "alert_options" => p.alert_options = Some(v.to_string()),
@@ -570,6 +577,18 @@ pub(super) fn serialize(p: &Persisted) -> String {
     }
     if let Some(c) = p.toolbar {
         s.push_str(&format!("toolbar={}\n", b(c)));
+    }
+    if let Some(c) = p.csv_bar {
+        s.push_str(&format!("csv_bar={}\n", b(c)));
+    }
+    if let Some(c) = p.custom_delim {
+        let c = c
+            .filter(|c| c.is_ascii() && !c.is_ascii_control())
+            .map(char::from);
+        s.push_str(&format!(
+            "custom_delim={}\n",
+            c.map(String::from).unwrap_or_default()
+        ));
     }
     if let Some(j) = p.json_crumb {
         s.push_str(&format!("json_crumb={}\n", b(j)));
@@ -1168,6 +1187,8 @@ impl BigTextApp {
             ruler: Some(self.settings.ruler),
             column_ruler: Some(self.settings.column_ruler),
             toolbar: Some(self.settings.toolbar),
+            csv_bar: Some(self.settings.csv_bar),
+            custom_delim: Some(self.settings.custom_delim),
             json_crumb: Some(self.settings.json_crumb),
             log_sources: Some(self.log_sources.to_line()),
             alert_options: Some(self.alerts.options_line()),
@@ -2252,6 +2273,8 @@ mod tests {
             ruler: Some(None),
             column_ruler: Some(true),
             toolbar: Some(true),
+            csv_bar: Some(true),
+            custom_delim: Some(Some(b'~')),
             json_crumb: Some(false),
             log_sources: Some("deploy@web1|journal|docker|all|10000|60|1|0".into()),
             alert_options: Some("011".into()),

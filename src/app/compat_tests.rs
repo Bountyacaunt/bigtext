@@ -360,6 +360,8 @@ fn assert_same(a: &Persisted, b: &Persisted) {
         ruler,
         column_ruler,
         toolbar,
+        csv_bar,
+        custom_delim,
         json_crumb,
         log_sources,
         alert_options,

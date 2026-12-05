@@ -156,6 +156,13 @@ keyboard shortcuts.
   views, read-only, follow and the command palette. Toggles show pressed while on, Save is grey
   until there is an edit, and the buttons that do not fit the window go into a » menu. Edit →
   Cut, Copy and Paste are in the menu too.
+- **CSV toolbar** (always over a table; over text with View → CSV toolbar): Text, then Comma,
+  Semicolon, Tab, Pipe and Custom (your own character, chosen with ▾) split the document into
+  columns as a table without changing the file; Columns ▾ has the selected column's commands
+  (sort, statistics, chart, filters, group, pivot, compare, rename, move, export, delete) with
+  Show all hidden and Clear selection; buttons for checking rows, sorting by the selected
+  column, removing and counting duplicate lines, joining tables, exporting the selected columns
+  or the table as JSON / Markdown / Excel, line numbers, the column ruler, and the Header menu.
 - **Other**: line numbers, zoom (Ctrl+wheel), word wrap (off by default; View → Wrap at the window
   width or a column, View → Ruler at column), light/dark theme,
   read-only toggle (auto for read-only files), external change detection with Reload, and a
@@ -257,7 +264,7 @@ keyboard shortcuts.
   HTML uses it too. The high-contrast themes and colour-blind-safe colours keep their own.
 - **CSV / TSV table view**: `.csv` and `.tsv` files open as a table (View → Table view or
   Ctrl+T switches any file between table and text). The delimiter (comma, semicolon, tab, pipe)
-  is detected from the first records and can be changed in the toolbar; quoted fields follow
+  is detected from the first records and can be changed in the CSV toolbar; quoted fields follow
   RFC 4180, and a record whose quoted fields hold line breaks is one row (the gutter shows the
   line it starts on). A background pass (about 1 GB a second, one byte of memory per 64 KB)
   finds where such records start, so this works from any point of a huge file; until it has
@@ -429,8 +436,8 @@ keyboard shortcuts.
 - **Tables find their header**: Excel's `sep=;` line, comment and title lines before the table
   are skipped (and kept as they are by sorting and other rewrites), and a table of numbers is
   shown without a header row. A header with one field more or less than the rows (rows that end
-  with a delimiter, a column more or less) is still the header, not a title. The toolbar's
-  **Table…** menu sets the lines to skip and the quote (`"` or `'`).
+  with a delimiter, a column more or less) is still the header, not a title. The CSV toolbar's
+  **Header** menu switches the header row and sets the lines to skip and the quote (`"` or `'`).
 - **Freeze and hide columns** in tables (a header's right-click menu): frozen columns stay on the
   left while the rest scroll; hidden ones leave the view, not the file.
 - **Join tables** (File → Join tables…): the rows of one table with the matching rows of another,

@@ -51,6 +51,8 @@ fn shareable(p: &Persisted) -> Persisted {
         ruler: p.ruler,
         column_ruler: p.column_ruler,
         toolbar: p.toolbar,
+        csv_bar: p.csv_bar,
+        custom_delim: p.custom_delim,
         json_crumb: p.json_crumb,
         ..Default::default()
     }
@@ -115,6 +117,12 @@ impl BigTextApp {
         }
         if let Some(v) = p.toolbar {
             s.toolbar = v;
+        }
+        if let Some(v) = p.csv_bar {
+            s.csv_bar = v;
+        }
+        if let Some(v) = p.custom_delim {
+            s.custom_delim = v;
         }
         if let Some(v) = p.json_crumb {
             s.json_crumb = v;
