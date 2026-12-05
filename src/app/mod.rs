@@ -293,6 +293,10 @@ pub struct Settings {
     pub column_ruler: bool,
     /// View → Toolbar: a row of buttons under the menu.
     pub toolbar: bool,
+    /// View → CSV toolbar: delimiters and table tools, also over text (always over a table).
+    pub csv_bar: bool,
+    /// The CSV toolbar's Custom delimiter (`None`: not chosen yet).
+    pub custom_delim: Option<u8>,
     /// The JSON path at the caret in the status bar.
     pub json_crumb: bool,
     /// Edit → External tools.
@@ -886,6 +890,8 @@ impl BigTextApp {
                 ruler: None,
                 column_ruler: false,
                 toolbar: false,
+                csv_bar: false,
+                custom_delim: None,
                 json_crumb: true,
                 tools: Vec::new(),
             },
@@ -1017,6 +1023,8 @@ impl BigTextApp {
             app.settings.ruler = state.ruler.flatten();
             app.settings.column_ruler = state.column_ruler.unwrap_or(false);
             app.settings.toolbar = state.toolbar.unwrap_or(false);
+            app.settings.csv_bar = state.csv_bar.unwrap_or(false);
+            app.settings.custom_delim = state.custom_delim.flatten();
             app.settings.json_crumb = state.json_crumb.unwrap_or(true);
             if let Some(l) = &state.log_sources {
                 app.log_sources.set_line(l);
@@ -2728,6 +2736,9 @@ impl eframe::App for BigTextApp {
             egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
             if self.settings.toolbar {
                 egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
+            }
+            if self.csv_bar_visible() {
+                egui::Panel::top("csvbar").show(ui, |ui| self.csv_bar(ui));
             }
             // The status bar under everything, the side bar beside the tabs and the text.
             egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));

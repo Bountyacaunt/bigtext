@@ -9,13 +9,13 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use egui::{
-    pos2, vec2, Align, Align2, Color32, CursorIcon, Event, EventFilter, FontId, Key, Layout,
-    Painter, Rect, Sense, Stroke, Ui, UiBuilder,
+    pos2, vec2, Align2, Color32, CursorIcon, Event, EventFilter, FontId, Key, Painter, Rect, Sense,
+    Stroke, Ui,
 };
 
 use std::sync::{Arc, Mutex};
 
-use bigtext::csv::{self, Dialect, DELIMITERS};
+use bigtext::csv::{self, Dialect};
 use bigtext::csv_rows::{self, RecordIndex};
 use bigtext::jobs::CancelToken;
 use bigtext::text::rows::{self, Pending, Row};
@@ -27,7 +27,6 @@ use crate::app::document::Document;
 use crate::app::i18n::{tr, trf as tr_f};
 
 const SCROLLBAR: f32 = 14.0;
-const TOOLBAR_H: f32 = 30.0;
 /// Columns size themselves to their content up to this many characters; drag the border in
 /// the header for more.
 const MAX_AUTO_CHARS: usize = 40;
@@ -75,6 +74,10 @@ pub struct TableState {
     reveal_col: Option<usize>,
     /// The cell being edited in place.
     pub editing: Option<CellEdit>,
+    /// For the CSV toolbar, as of the last frame: how many columns, and the names of the
+    /// selected ones.
+    pub ncols: usize,
+    pub selected_names: Vec<String>,
 }
 
 /// A cell edited in place (Enter, or typing over it).
@@ -137,6 +140,8 @@ impl Default for TableState {
             cell_col: None,
             reveal_col: None,
             editing: None,
+            ncols: 0,
+            selected_names: Vec::new(),
         }
     }
 }
@@ -618,8 +623,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
     let codec = doc.buf.codec;
     let len = doc.buf.len();
 
-    let toolbar_rect = Rect::from_min_max(full.min, pos2(full.right(), full.top() + TOOLBAR_H));
-    let area = Rect::from_min_max(pos2(full.left(), toolbar_rect.bottom()), full.max);
+    let area = full;
     let (line_est, _) = doc.buf.line_count();
     let gutter_w = if env.show_gutter {
         text_view::digits(line_est).max(3) as f32 * cw + 16.0
@@ -846,13 +850,12 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
         .collect();
     st.selected.retain(|&c| c < ncols);
     let selected = st.selected.clone();
+    st.ncols = ncols;
+    st.selected_names = selected.iter().map(|&c| name(c)).collect();
 
-    // Toolbar (it may ask to delete the selected columns), and the Delete key.
-    ui.painter()
-        .rect_filled(toolbar_rect, 0.0, crate::app::theme::faint_fill(&visuals));
+    // The Delete key (the CSV toolbar's Columns menu deletes them too).
     let can_delete = !selected.is_empty() && selected.len() < ncols && doc.editable();
-    let request = toolbar(ui, doc, toolbar_rect, ncols, can_delete) || (delete_key && can_delete);
-    if request {
+    if delete_key && can_delete {
         let cols: Vec<usize> = selected.iter().copied().collect();
         let names = cols.iter().map(|&c| name(c)).collect();
         env.actions.push(TableAction::DeleteColumns { cols, names });
@@ -1226,7 +1229,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
 
 /// Right-click menu of a column header.
 #[allow(clippy::too_many_arguments)]
-fn column_menu(
+pub(crate) fn column_menu(
     ui: &mut Ui,
     actions: &mut Vec<TableAction>,
     col: usize,
@@ -1402,127 +1405,44 @@ fn paint_text(
     }
 }
 
-/// Delimiter, header switch, column selection. Returns true when "Delete columns" was clicked.
-fn toolbar(ui: &mut Ui, doc: &mut Document, rect: Rect, ncols: usize, can_delete: bool) -> bool {
-    let doc_id = doc.id;
-    let read_only = doc.read_only;
-    let mut delete = false;
-    let mut set_skip_later = None;
-    ui.scope_builder(
-        UiBuilder::new()
-            .max_rect(rect.shrink2(vec2(8.0, 3.0)))
-            .layout(Layout::left_to_right(Align::Center)),
-        |ui| {
-            let st = &mut doc.table_state;
-            let cur = st.dialect.unwrap_or(Dialect::new(b','));
-            ui.label(tr("Delimiter"));
-            egui::ComboBox::from_id_salt(("delimiter", doc_id))
-                .selected_text(tr(cur.name()))
-                .show_ui(ui, |ui| {
-                    for delim in DELIMITERS {
-                        if ui
-                            .selectable_label(cur.delim == delim, tr(Dialect::new(delim).name()))
-                            .clicked()
-                            && cur.delim != delim
-                        {
-                            st.set_delim(delim);
-                        }
-                    }
-                });
-            if ui
-                .checkbox(&mut st.header, tr("First row is header"))
-                .changed()
-            {
-                st.changed();
+/// The CSV toolbar's delimiter buttons: the table split at `delim`, the rest of the dialect
+/// guessed first when the file was not shown as a table yet.
+pub(crate) fn use_delim(doc: &mut Document, delim: u8) {
+    if doc.table_state.dialect.is_none() {
+        detect_dialect(doc);
+    }
+    if doc.table_state.dialect.map(|d| d.delim) != Some(delim) {
+        doc.table_state.set_delim(delim);
+    }
+}
+
+/// The CSV toolbar's Header menu: the header switch, the lines before the table and the quote.
+pub(crate) fn header_menu(ui: &mut Ui, doc: &mut Document) {
+    let st = &mut doc.table_state;
+    let cur = st.dialect.unwrap_or(Dialect::new(b','));
+    if ui
+        .checkbox(&mut st.header, tr("First row is header"))
+        .changed()
+    {
+        st.changed();
+    }
+    let mut skip = st.skip;
+    ui.horizontal(|ui| {
+        ui.label(tr("Skip lines before the table"));
+        ui.add(egui::DragValue::new(&mut skip).range(0..=1000));
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Quote"));
+        for (q, name) in [(b'"', "\""), (b'\'', "'")] {
+            if ui.selectable_label(cur.quote == q, name).clicked() && cur.quote != q {
+                st.dialect = Some(Dialect { quote: q, ..cur });
+                st.reset_columns();
             }
-            let mut skip = st.skip;
-            ui.menu_button(tr("Table…"), |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(tr("Skip lines before the table"));
-                    ui.add(egui::DragValue::new(&mut skip).range(0..=1000));
-                });
-                ui.horizontal(|ui| {
-                    ui.label(tr("Quote"));
-                    for (q, name) in [(b'"', "\""), (b'\'', "'")] {
-                        if ui.selectable_label(cur.quote == q, name).clicked() && cur.quote != q {
-                            st.dialect = Some(Dialect { quote: q, ..cur });
-                            st.reset_columns();
-                        }
-                    }
-                });
-            });
-            if skip != st.skip {
-                set_skip_later = Some(skip);
-            }
-            if !st.hidden.is_empty()
-                && ui
-                    .button(tr_f(
-                        "{n} hidden · Show all",
-                        &[("n", &st.hidden.len().to_string())],
-                    ))
-                    .on_hover_text(tr("Show the columns hidden from the view"))
-                    .clicked()
-            {
-                st.hidden.clear();
-            }
-            ui.separator();
-            if st.selected.is_empty() {
-                ui.weak(tr_f(
-                    "{n} columns · click a column header to select it",
-                    &[("n", &ncols.to_string())],
-                ));
-            } else {
-                let n = st.selected.len();
-                ui.label(tr_f(
-                    "{n} of {total} columns selected",
-                    &[("n", &n.to_string()), ("total", &ncols.to_string())],
-                ));
-                let label = tr(if n == 1 {
-                    "Delete column"
-                } else {
-                    "Delete columns"
-                });
-                let tip = tr(if read_only {
-                    "The document is read-only"
-                } else if n >= ncols {
-                    "Keep at least one column"
-                } else {
-                    "Delete the selected columns and their values from every row (Delete key)"
-                });
-                let button = egui::Button::new(
-                    egui::RichText::new(label).color(ui.visuals().error_fg_color),
-                );
-                if ui
-                    .add_enabled(can_delete, button)
-                    .on_hover_text(tip)
-                    .on_disabled_hover_text(tip)
-                    .clicked()
-                {
-                    delete = true;
-                }
-                if ui
-                    .button(tr("Clear selection"))
-                    .on_hover_text("Esc")
-                    .clicked()
-                {
-                    st.selected.clear();
-                }
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui
-                    .button(tr("Text view"))
-                    .on_hover_text(tr("Show the file as text (Ctrl+T)"))
-                    .clicked()
-                {
-                    doc.table = false;
-                }
-            });
-        },
-    );
-    if let Some(skip) = set_skip_later {
+        }
+    });
+    if skip != doc.table_state.skip {
         set_skip(doc, skip);
     }
-    delete
 }
 
 fn handle_wheel(ui: &mut Ui, doc: &mut Document, rh: f32, env: &mut TableEnv) {
