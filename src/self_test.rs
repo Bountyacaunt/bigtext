@@ -5179,6 +5179,60 @@ impl SelfTest {
             }),
         );
         s(
+            "CSV: Esc in the table drops the selected columns, then closes the find bar",
+            Box::new(|app, c| {
+                if c.first() {
+                    app.search.open = true;
+                    doc(app).table_state.selected.insert(1);
+                    c.key(Key::Escape, NONE);
+                    c.push(vec![], NONE);
+                    return Step::Wait;
+                }
+                let (open, selected) = (app.search.open, doc(app).table_state.selected.len());
+                let editing = doc(app).table_state.editing.is_some();
+                match c.mark {
+                    0 => {
+                        if !open || selected != 0 {
+                            app.search.open = true;
+                            return Step::Fail(format!(
+                                "first Esc: find bar open {open}, {selected} columns selected"
+                            ));
+                        }
+                        c.key(Key::Escape, NONE);
+                    }
+                    1 => {
+                        if open {
+                            app.search.open = true;
+                            return Step::Fail(
+                                "the second Esc in the table left the find bar open".into(),
+                            );
+                        }
+                        // The Esc that cancels a cell edit leaves the find bar open.
+                        app.search.open = true;
+                        let Some(ann) = text(app).find("Ann") else {
+                            return Step::Fail("no Ann".into());
+                        };
+                        doc(app).set_caret(ann as u64, false);
+                        c.key(Key::Enter, NONE);
+                    }
+                    2 => {
+                        if !editing {
+                            return Step::Fail("Enter did not open the cell".into());
+                        }
+                        c.key(Key::Escape, NONE);
+                    }
+                    _ => {
+                        let state = format!("editing {editing}, find bar open {open}");
+                        app.search.open = true;
+                        return check(!editing && open, format!("Esc in the cell editor: {state}"));
+                    }
+                }
+                c.mark += 1;
+                c.push(vec![], NONE);
+                Step::Wait
+            }),
+        );
+        s(
             "CSV: Enter edits a cell in place, typing replaces it, Escape cancels, Tab saves; each undoes",
             Box::new(|app, c| {
                 const EDITED: &str = "id;name;age;city\r\n1;Annie;30;Tashkent\r\n2;\"Bob; Jr\";41;Samarkand\r\n3;Cy;25;Bukhara\r\n";

@@ -163,6 +163,14 @@ impl BigTextApp {
 
     pub(crate) fn on_table_action(&mut self, a: TableAction) {
         match a {
+            // As in the text: Escape closes the find bar, then leaves zen mode.
+            TableAction::Escape => {
+                if self.search.open {
+                    self.search.open = false;
+                } else if self.settings.zen {
+                    self.settings.zen = false;
+                }
+            }
             TableAction::DeleteColumns { cols, names } => self.ask_delete_columns(cols, names),
             TableAction::Sort { col, desc } => {
                 let header = self

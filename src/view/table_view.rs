@@ -267,6 +267,9 @@ impl TableState {
 }
 
 pub enum TableAction {
+    /// Escape with nothing to drop in the table (no columns selected): the app closes the find
+    /// bar, as Escape in the text does.
+    Escape,
     /// Delete these columns (sorted) with their values from every row, after asking.
     DeleteColumns {
         cols: Vec<usize>,
@@ -694,7 +697,11 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
             handle_wheel(ui, doc, rh, env);
         }
         if resp.has_focus() {
-            delete_key = handle_keys(ui, doc, dialect, n_rows, data_start, cw);
+            let escape;
+            (delete_key, escape) = handle_keys(ui, doc, dialect, n_rows, data_start, cw);
+            if escape {
+                env.actions.push(TableAction::Escape);
+            }
         }
         if doc.view.scroll_to_caret || doc.view.center_caret {
             match scroll_to_caret(doc, dialect, n_rows) {
@@ -1539,7 +1546,7 @@ fn handle_wheel(ui: &mut Ui, doc: &mut Document, rh: f32, env: &mut TableEnv) {
 
 /// The arrow keys and paging move the caret from cell to cell; with Ctrl they scroll. Enter
 /// edits the caret's cell, and typing replaces its value. Also undo / redo and the column
-/// selection keys. Returns true for Delete.
+/// selection keys. Returns whether Delete was pressed, and Escape with no columns selected.
 fn handle_keys(
     ui: &mut Ui,
     doc: &mut Document,
@@ -1547,10 +1554,10 @@ fn handle_keys(
     n_rows: usize,
     data_start: u64,
     cw: f32,
-) -> bool {
+) -> (bool, bool) {
     let page = n_rows.saturating_sub(2).max(1) as i64;
     let events = ui.input(|i| i.events.clone());
-    let mut delete = false;
+    let (mut delete, mut escape) = (false, false);
     let mut typed = String::new();
     for ev in events {
         let (key, m) = match ev {
@@ -1574,7 +1581,7 @@ fn handle_keys(
             // The Enter that opened the field must not close it in the same frame.
             if start_edit(doc, d, data_start, None) {
                 ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter));
-                return false;
+                return (false, false);
             }
             continue;
         }
@@ -1583,7 +1590,12 @@ fn handle_keys(
             Key::Z if ctrl => doc.undo(),
             Key::Y if ctrl => doc.redo(),
             Key::Delete => delete = true,
-            Key::Escape => doc.table_state.selected.clear(),
+            // The Escape that cancels a cell edit is the editor's (egui took the focus from
+            // it before the editor is drawn). Otherwise the first Escape drops the selected
+            // columns, and one with none goes to the app.
+            Key::Escape if doc.table_state.editing.is_some() => {}
+            Key::Escape if !doc.table_state.selected.is_empty() => doc.table_state.selected.clear(),
+            Key::Escape => escape = true,
             Key::ArrowDown if ctrl => step(doc, 1),
             Key::ArrowUp if ctrl => step(doc, -1),
             Key::ArrowRight if ctrl => doc.table_state.scroll_x += 8.0 * cw,
@@ -1611,7 +1623,7 @@ fn handle_keys(
     if !typed.is_empty() && start_edit(doc, d, data_start, Some(typed)) {
         ui.input_mut(|i| i.events.retain(|e| !matches!(e, Event::Text(_))));
     }
-    delete
+    (delete, escape)
 }
 
 /// Opens the caret's cell for editing, with `typed` in place of its value when given. A

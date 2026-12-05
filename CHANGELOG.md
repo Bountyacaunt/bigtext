@@ -12,6 +12,9 @@ All notable changes to BigText. Each release on
   **Workspace ID** field for Anthropic, sent with every request and with the model list (empty:
   `ANTHROPIC_WORKSPACE_ID`, if it is set), and `bigtext-cli ask` takes `--workspace ID`. The
   error now says where to enter it.
+- **Esc in the table view closes the find bar**, as in the text view. The first Esc drops the
+  selected columns and the next one closes the bar. The Esc that cancels a cell edit only
+  cancels the edit.
 
 ## 0.19.0 — 2026-12-05
 
