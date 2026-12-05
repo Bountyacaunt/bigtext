@@ -137,6 +137,10 @@ pub enum Cmd {
     Zen,
     LineNumbers,
     ColumnRuler,
+    Toolbar,
+    Cut,
+    Copy,
+    Paste,
     TimeAllTabs,
     JsonCrumb,
     /// The open folder's tree on the left.
@@ -187,7 +191,7 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 impl Cmd {
-    pub const ALL: [Cmd; 132] = [
+    pub const ALL: [Cmd; 136] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenFolder,
@@ -292,6 +296,10 @@ impl Cmd {
         Cmd::Zen,
         Cmd::LineNumbers,
         Cmd::ColumnRuler,
+        Cmd::Toolbar,
+        Cmd::Cut,
+        Cmd::Copy,
+        Cmd::Paste,
         Cmd::TimeAllTabs,
         Cmd::JsonCrumb,
         Cmd::Sidebar,
@@ -478,6 +486,10 @@ impl Cmd {
             Cmd::Zen => "Zen mode",
             Cmd::LineNumbers => "Line numbers",
             Cmd::ColumnRuler => "Column ruler",
+            Cmd::Toolbar => "Toolbar",
+            Cmd::Cut => "Cut",
+            Cmd::Copy => "Copy",
+            Cmd::Paste => "Paste",
             Cmd::ZoomIn => "Zoom in",
             Cmd::ZoomOut => "Zoom out",
             Cmd::ZoomReset => "Reset zoom",
@@ -547,6 +559,9 @@ impl Cmd {
             | Cmd::SqlDump => "File",
             Cmd::Undo
             | Cmd::Redo
+            | Cmd::Cut
+            | Cmd::Copy
+            | Cmd::Paste
             | Cmd::SelectAll
             | Cmd::AddNextOccurrence
             | Cmd::DuplicateLine
@@ -622,6 +637,9 @@ impl Cmd {
             Cmd::PrevTab => key(CTRL_SHIFT_RAW, Key::Tab),
             Cmd::Undo => key(CTRL, Key::Z),
             Cmd::Redo => key(CTRL, Key::Y),
+            Cmd::Cut => key(CTRL, Key::X),
+            Cmd::Copy => key(CTRL, Key::C),
+            Cmd::Paste => key(CTRL, Key::V),
             Cmd::SelectAll => key(CTRL, Key::A),
             Cmd::AddNextOccurrence => key(CTRL, Key::D),
             Cmd::DuplicateLine => key(CTRL_SHIFT, Key::D),
@@ -696,7 +714,13 @@ impl Cmd {
     pub fn fixed_key(self) -> bool {
         matches!(
             self,
-            Cmd::Undo | Cmd::Redo | Cmd::SelectAll | Cmd::DeleteLine
+            Cmd::Undo
+                | Cmd::Redo
+                | Cmd::Cut
+                | Cmd::Copy
+                | Cmd::Paste
+                | Cmd::SelectAll
+                | Cmd::DeleteLine
         )
     }
 }
@@ -907,6 +931,10 @@ impl BigTextApp {
             Cmd::SqlDump => self.open_sql_dump(),
             Cmd::Undo => doc(self).into_iter().for_each(|d| d.undo()),
             Cmd::Redo => doc(self).into_iter().for_each(|d| d.redo()),
+            // As Ctrl+X / C / V: the view with the focus gets the event in the next frame.
+            Cmd::Cut => ctx.send_viewport_cmd(egui::ViewportCommand::RequestCut),
+            Cmd::Copy => ctx.send_viewport_cmd(egui::ViewportCommand::RequestCopy),
+            Cmd::Paste => ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste),
             Cmd::SelectAll => {
                 if let Some(d) = doc(self) {
                     d.view.anchor = d.min_caret();
@@ -1091,6 +1119,10 @@ impl BigTextApp {
                 self.settings.column_ruler = !self.settings.column_ruler;
                 self.persist_state();
             }
+            Cmd::Toolbar => {
+                self.settings.toolbar = !self.settings.toolbar;
+                self.persist_state();
+            }
             Cmd::ColourBlind => {
                 self.settings.cvd = !self.settings.cvd;
                 self.apply_look(ctx);
@@ -1170,6 +1202,7 @@ impl BigTextApp {
             Cmd::Sidebar => self.folder.visible && self.folder.root.is_some(),
             Cmd::LineNumbers => self.settings.show_gutter,
             Cmd::ColumnRuler => self.settings.column_ruler,
+            Cmd::Toolbar => self.settings.toolbar,
             Cmd::Scale(s) => self.settings.scale == s,
             Cmd::PerfOverlay => self.settings.show_perf,
             Cmd::LevelBar => self.settings.level_bar,
@@ -1239,7 +1272,7 @@ impl BigTextApp {
         }
     }
 
-    fn is_toggle(cmd: Cmd) -> bool {
+    pub(super) fn is_toggle(cmd: Cmd) -> bool {
         matches!(
             cmd,
             Cmd::ReadOnly
@@ -1261,6 +1294,7 @@ impl BigTextApp {
                 | Cmd::Zen
                 | Cmd::LineNumbers
                 | Cmd::ColumnRuler
+                | Cmd::Toolbar
                 | Cmd::JsonCrumb
                 | Cmd::Sidebar
                 | Cmd::Theme(_)
@@ -1272,7 +1306,7 @@ impl BigTextApp {
         )
     }
 
-    fn enabled(&self, cmd: Cmd) -> bool {
+    pub(super) fn enabled(&self, cmd: Cmd) -> bool {
         let d = self.docs.get(self.active);
         match cmd {
             Cmd::Undo => d.is_some_and(|d| !d.undo.is_empty()),
@@ -1501,6 +1535,10 @@ impl BigTextApp {
                     run = run.or(self.item(ui, c));
                 }
                 ui.separator();
+                for c in [Cmd::Cut, Cmd::Copy, Cmd::Paste] {
+                    run = run.or(self.item(ui, c));
+                }
+                ui.separator();
                 for c in [Cmd::SelectAll, Cmd::AddNextOccurrence, Cmd::DuplicateLine, Cmd::DeleteLine, Cmd::ToggleComment, Cmd::CopyFileLine] {
                     run = run.or(self.item(ui, c));
                 }
@@ -1606,7 +1644,7 @@ impl BigTextApp {
                 self.language_menu(ui);
                 run = run.or(self.item(ui, Cmd::Font));
                 ui.separator();
-                for c in [Cmd::Fullscreen, Cmd::Zen, Cmd::LineNumbers, Cmd::ColumnRuler] {
+                for c in [Cmd::Fullscreen, Cmd::Zen, Cmd::Toolbar, Cmd::LineNumbers, Cmd::ColumnRuler] {
                     run = run.or(self.item(ui, c));
                 }
                 for c in [Cmd::ZoomIn, Cmd::ZoomOut, Cmd::ZoomReset, Cmd::PerfOverlay] {

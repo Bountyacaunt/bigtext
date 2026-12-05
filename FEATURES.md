@@ -148,6 +148,12 @@ keyboard shortcuts.
   numbers turns the gutter off in the text and table views; View → Column ruler shows a scale of
   columns above the text (a tick per column, numbers every 10, counted from 0) with the caret's
   column marked, scrolling with the text and following tabs, wide characters and wrapped rows.
+- **Toolbar** (View → Toolbar, off by default): icon buttons under the menu for new, open, save,
+  cut, copy, paste, undo, redo, find (previous, next, replace, go to line), find in files, filter,
+  word wrap, font, line numbers, column ruler, spaces and tabs, line breaks, table, hex and split
+  views, read-only, follow and the command palette. Toggles show pressed while on, Save is grey
+  until there is an edit, and the buttons that do not fit the window go into a » menu. Edit →
+  Cut, Copy and Paste are in the menu too.
 - **Other**: line numbers, zoom (Ctrl+wheel), word wrap (off by default; View → Wrap at the window
   width or a column, View → Ruler at column), light/dark theme,
   read-only toggle (auto for read-only files), external change detection with Reload, and a

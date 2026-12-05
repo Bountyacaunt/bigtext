@@ -102,6 +102,8 @@ pub struct Persisted {
     pub ruler: Option<Option<u16>>,
     /// View → Column ruler.
     pub column_ruler: Option<bool>,
+    /// View → Toolbar.
+    pub toolbar: Option<bool>,
     /// The JSON path at the caret in the status bar.
     pub json_crumb: Option<bool>,
     /// File → Open container or service log…: the server and the choices.
@@ -479,6 +481,7 @@ pub(super) fn parse(text: &str) -> Persisted {
             }
             "ruler" => p.ruler = v.parse::<u16>().ok().map(|c| (c > 0).then_some(c)),
             "column_ruler" => p.column_ruler = Some(v == "1"),
+            "toolbar" => p.toolbar = Some(v == "1"),
             "json_crumb" => p.json_crumb = Some(v == "1"),
             "log_sources" => p.log_sources = Some(v.to_string()),
             "alert_options" => p.alert_options = Some(v.to_string()),
@@ -564,6 +567,9 @@ pub(super) fn serialize(p: &Persisted) -> String {
     }
     if let Some(c) = p.column_ruler {
         s.push_str(&format!("column_ruler={}\n", b(c)));
+    }
+    if let Some(c) = p.toolbar {
+        s.push_str(&format!("toolbar={}\n", b(c)));
     }
     if let Some(j) = p.json_crumb {
         s.push_str(&format!("json_crumb={}\n", b(j)));
@@ -1161,6 +1167,7 @@ impl BigTextApp {
             wrap_column: Some(self.settings.wrap_column),
             ruler: Some(self.settings.ruler),
             column_ruler: Some(self.settings.column_ruler),
+            toolbar: Some(self.settings.toolbar),
             json_crumb: Some(self.settings.json_crumb),
             log_sources: Some(self.log_sources.to_line()),
             alert_options: Some(self.alerts.options_line()),
@@ -2244,6 +2251,7 @@ mod tests {
             wrap_column: Some(Some(100)),
             ruler: Some(None),
             column_ruler: Some(true),
+            toolbar: Some(true),
             json_crumb: Some(false),
             log_sources: Some("deploy@web1|journal|docker|all|10000|60|1|0".into()),
             alert_options: Some("011".into()),

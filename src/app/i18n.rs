@@ -246,6 +246,7 @@ mod tests {
         "app" / "tabs.rs",
         "app" / "tasks.rs",
         "app" / "theme.rs",
+        "app" / "toolbar.rs",
         "app" / "time_link.rs",
         "app" / "text_tools.rs",
         "app" / "time_range.rs",

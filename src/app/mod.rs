@@ -83,6 +83,7 @@ pub mod theme;
 pub mod time_link;
 pub mod time_range;
 pub mod timeline;
+pub mod toolbar;
 pub mod update;
 pub mod welcome;
 
@@ -290,6 +291,8 @@ pub struct Settings {
     pub ruler: Option<u16>,
     /// View → Column ruler: a scale of columns above the text.
     pub column_ruler: bool,
+    /// View → Toolbar: a row of buttons under the menu.
+    pub toolbar: bool,
     /// The JSON path at the caret in the status bar.
     pub json_crumb: bool,
     /// Edit → External tools.
@@ -882,6 +885,7 @@ impl BigTextApp {
                 wrap_column: None,
                 ruler: None,
                 column_ruler: false,
+                toolbar: false,
                 json_crumb: true,
                 tools: Vec::new(),
             },
@@ -1012,6 +1016,7 @@ impl BigTextApp {
             app.settings.wrap_column = state.wrap_column.flatten();
             app.settings.ruler = state.ruler.flatten();
             app.settings.column_ruler = state.column_ruler.unwrap_or(false);
+            app.settings.toolbar = state.toolbar.unwrap_or(false);
             app.settings.json_crumb = state.json_crumb.unwrap_or(true);
             if let Some(l) = &state.log_sources {
                 app.log_sources.set_line(l);
@@ -2721,6 +2726,9 @@ impl eframe::App for BigTextApp {
             self.zen_menu(&ctx);
         } else {
             egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
+            if self.settings.toolbar {
+                egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
+            }
             // The status bar under everything, the side bar beside the tabs and the text.
             egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
             if self.folder.visible && self.folder.root.is_some() {

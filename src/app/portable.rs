@@ -50,6 +50,7 @@ fn shareable(p: &Persisted) -> Persisted {
         wrap_column: p.wrap_column,
         ruler: p.ruler,
         column_ruler: p.column_ruler,
+        toolbar: p.toolbar,
         json_crumb: p.json_crumb,
         ..Default::default()
     }
@@ -111,6 +112,9 @@ impl BigTextApp {
         }
         if let Some(v) = p.column_ruler {
             s.column_ruler = v;
+        }
+        if let Some(v) = p.toolbar {
+            s.toolbar = v;
         }
         if let Some(v) = p.json_crumb {
             s.json_crumb = v;
