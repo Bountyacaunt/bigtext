@@ -174,8 +174,13 @@ impl BigTextApp {
             gap(ui);
             for b in DELIMITERS {
                 let name = tr(Dialect::new(b).name());
-                let shown = if b == b'|' { "|" } else { name };
-                if tool(ui, shown, name, true, table && delim == Some(b)) {
+                // The pipe alone would read as a line between groups.
+                let shown = if b == b'|' {
+                    format!("{name} (|)")
+                } else {
+                    name.to_string()
+                };
+                if tool(ui, &shown, name, true, table && delim == Some(b)) {
                     split_at(d, b);
                 }
             }
