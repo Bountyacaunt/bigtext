@@ -156,7 +156,7 @@ impl RulerScale {
         painter.hline(
             band.x_range(),
             painter.round_to_pixel_center(base + 0.5),
-            egui::Stroke::new(1.0, look.line_no.gamma_multiply(0.6)),
+            egui::Stroke::new(1.0, look.gutter_line),
         );
         let p = painter.with_clip_rect(Rect::from_x_y_ranges(text_x, band.y_range()));
         let tick = egui::Stroke::new(1.0, look.line_no);
@@ -203,13 +203,28 @@ struct Metrics {
     pad: f32,
 }
 
+/// How far the gutter, its line and the caret's line number background are from the text's
+/// background towards its colour, so the gutter stands apart in every theme.
+const GUTTER_TINT: f32 = 0.10;
+const GUTTER_LINE_TINT: f32 = 0.45;
+const LINE_NO_BG_TINT: f32 = 0.18;
+
+fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let ch = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgb(ch(a.r(), b.r()), ch(a.g(), b.g()), ch(a.b(), b.b()))
+}
+
 /// The colours of the text area: the theme's, or a code editor's for code.
 struct Look {
     bg: Color32,
     gutter: Color32,
+    /// The line between the gutter and the text.
+    gutter_line: Color32,
     fg: Color32,
     line_no: Color32,
     line_no_active: Color32,
+    /// Behind the caret's line number.
+    line_no_bg: Color32,
     cur_line: Color32,
     guide: Color32,
     caret: Color32,
@@ -225,10 +240,12 @@ impl Look {
             let c = crate::app::theme::code_colors(v.dark_mode);
             return Look {
                 bg: c.bg,
-                gutter: c.bg,
+                gutter: mix(c.bg, c.fg, GUTTER_TINT),
+                gutter_line: mix(c.bg, c.fg, GUTTER_LINE_TINT),
                 fg: c.fg,
                 line_no: c.line_no,
                 line_no_active: c.line_no_active,
+                line_no_bg: mix(c.bg, c.fg, LINE_NO_BG_TINT),
                 cur_line: c.cur_line,
                 guide: c.guide,
                 caret: c.caret,
@@ -237,12 +254,15 @@ impl Look {
             };
         }
         let weak = v.weak_text_color();
+        let (bg, fg) = (v.extreme_bg_color, v.text_color());
         Look {
-            bg: v.extreme_bg_color,
-            gutter: v.faint_bg_color,
-            fg: v.text_color(),
+            bg,
+            gutter: mix(bg, fg, GUTTER_TINT),
+            gutter_line: mix(bg, fg, GUTTER_LINE_TINT),
+            fg,
             line_no: weak,
-            line_no_active: v.text_color(),
+            line_no_active: fg,
+            line_no_bg: mix(bg, fg, LINE_NO_BG_TINT),
             cur_line: if v.dark_mode {
                 Color32::from_white_alpha(8)
             } else {
@@ -496,6 +516,11 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
     };
     painter.rect_filled(full, 0.0, look.bg);
     painter.rect_filled(gutter_rect, 0.0, look.gutter);
+    painter.vline(
+        painter.round_to_pixel_center(gutter_rect.right() - 0.5),
+        gutter_rect.y_range(),
+        egui::Stroke::new(1.0, look.gutter_line),
+    );
 
     let rows = if doc.is_ready() {
         match layout_rows_folded(
@@ -1010,6 +1035,14 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
         };
         if !label.is_empty() && env.show_gutter {
             let color = if caret_label == Some(i) {
+                painter.rect_filled(
+                    Rect::from_min_max(
+                        pos2(gutter_rect.left(), y),
+                        pos2(gutter_rect.right() - 1.0, y + m.rh),
+                    ),
+                    0.0,
+                    look.line_no_bg,
+                );
                 look.line_no_active
             } else {
                 look.line_no
@@ -1053,8 +1086,8 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             let color = visuals.weak_text_color();
             if starts_line {
                 let (c, r) = (
-                    pos2(gutter_rect.right() - 3.0, y + m.rh * 0.5),
-                    (m.rh * 0.22).max(2.5),
+                    pos2(gutter_rect.right() - 4.5, y + m.rh * 0.5),
+                    (m.rh * 0.18).max(2.5),
                 );
                 painter.add(egui::Shape::convex_polygon(
                     vec![
