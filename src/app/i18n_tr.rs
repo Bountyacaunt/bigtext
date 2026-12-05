@@ -1012,6 +1012,7 @@ pub static TR: &[(&str, &str)] = &[
     ("No lines between these times.", "Bu zamanlar arasında satır yok."),
     ("The document has no timestamps to go by.", "Belgede dayanılacak zaman damgası yok."),
     ("Line numbers", "Satır numaraları"),
+    ("Column ruler", "Sütun cetveli"),
     ("Between times", "Zamanlar arası"),
     ("To (inclusive)", "Bitiş (dahil)"),
     ("The log's lines in time order are found by binary search; an empty field means its start or end.", "Zaman sıralı log satırları ikili aramayla bulunur; boş alan başı ya da sonu anlamına gelir."),

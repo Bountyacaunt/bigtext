@@ -135,6 +135,7 @@ pub enum Cmd {
     Fullscreen,
     Zen,
     LineNumbers,
+    ColumnRuler,
     TimeAllTabs,
     JsonCrumb,
     /// The open folder's tree on the left.
@@ -185,7 +186,7 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 impl Cmd {
-    pub const ALL: [Cmd; 130] = [
+    pub const ALL: [Cmd; 131] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenFolder,
@@ -288,6 +289,7 @@ impl Cmd {
         Cmd::Fullscreen,
         Cmd::Zen,
         Cmd::LineNumbers,
+        Cmd::ColumnRuler,
         Cmd::TimeAllTabs,
         Cmd::JsonCrumb,
         Cmd::Sidebar,
@@ -472,6 +474,7 @@ impl Cmd {
             Cmd::Fullscreen => "Full screen",
             Cmd::Zen => "Zen mode",
             Cmd::LineNumbers => "Line numbers",
+            Cmd::ColumnRuler => "Column ruler",
             Cmd::ZoomIn => "Zoom in",
             Cmd::ZoomOut => "Zoom out",
             Cmd::ZoomReset => "Reset zoom",
@@ -1077,6 +1080,10 @@ impl BigTextApp {
                 self.settings.show_gutter = !self.settings.show_gutter;
                 self.persist_state();
             }
+            Cmd::ColumnRuler => {
+                self.settings.column_ruler = !self.settings.column_ruler;
+                self.persist_state();
+            }
             Cmd::ColourBlind => {
                 self.settings.cvd = !self.settings.cvd;
                 self.apply_look(ctx);
@@ -1154,6 +1161,7 @@ impl BigTextApp {
             Cmd::JsonCrumb => self.settings.json_crumb,
             Cmd::Sidebar => self.folder.visible && self.folder.root.is_some(),
             Cmd::LineNumbers => self.settings.show_gutter,
+            Cmd::ColumnRuler => self.settings.column_ruler,
             Cmd::Scale(s) => self.settings.scale == s,
             Cmd::PerfOverlay => self.settings.show_perf,
             Cmd::LevelBar => self.settings.level_bar,
@@ -1243,6 +1251,7 @@ impl BigTextApp {
                 | Cmd::Fullscreen
                 | Cmd::Zen
                 | Cmd::LineNumbers
+                | Cmd::ColumnRuler
                 | Cmd::JsonCrumb
                 | Cmd::Sidebar
                 | Cmd::Theme(_)
@@ -1588,7 +1597,7 @@ impl BigTextApp {
                 self.language_menu(ui);
                 run = run.or(self.item(ui, Cmd::Font));
                 ui.separator();
-                for c in [Cmd::Fullscreen, Cmd::Zen, Cmd::LineNumbers] {
+                for c in [Cmd::Fullscreen, Cmd::Zen, Cmd::LineNumbers, Cmd::ColumnRuler] {
                     run = run.or(self.item(ui, c));
                 }
                 for c in [Cmd::ZoomIn, Cmd::ZoomOut, Cmd::ZoomReset, Cmd::PerfOverlay] {

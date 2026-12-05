@@ -98,6 +98,8 @@ pub struct Persisted {
     pub wrap_column: Option<Option<u16>>,
     /// View → Ruler at column (`Some(None)`: off).
     pub ruler: Option<Option<u16>>,
+    /// View → Column ruler.
+    pub column_ruler: Option<bool>,
     /// The JSON path at the caret in the status bar.
     pub json_crumb: Option<bool>,
     /// File → Open container or service log…: the server and the choices.
@@ -473,6 +475,7 @@ pub(super) fn parse(text: &str) -> Persisted {
                     .map(|c| (c > 0).then_some(c.max(super::WRAP_MIN)))
             }
             "ruler" => p.ruler = v.parse::<u16>().ok().map(|c| (c > 0).then_some(c)),
+            "column_ruler" => p.column_ruler = Some(v == "1"),
             "json_crumb" => p.json_crumb = Some(v == "1"),
             "log_sources" => p.log_sources = Some(v.to_string()),
             "alert_options" => p.alert_options = Some(v.to_string()),
@@ -552,6 +555,9 @@ pub(super) fn serialize(p: &Persisted) -> String {
     }
     if let Some(c) = p.ruler {
         s.push_str(&format!("ruler={}\n", c.unwrap_or(0)));
+    }
+    if let Some(c) = p.column_ruler {
+        s.push_str(&format!("column_ruler={}\n", b(c)));
     }
     if let Some(j) = p.json_crumb {
         s.push_str(&format!("json_crumb={}\n", b(j)));
@@ -1008,6 +1014,7 @@ pub(super) fn show_side_by_side(
             pane: 0,
             show_ws: env.show_ws,
             show_gutter: env.show_gutter,
+            column_ruler: env.column_ruler,
             wrap_column: env.wrap_column,
             ruler: env.ruler,
             diff: Some(DiffOverlay {
@@ -1044,6 +1051,7 @@ pub(super) fn show_side_by_side(
             pane: 1,
             show_ws: env.show_ws,
             show_gutter: env.show_gutter,
+            column_ruler: env.column_ruler,
             wrap_column: env.wrap_column,
             ruler: env.ruler,
             diff: Some(DiffOverlay {
@@ -1146,6 +1154,7 @@ impl BigTextApp {
             gutter: Some(self.settings.show_gutter),
             wrap_column: Some(self.settings.wrap_column),
             ruler: Some(self.settings.ruler),
+            column_ruler: Some(self.settings.column_ruler),
             json_crumb: Some(self.settings.json_crumb),
             log_sources: Some(self.log_sources.to_line()),
             alert_options: Some(self.alerts.options_line()),
@@ -2227,6 +2236,7 @@ mod tests {
             gutter: Some(false),
             wrap_column: Some(Some(100)),
             ruler: Some(None),
+            column_ruler: Some(true),
             json_crumb: Some(false),
             log_sources: Some("deploy@web1|journal|docker|all|10000|60|1|0".into()),
             alert_options: Some("011".into()),

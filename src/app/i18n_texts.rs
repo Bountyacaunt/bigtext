@@ -1188,6 +1188,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["No lines between these times.", "Между этими временами нет строк.", "Bu vaqtlar orasida satr yo'q."],
     ["The document has no timestamps to go by.", "В документе нет отметок времени.", "Hujjatda vaqt belgilari yo'q."],
     ["Line numbers", "Номера строк", "Satr raqamlari"],
+    ["Column ruler", "Линейка", "Ustunlar chizg'ichi"],
     ["Between times", "Между временами", "Vaqtlar orasida"],
     ["To (inclusive)", "По (включительно)", "Gacha (shu bilan)"],
     ["The log's lines in time order are found by binary search; an empty field means its start or end.", "Строки лога, упорядоченные по времени, находятся двоичным поиском; пустое поле — начало или конец.", "Vaqt bo'yicha tartiblangan log satrlari ikkilik qidiruv bilan topiladi; bo'sh maydon — boshi yoki oxiri."],

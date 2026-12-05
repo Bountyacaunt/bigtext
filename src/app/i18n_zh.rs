@@ -1009,6 +1009,7 @@ pub static ZH: &[(&str, &str)] = &[
     ("No lines between these times.", "这两个时间之间没有行。"),
     ("The document has no timestamps to go by.", "文档中没有可用的时间戳。"),
     ("Line numbers", "行号"),
+    ("Column ruler", "列标尺"),
     ("Between times", "时间段"),
     ("To (inclusive)", "到（含）"),
     ("The log's lines in time order are found by binary search; an empty field means its start or end.", "按时间排序的日志行通过二分查找定位；字段留空表示开头或结尾。"),

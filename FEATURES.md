@@ -145,7 +145,9 @@ keyboard shortcuts.
   text at its own size.
 - **Full screen and zen mode**: F11 for full screen; View → Zen mode (Ctrl+Shift+F11) hides the
   menu, tab, level and status bars (the menu comes back at the top edge, Esc leaves); View → Line
-  numbers turns the gutter off in the text and table views.
+  numbers turns the gutter off in the text and table views; View → Column ruler shows a scale of
+  columns above the text (a tick per column, numbers every 10, counted from 0) with the caret's
+  column marked, scrolling with the text and following tabs, wide characters and wrapped rows.
 - **Other**: line numbers, zoom (Ctrl+wheel), word wrap (off by default; View → Wrap at the window
   width or a column, View → Ruler at column), light/dark theme,
   read-only toggle (auto for read-only files), external change detection with Reload, and a
