@@ -47,7 +47,7 @@ pub struct ViewEnv<'a> {
     pub lang: super::highlight::Lang,
     /// Which split pane this is (0 = primary).
     pub pane: u8,
-    /// Spaces, tabs and line breaks shown as `·`, `→` and `↓` / `↵` / `←`.
+    /// Spaces and tabs shown as `·` and `→`, line breaks as `↓` / `↵` / `←`, the end as `//`.
     pub show_ws: ShowWs,
     /// Line numbers in the gutter.
     pub show_gutter: bool,
@@ -75,6 +75,8 @@ pub struct DiffOverlay<'a> {
 pub struct ShowWs {
     pub text: bool,
     pub code: bool,
+    /// View → Show line breaks and end of file: `↓` / `↵` / `←` and `//`.
+    pub breaks: bool,
 }
 
 impl ShowWs {
@@ -209,6 +211,14 @@ const GUTTER_TINT: f32 = 0.10;
 const GUTTER_LINE_TINT: f32 = 0.45;
 const LINE_NO_BG_TINT: f32 = 0.18;
 
+fn marks_color(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_rgb(90, 160, 255)
+    } else {
+        Color32::from_rgb(0, 128, 255)
+    }
+}
+
 fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     let ch = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
     Color32::from_rgb(ch(a.r(), b.r()), ch(a.g(), b.g()), ch(a.b(), b.b()))
@@ -225,6 +235,8 @@ struct Look {
     line_no_active: Color32,
     /// Behind the caret's line number.
     line_no_bg: Color32,
+    /// Spaces, tabs, line breaks and the end of the file when they are shown.
+    marks: Color32,
     cur_line: Color32,
     guide: Color32,
     caret: Color32,
@@ -246,6 +258,7 @@ impl Look {
                 line_no: c.line_no,
                 line_no_active: c.line_no_active,
                 line_no_bg: mix(c.bg, c.fg, LINE_NO_BG_TINT),
+                marks: marks_color(c.dark),
                 cur_line: c.cur_line,
                 guide: c.guide,
                 caret: c.caret,
@@ -263,6 +276,7 @@ impl Look {
             line_no: weak,
             line_no_active: fg,
             line_no_bg: mix(bg, fg, LINE_NO_BG_TINT),
+            marks: marks_color(v.dark_mode),
             cur_line: if v.dark_mode {
                 Color32::from_white_alpha(8)
             } else {
@@ -654,6 +668,8 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
         // Visible text of the row plus the byte ranges of placeholder (special) glyphs.
         let mut run = String::new();
         let mut specials: Vec<(usize, usize)> = Vec::new();
+        // Those of them that stand for spaces and tabs.
+        let mut ws_marks: Vec<(usize, usize)> = Vec::new();
         // The same characters as they are in the file (a tab, not `→   `), for highlighting, with
         // where each starts in `src` and in `run`; and the part of the row left of the screen.
         let mut src = String::new();
@@ -776,6 +792,9 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             };
             if sp {
                 specials.push((at, at + s.len()));
+                if show_ws && (c.kind == CellKind::Tab || c.ch == ' ') {
+                    ws_marks.push((at, at + s.len()));
+                }
             }
             // Highlighting sees every character; a cluster painted apart takes its first one's
             // colour.
@@ -803,6 +822,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
         let text = Shown {
             run: &run,
             specials: &specials,
+            ws_marks: &ws_marks,
             src: &src,
             map: &map,
         };
@@ -954,7 +974,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             }
         }
         // The line break: LF, CRLF or CR.
-        if show_ws && reached_end && row.is_last_in_seg() && row.seg.has_nl {
+        if env.show_ws.breaks && reached_end && row.is_last_in_seg() && row.seg.has_nl {
             let glyph = if row.seg.next - row.seg.content_end >= 2 * codec.unit() as u64 {
                 "↵"
             } else if codec.nl == bigtext::encoding::NlByte::Cr {
@@ -967,7 +987,24 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
                 Align2::LEFT_TOP,
                 glyph,
                 font.clone(),
-                weak,
+                look.marks,
+            );
+        }
+        // The end of the file: after its last character, or at the start of the empty line after
+        // a final line break.
+        if env.show_ws.breaks
+            && doc.is_ready()
+            && reached_end
+            && row.is_last_in_seg()
+            && !row.seg.has_nl
+            && row.end == doc.buf.len()
+        {
+            text_painter.text(
+                pos2(x_of(end_cell), y + m.pad),
+                Align2::LEFT_TOP,
+                "//",
+                font.clone(),
+                look.marks,
             );
         }
         if row_has_caret {
@@ -1353,6 +1390,7 @@ fn indent_unit(doc: &mut Document) -> u32 {
 struct Shown<'a> {
     run: &'a str,
     specials: &'a [(usize, usize)],
+    ws_marks: &'a [(usize, usize)],
     src: &'a str,
     map: &'a [(usize, usize)],
 }
@@ -1396,6 +1434,11 @@ fn build_job(
     for &(a, b) in shown.specials {
         for x in &mut colors[a..b] {
             *x = weak;
+        }
+    }
+    for &(a, b) in shown.ws_marks {
+        for x in &mut colors[a..b] {
+            *x = look.marks;
         }
     }
     let mut start = 0;

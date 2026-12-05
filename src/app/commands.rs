@@ -113,6 +113,7 @@ pub enum Cmd {
     SplitView,
     Syntax,
     ShowWhitespace,
+    ShowBreaks,
     DarkTheme,
     /// Follow the system's dark or light mode.
     SystemTheme,
@@ -186,7 +187,7 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 impl Cmd {
-    pub const ALL: [Cmd; 131] = [
+    pub const ALL: [Cmd; 132] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenFolder,
@@ -283,6 +284,7 @@ impl Cmd {
         Cmd::SplitView,
         Cmd::Syntax,
         Cmd::ShowWhitespace,
+        Cmd::ShowBreaks,
         Cmd::DarkTheme,
         Cmd::SystemTheme,
         Cmd::ColourBlind,
@@ -466,7 +468,8 @@ impl Cmd {
             Cmd::Follow => "Follow (tail) file changes",
             Cmd::SplitView => "Split view",
             Cmd::Syntax => "Syntax highlighting",
-            Cmd::ShowWhitespace => "Show whitespace and line breaks",
+            Cmd::ShowWhitespace => "Show spaces and tabs",
+            Cmd::ShowBreaks => "Show line breaks and end of file",
             Cmd::DarkTheme => "Dark theme",
             Cmd::SystemTheme => "Same as the system",
             Cmd::Highlights => "Highlights…",
@@ -1042,6 +1045,10 @@ impl BigTextApp {
                 *on = !*on;
                 self.persist_state();
             }
+            Cmd::ShowBreaks => {
+                self.settings.show_breaks = !self.settings.show_breaks;
+                self.persist_state();
+            }
             Cmd::DarkTheme => {
                 self.settings.theme = self.settings.theme.flipped();
                 self.settings.theme_system = false;
@@ -1151,6 +1158,7 @@ impl BigTextApp {
                     self.settings.show_ws
                 }
             }
+            Cmd::ShowBreaks => self.settings.show_breaks,
             Cmd::DarkTheme => self.settings.theme.is_dark(),
             Cmd::SystemTheme => self.settings.theme_system,
             Cmd::Theme(t) => !self.settings.theme_system && self.settings.theme == t,
@@ -1245,6 +1253,7 @@ impl BigTextApp {
                 | Cmd::CompareSideBySide
                 | Cmd::Syntax
                 | Cmd::ShowWhitespace
+                | Cmd::ShowBreaks
                 | Cmd::DarkTheme
                 | Cmd::SystemTheme
                 | Cmd::ColourBlind
@@ -1536,7 +1545,7 @@ impl BigTextApp {
                     }
                 });
                 ui.separator();
-                for c in [Cmd::Syntax, Cmd::ShowWhitespace, Cmd::JsonCrumb] {
+                for c in [Cmd::Syntax, Cmd::ShowWhitespace, Cmd::ShowBreaks, Cmd::JsonCrumb] {
                     run = run.or(self.item(ui, c));
                 }
                 let mut lang_changed = false;
