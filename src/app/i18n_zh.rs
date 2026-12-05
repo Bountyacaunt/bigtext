@@ -1011,6 +1011,7 @@ pub static ZH: &[(&str, &str)] = &[
     ("Click a column header to select it", "点击列标题以选择该列"),
     ("Custom", "自定义"),
     ("Delimiter character", "分隔符字符"),
+    ("Keep at least one column", "至少保留一列"),
     ("Export the table as", "将表格导出为"),
     ("Header", "表头"),
     ("Split at your own character", "按自定义字符拆分"),

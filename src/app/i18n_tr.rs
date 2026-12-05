@@ -1014,6 +1014,7 @@ pub static TR: &[(&str, &str)] = &[
     ("Click a column header to select it", "Seçmek için bir sütun başlığına tıklayın"),
     ("Custom", "Özel"),
     ("Delimiter character", "Ayırıcı karakter"),
+    ("Keep at least one column", "En az bir sütun bırakın"),
     ("Export the table as", "Tabloyu farklı dışa aktar"),
     ("Header", "Başlık"),
     ("Split at your own character", "Kendi karakterinizle böl"),
