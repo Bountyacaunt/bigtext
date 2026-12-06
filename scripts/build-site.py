@@ -29,7 +29,7 @@ DOCS = ROOT / "docs"
 BASE = "https://erkinbek.github.io/bigtext/"
 REPO = "https://github.com/Erkinbek/bigtext"
 RELEASES = REPO + "/releases/latest"
-VERSION = "0.19.1"
+VERSION = "0.20.0"
 # When the demo animation (docs/img/demo.mp4) was last recorded.
 DEMO_DATE = "2026-11-12"
 
@@ -103,7 +103,7 @@ T = {
             ("Instant go to line", "A sparse line index (8 bytes per 64 KB) is built in the background at 4–5 GB/s. "
              "Go to line and the scrollbar work immediately, even before indexing finishes."),
             ("Fast search and regex", "Plain text at over 4 GB/s and linear-time regular expressions with case, whole-word "
-             "and multiline options. Find All lists up to a million results; F3 works right away. A counter next to the find field shows how many matches the file has and which one you are on."),
+             "and multiline options. Find All lists up to a million results; F3 works right away. A counter next to the find field shows how many matches the file has and which one you are on. The matched text or the lines with a match can be copied, saved or opened in a new tab."),
             ("Replace across gigabytes", "Replace with $1 and named groups. Up to 50,000 changes are one undoable edit; "
              "bigger jobs stream to a new file: 22 million replacements in a 10 GB file used at most 63 MB of RAM."),
             ("Real editing", "Type, cut, copy, paste, undo and redo, duplicate or delete lines, auto-indent — on top of "
@@ -129,7 +129,7 @@ T = {
             ("Compare your way", "Side by side or as a unified diff, next and previous difference, ignore white space, case or timestamps, lines found in only one file, CSV compared by key, and patches applied."),
             ("Archives and big edits", "Files inside zip and tar archives, .xz and .bz2 files shown while they unpack, saving straight to .gz or .zst, multiple cursors, a column editor, and sort, de-duplicate or run any command on a file of any size."),
             ("Find in files and scripts", "Search a whole folder with file:line results, and use bigtext-cli for count, head, tail, slice, replace, CSV tools and JSON output in scripts. Sessions, portable mode, and a second launch opens in the running window."),
-            ("Comfortable for everyone", "High-contrast and colour-blind-safe themes, interface scaling, screen reader support, zen mode, wrapping at a column with a ruler, a clickable status bar, and settings remembered for each file."),
+            ("Comfortable for everyone", "High-contrast and colour-blind-safe themes, interface scaling, screen reader support, zen mode, a column ruler above the text, wrapping at a column with a guide line, a clickable status bar, and settings remembered for each file."),
             ("Also a comfortable code editor", "Syntax colours for Python, JavaScript, TypeScript, Java, C#, C/C++, Go, Rust, PHP, shell scripts, YAML and more, in One Dark, Monokai, GitHub or Solarized; a folder side bar as in Sublime Text; Ctrl+P to find a file, Ctrl+R for the functions and classes of a file, Ctrl+/ to comment lines out, and brackets that close themselves. Only the rows on screen are coloured, so a huge file stays just as fast."),
             ("Logs on servers", "Open user@server:/var/log/app.log over SSH with your keys, or an https:// or public s3:// file, without downloading it: only what is on screen comes over, and over SSH searches run on the server. Or follow a log's last megabytes like tail -F."),
             ("Web server logs", "nginx and Apache access logs, AWS load balancer and IIS logs, and syslog open as a table with a column per field. The web log report gives the top URLs, the 5xx errors per minute and the slowest requests from one pass: a 1 GB log in under 2 seconds."),
@@ -273,7 +273,7 @@ T = {
              "4–5 ГБ/с. Переход к строке и полоса прокрутки работают сразу, ещё до конца индексации."),
             ("Быстрый поиск и регулярные выражения", "Обычный текст — больше 4 ГБ/с, регулярные выражения за линейное время, "
              "учёт регистра, целые слова, многострочный режим. «Найти все» выводит до миллиона результатов, F3 "
-             "работает сразу. Счётчик рядом с полем поиска показывает, сколько совпадений в файле и какое из них текущее."),
+             "работает сразу. Счётчик рядом с полем поиска показывает, сколько совпадений в файле и какое из них текущее. Найденный текст или строки с совпадениями можно скопировать, сохранить или открыть в новой вкладке."),
             ("Замена в гигабайтах", "Замена с $1 и именованными группами. До 50 000 замен — одна отменяемая правка; "
              "большие задачи пишутся в новый файл потоком: 22 млн замен в файле на 10 ГБ — не больше 63 МБ ОЗУ."),
             ("Полноценное редактирование", "Ввод, вырезание, копирование, вставка, отмена и повтор, дублирование и "
@@ -299,7 +299,7 @@ T = {
             ("Сравнение как вам нужно", "Бок о бок или в виде unified diff, следующее и предыдущее отличие, без учёта пробелов, регистра или меток времени, строки только из одного файла, сравнение CSV по ключу и применение патчей."),
             ("Архивы и большие правки", "Файлы внутри архивов zip и tar, файлы .xz и .bz2, видимые ещё во время распаковки, сохранение сразу в .gz или .zst, несколько курсоров, редактор столбцов, сортировка, удаление повторов и любая команда над файлом любого размера."),
             ("Поиск в файлах и скрипты", "Поиск по всей папке с результатами file:line и bigtext-cli для count, head, tail, slice, replace, работы с CSV и вывода JSON в скриптах. Сеансы, портативный режим, а повторный запуск открывает файл в уже запущенном окне."),
-            ("Удобно каждому", "Высококонтрастные темы и темы для людей с нарушением цветового зрения, масштаб интерфейса, поддержка экранного диктора, режим дзен, перенос по столбцу с линейкой, кликабельная строка состояния и настройки, запоминаемые для каждого файла."),
+            ("Удобно каждому", "Высококонтрастные темы и темы для людей с нарушением цветового зрения, масштаб интерфейса, поддержка экранного диктора, режим дзен, линейка столбцов над текстом, перенос по столбцу с направляющей, кликабельная строка состояния и настройки, запоминаемые для каждого файла."),
             ("И удобный редактор кода", "Подсветка Python, JavaScript, TypeScript, Java, C#, C/C++, Go, Rust, PHP, shell-скриптов, YAML и других языков в цветах One Dark, Monokai, GitHub или Solarized; боковая панель папки, как в Sublime Text; Ctrl+P для поиска файла, Ctrl+R для функций и классов файла, Ctrl+/ для комментирования строк и автозакрытие скобок. Раскрашиваются только строки на экране, поэтому огромный файл остаётся таким же быстрым."),
             ("Логи на серверах", "Открывайте user@server:/var/log/app.log по SSH с вашими ключами или файл по https:// и публичный s3://, не скачивая его: передаётся только то, что на экране, а по SSH поиск выполняется на сервере. Или следите за последними мегабайтами лога, как tail -F."),
             ("Логи веб-серверов", "Логи доступа nginx и Apache, логи балансировщиков AWS и IIS, а также syslog открываются таблицей со столбцом на каждое поле. Отчёт по веб-логу за один проход даёт топ URL, ошибки 5xx по минутам и самые медленные запросы: лог в 1 ГБ меньше чем за 2 секунды."),
@@ -443,7 +443,7 @@ T = {
             ("Satrga bir zumda o'tish", "Siyrak satr indeksi (har 64 KB ga 8 bayt) fonda 4–5 GB/s tezlikda quriladi. "
              "Satrga o'tish va aylantirish paneli indekslash tugashidan oldin ham darhol ishlaydi."),
             ("Tezkor qidiruv va regex", "Oddiy matn 4 GB/s dan tez, chiziqli vaqtli muntazam ifodalar, katta-kichik harf, "
-             "butun so'z va ko'p satrli rejimlar. «Hammasini topish» milliongacha natijani ko'rsatadi, F3 darhol ishlaydi. Qidiruv maydoni yonidagi hisoblagich faylda nechta moslik borligini va hozir qaysi birida turganingizni ko'rsatadi."),
+             "butun so'z va ko'p satrli rejimlar. «Hammasini topish» milliongacha natijani ko'rsatadi, F3 darhol ishlaydi. Qidiruv maydoni yonidagi hisoblagich faylda nechta moslik borligini va hozir qaysi birida turganingizni ko'rsatadi. Topilgan matnni yoki mosligi bor satrlarni nusxalash, saqlash yoki yangi varaqda ochish mumkin."),
             ("Gigabaytlab almashtirish", "$1 va nomlangan guruhlar bilan almashtirish. 50 000 tagacha o'zgarish — bitta "
              "bekor qilinadigan tahrir; kattaroq ishlar yangi faylga oqim bilan yoziladi: 10 GB faylda 22 million "
              "almashtirish ko'pi bilan 63 MB xotira oldi."),
@@ -470,7 +470,7 @@ T = {
             ("Qulay taqqoslash", "Yonma-yon yoki unified diff ko'rinishida, keyingi va oldingi farq, bo'shliqlar, harf registri yoki vaqt belgilarini hisobga olmaslik, faqat bitta faylda bor satrlar, CSV'ni kalit bo'yicha taqqoslash va patch qo'llash."),
             ("Arxivlar va katta tahrirlar", "zip va tar arxivlari ichidagi fayllar, ochilayotgan paytdayoq ko'rinadigan .xz va .bz2 fayllar, to'g'ridan-to'g'ri .gz yoki .zst'ga saqlash, bir nechta kursor, ustun muharriri, istalgan hajmdagi faylda saralash, takrorlarni olib tashlash yoki istalgan buyruqni bajarish."),
             ("Fayllar ichida qidiruv va skriptlar", "Butun papka bo'ylab file:line natijali qidiruv va skriptlar uchun bigtext-cli: count, head, tail, slice, replace, CSV vositalari va JSON chiqishi. Seanslar, portativ rejim, ikkinchi ishga tushirish esa faylni ochiq oynada ochadi."),
-            ("Hamma uchun qulay", "Yuqori kontrastli va ranglarni ajratishda qiynaladiganlar uchun mavzular, interfeys masshtabi, ekran o'quvchi qo'llab-quvvatlashi, zen rejimi, belgilangan ustunda o'rash va chizg'ich, bosiladigan holat qatori va har bir fayl uchun eslab qolinadigan sozlamalar."),
+            ("Hamma uchun qulay", "Yuqori kontrastli va ranglarni ajratishda qiynaladiganlar uchun mavzular, interfeys masshtabi, ekran o'quvchi qo'llab-quvvatlashi, zen rejimi, matn ustidagi ustunlar chizg'ichi, belgilangan ustunda o'rash va chiziq, bosiladigan holat qatori va har bir fayl uchun eslab qolinadigan sozlamalar."),
             ("Qulay kod muharriri ham", "Python, JavaScript, TypeScript, Java, C#, C/C++, Go, Rust, PHP, shell skriptlar, YAML va boshqa tillar One Dark, Monokai, GitHub yoki Solarized ranglarida; Sublime Text'dagidek papka paneli; faylni topish uchun Ctrl+P, fayldagi funksiya va klasslar uchun Ctrl+R, satrlarni izohga aylantirish uchun Ctrl+/ va o'zi yopiladigan qavslar. Faqat ekrandagi satrlar bo'yaladi, shuning uchun ulkan fayl ham xuddi shunday tez qoladi."),
             ("Serverdagi loglar", "user@server:/var/log/app.log faylini kalitlaringiz bilan SSH orqali yoki https:// va ochiq s3:// faylni yuklab olmasdan oching: faqat ekrandagi qism keladi, SSH orqali esa qidiruv serverning o'zida bajariladi. Yoki logning oxirgi megabaytlarini tail -F kabi kuzatib boring."),
             ("Veb-server loglari", "nginx va Apache kirish loglari, AWS load balancer va IIS loglari hamda syslog har bir maydon alohida ustunda bo'lgan jadval bo'lib ochiladi. Veb-log hisoboti bir o'tishda eng ko'p so'ralgan URL'lar, daqiqalik 5xx xatolari va eng sekin so'rovlarni beradi: 1 GB log 2 soniyadan kamroq vaqtda."),

@@ -33,7 +33,7 @@ T = {
          "4–5 GB/s. Gehe zu Zeile und die Bildlaufleiste funktionieren sofort, schon bevor die Indizierung fertig ist."),
         ("Schnelle Suche und reguläre Ausdrücke", "Klartext mit über 4 GB/s und reguläre Ausdrücke in linearer Zeit, mit "
          "Optionen für Groß-/Kleinschreibung, ganze Wörter und mehrere Zeilen. „Alle suchen“ listet bis zu eine Million "
-         "Treffer; F3 funktioniert sofort. Ein Zähler neben dem Suchfeld zeigt, wie viele Treffer die Datei hat und bei welchem Sie sind."),
+         "Treffer; F3 funktioniert sofort. Ein Zähler neben dem Suchfeld zeigt, wie viele Treffer die Datei hat und bei welchem Sie sind. Den gefundenen Text oder die Zeilen mit Treffer können Sie kopieren, speichern oder in einem neuen Tab öffnen."),
         ("Ersetzen über Gigabytes", "Ersetzen mit $1 und benannten Gruppen. Bis zu 50.000 Änderungen sind ein Schritt, "
          "der sich rückgängig machen lässt; größere Aufgaben werden in eine neue Datei gestreamt: 22 Millionen "
          "Ersetzungen in einer 10-GB-Datei brauchten höchstens 63 MB RAM."),
@@ -86,7 +86,7 @@ T = {
          "bigtext-cli für count, head, tail, slice, replace, CSV-Werkzeuge und JSON-Ausgabe in Skripten nutzen. "
          "Sitzungen, portabler Modus, und ein zweiter Start öffnet im laufenden Fenster."),
         ("Bequem für alle", "Kontrastreiche und farbenblindsichere Themen, Skalierung der Oberfläche, Unterstützung für "
-         "Bildschirmleser, Zen-Modus, Umbruch an einer Spalte mit Lineal, eine anklickbare Statusleiste und "
+         "Bildschirmleser, Zen-Modus, ein Spaltenlineal über dem Text, Umbruch an einer Spalte mit Hilfslinie, eine anklickbare Statusleiste und "
          "Einstellungen, die für jede Datei gespeichert werden."),
         ("Auch ein angenehmer Code-Editor", "Syntaxfarben für Python, JavaScript, TypeScript, Java, C#, C/C++, Go, "
          "Rust, PHP, Shell-Skripte, YAML und mehr, in One Dark, Monokai, GitHub oder Solarized; eine Ordner-Seitenleiste "

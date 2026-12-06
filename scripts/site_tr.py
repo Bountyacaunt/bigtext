@@ -32,7 +32,7 @@ T = {
         ("Anında satıra git", "Seyrek bir satır indeksi (her 64 KB için 8 bayt) arka planda 4–5 GB/s hızla oluşturulur. "
          "Satıra git ve kaydırma çubuğu, indeksleme bitmeden bile hemen çalışır."),
         ("Hızlı arama ve regex", "Düz metin 4 GB/s'nin üzerinde, düzenli ifadeler doğrusal sürede; büyük/küçük harf, tam "
-         "sözcük ve çok satır seçenekleriyle. “Tümünü bul” bir milyona kadar sonucu listeler; F3 hemen çalışır. Arama alanının yanındaki sayaç, dosyada kaç eşleşme olduğunu ve hangisinde olduğunuzu gösterir."),
+         "sözcük ve çok satır seçenekleriyle. “Tümünü bul” bir milyona kadar sonucu listeler; F3 hemen çalışır. Arama alanının yanındaki sayaç, dosyada kaç eşleşme olduğunu ve hangisinde olduğunuzu gösterir. Bulunan metin ya da eşleşen satırlar kopyalanabilir, kaydedilebilir veya yeni bir sekmede açılabilir."),
         ("Gigabaytlar boyunca değiştir", "$1 ve adlandırılmış gruplarla değiştirin. 50.000'e kadar değişiklik geri "
          "alınabilir tek bir düzenlemedir; daha büyük işler yeni bir dosyaya akış olarak yazılır: 10 GB'lık bir dosyada "
          "22 milyon değiştirme en fazla 63 MB RAM kullandı."),
@@ -78,7 +78,7 @@ T = {
          "slice, replace, CSV araçları ve JSON çıktısı için bigtext-cli kullanın. Oturumlar, taşınabilir mod ve ikinci "
          "bir başlatma çalışan pencerede açılır."),
         ("Herkes için rahat", "Yüksek karşıtlıklı ve renk körlüğüne uygun temalar, arayüz ölçekleme, ekran okuyucu desteği, "
-         "zen modu, cetvelli bir sütunda kaydırma, tıklanabilir bir durum çubuğu ve her dosya için hatırlanan ayarlar."),
+         "zen modu, metnin üstünde bir sütun cetveli, kılavuz çizgili bir sütunda kaydırma, tıklanabilir bir durum çubuğu ve her dosya için hatırlanan ayarlar."),
         ("Rahat bir kod düzenleyici de", "Python, JavaScript, TypeScript, Java, C#, C/C++, Go, Rust, PHP, kabuk betikleri, "
          "YAML ve daha fazlası için One Dark, Monokai, GitHub veya Solarized renklerinde sözdizimi renkleri; Sublime "
          "Text'teki gibi bir klasör kenar çubuğu; dosya bulmak için Ctrl+P, bir dosyanın işlev ve sınıfları için Ctrl+R, "

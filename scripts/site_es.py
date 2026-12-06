@@ -34,7 +34,7 @@ T = {
          "termine la indexación."),
         ("Búsqueda rápida y regex", "Texto simple a más de 4 GB/s y expresiones regulares en tiempo lineal, con opciones de "
          "mayúsculas, palabra completa y varias líneas. «Buscar todo» lista hasta un millón de resultados; F3 funciona "
-         "en el acto. Un contador junto al campo de búsqueda muestra cuántas coincidencias tiene el archivo y en cuál estás."),
+         "en el acto. Un contador junto al campo de búsqueda muestra cuántas coincidencias tiene el archivo y en cuál estás. El texto encontrado o las líneas con coincidencias se pueden copiar, guardar o abrir en una pestaña nueva."),
         ("Reemplazar en gigabytes", "Reemplaza con $1 y grupos con nombre. Hasta 50.000 cambios son una sola edición que "
          "se puede deshacer; los trabajos mayores se escriben en un archivo nuevo: 22 millones de reemplazos en un "
          "archivo de 10 GB usaron como máximo 63 MB de RAM."),
@@ -82,7 +82,7 @@ T = {
          "para count, head, tail, slice, replace, herramientas CSV y salida JSON en scripts. Sesiones, modo portátil, y "
          "un segundo arranque abre en la ventana que ya está en marcha."),
         ("Cómodo para todos", "Temas de alto contraste y seguros para daltonismo, escalado de la interfaz, compatibilidad "
-         "con lectores de pantalla, modo zen, ajuste a una columna con regla, una barra de estado clicable y ajustes "
+         "con lectores de pantalla, modo zen, una regla de columnas sobre el texto, ajuste a una columna con línea guía, una barra de estado clicable y ajustes "
          "recordados para cada archivo."),
         ("También un editor de código cómodo", "Colores de sintaxis para Python, JavaScript, TypeScript, Java, C#, "
          "C/C++, Go, Rust, PHP, scripts de shell, YAML y más, en One Dark, Monokai, GitHub o Solarized; una barra "
