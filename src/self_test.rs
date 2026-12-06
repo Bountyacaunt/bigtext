@@ -9517,23 +9517,36 @@ impl SelfTest {
             }),
         );
         s(
-            "toolbars: View → Toolbar shows the bar, Semicolon on the CSV toolbar splits there, a narrow window puts the rest into »",
+            "toolbars: View → Toolbar shows the bar, Semicolon on the CSV toolbar splits there, a narrow window puts the rest into », the tabs stay put while a table is open",
             Box::new({
                 let mut size = egui::Vec2::ZERO;
                 let mut wide = 0usize;
+                let mut table = 0u64;
+                let mut tabs_top = 0.0f32;
+                let mut others: Vec<u64> = Vec::new();
                 move |app, c| {
                     use crate::app::commands::Cmd;
                     let Some(ctx) = app.test_ctx() else {
                         return Step::Fail("no context".into());
                     };
                     let late = |c: &Ctx, what: String| {
-                        if c.waited() > Duration::from_secs(3) {
+                        if c.mark_time.elapsed() > Duration::from_secs(3) {
                             Step::Fail(what)
                         } else {
                             Step::Wait
                         }
                     };
+                    let top = |ctx: &egui::Context| {
+                        egui::PanelState::load(ctx, egui::Id::new("tabs"))
+                            .map_or(0.0, |p| p.outer_rect.top())
+                    };
+                    let next = |c: &mut Ctx, mark: u64| {
+                        c.mark = mark;
+                        c.mark_time = Instant::now();
+                        Step::Wait
+                    };
                     if c.first() {
+                        c.mark_time = Instant::now();
                         app.run(&ctx, Cmd::Toolbar);
                         app.open_path(c.file("semi.txt"));
                         return Step::Wait;
@@ -9547,16 +9560,15 @@ impl SelfTest {
                                 // A .txt file: the table is turned on by hand, then split at
                                 // commas.
                                 c.key(Key::T, CTRL);
-                                c.mark = 1;
-                                Step::Wait
+                                next(c, 1)
                             }
                             1 => {
                                 if doc(app).table_state.dialect.is_none() {
                                     break 'step late(c, "no table".into());
                                 }
                                 doc(app).table_state.set_delim(b',');
-                                c.mark = 2;
-                                Step::Wait
+                                table = doc(app).id;
+                                next(c, 2)
                             }
                             2 => {
                                 let main = bar_buttons(&ctx, "toolbar");
@@ -9573,8 +9585,7 @@ impl SelfTest {
                                 }
                                 wide = csv.len();
                                 c.click(csv[2].center(), NONE);
-                                c.mark = 3;
-                                Step::Wait
+                                next(c, 3)
                             }
                             3 => {
                                 let delim = doc(app).table_state.dialect.map(|d| d.delim);
@@ -9586,10 +9597,9 @@ impl SelfTest {
                                 size = ctx.content_rect().size();
                                 let narrow = egui::vec2(360.0, size.y);
                                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(narrow));
-                                c.mark = 4;
-                                Step::Wait
+                                next(c, 4)
                             }
-                            _ => {
+                            4 => {
                                 let csv = bar_buttons(&ctx, "csvbar");
                                 let width = ctx.content_rect().width();
                                 if csv.is_empty() || csv.len() >= wide {
@@ -9597,9 +9607,45 @@ impl SelfTest {
                                     let what = format!("{n} of {wide} buttons at width {width}");
                                     break 'step late(c, what);
                                 }
+                                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+                                tabs_top = top(&ctx);
+                                app.open_path(c.file("ws.txt"));
+                                next(c, 5)
+                            }
+                            5 => {
+                                // A text tab beside the table: the CSV toolbar stays above the
+                                // tabs, so they do not move.
+                                if !wait_ready(app) || doc(app).table {
+                                    break 'step late(c, "ws.txt not opened as text".into());
+                                }
+                                if c.mark_time.elapsed() < Duration::from_millis(300) {
+                                    break 'step Step::Wait;
+                                }
+                                let now = top(&ctx);
+                                if (now - tabs_top).abs() > 0.5 {
+                                    let what = format!("tabs moved from {tabs_top} to {now}");
+                                    break 'step late(c, what);
+                                }
+                                app.test_close(table);
+                                // Earlier steps leave other tables open: shown as text for now.
+                                for d in app.docs.iter_mut().filter(|d| d.table) {
+                                    d.table = false;
+                                    others.push(d.id);
+                                }
+                                next(c, 6)
+                            }
+                            _ => {
+                                // No table open any more: the bar goes and the tabs move up.
+                                let now = top(&ctx);
+                                if now >= tabs_top - 0.5 {
+                                    let bar = app.settings.csv_bar;
+                                    let what =
+                                        format!("tabs still at {now}, View → CSV toolbar {bar}");
+                                    break 'step late(c, what);
+                                }
                                 Step::Next
                             }
-                    }
+                        }
                     };
                     // Also after a failure, so the next steps get the window as it was.
                     if matches!(step, Step::Next | Step::Fail(_)) {
@@ -9609,9 +9655,15 @@ impl SelfTest {
                         if app.settings.toolbar {
                             app.run(&ctx, Cmd::Toolbar);
                         }
-                        if let Some(id) = app.active_doc().map(|d| d.id) {
-                            app.test_close(id);
+                        for id in [table, app.active_doc().map_or(0, |d| d.id)] {
+                            if id != 0 && app.docs.iter().any(|d| d.id == id) {
+                                app.test_close(id);
+                            }
                         }
+                        for d in app.docs.iter_mut().filter(|d| others.contains(&d.id)) {
+                            d.table = true;
+                        }
+                        others.clear();
                         app.file_opts.clear();
                         c.mark = 0;
                     }
