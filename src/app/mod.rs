@@ -2737,9 +2737,6 @@ impl eframe::App for BigTextApp {
             if self.settings.toolbar {
                 egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
             }
-            if self.csv_bar_visible() {
-                egui::Panel::top("csvbar").show(ui, |ui| self.csv_bar(ui));
-            }
             // The status bar under everything, the side bar beside the tabs and the text.
             egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
             if self.folder.visible && self.folder.root.is_some() {
@@ -2751,6 +2748,10 @@ impl eframe::App for BigTextApp {
                     .show(ui, |ui| self.folder_panel(ui));
             }
             egui::Panel::top("tabs").show(ui, |ui| self.tab_bar(ui));
+            // Under the tabs: it comes and goes with the tab, and the tabs stay in place.
+            if self.csv_bar_visible() {
+                egui::Panel::top("csvbar").show(ui, |ui| self.csv_bar(ui));
+            }
         }
         self.match_count_tick();
         if self.search.open {
