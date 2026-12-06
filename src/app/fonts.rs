@@ -456,7 +456,7 @@ pub fn apply_font(ctx: &egui::Context, path: Option<&Path>) -> Result<bool, Stri
         .entry(egui::FontFamily::Proportional)
         .or_default()
         .push("Hack".into());
-    egui_phosphor::add_to_fonts(&mut defs, egui_phosphor::Variant::Regular);
+    super::toolbar::icons::regular::add_to_fonts(&mut defs);
     let mut mono = true;
     if let Some(p) = path {
         let bytes = std::fs::read(p).map_err(|e| super::friendly_io(&e, p))?;
