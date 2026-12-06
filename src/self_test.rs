@@ -9673,61 +9673,84 @@ r-2
                         app.open_path(c.file("semi.txt"));
                         return Step::Wait;
                     }
-                    match c.mark {
-                        0 => {
-                            if !wait_ready(app) {
-                                return Step::Wait;
+                    let step = 'step: {
+                        match c.mark {
+                            0 => {
+                                if !wait_ready(app) {
+                                    break 'step Step::Wait;
+                                }
+                                // A .txt file: the table is turned on by hand, then split at
+                                // commas.
+                                c.key(Key::T, CTRL);
+                                c.mark = 1;
+                                Step::Wait
                             }
-                            // A .txt file: the table is turned on by hand, then split at commas.
-                            c.key(Key::T, CTRL);
-                            c.mark = 1;
-                            Step::Wait
-                        }
-                        1 => {
-                            if doc(app).table_state.dialect.is_none() {
-                                return late(c, "no table".into());
+                            1 => {
+                                if doc(app).table_state.dialect.is_none() {
+                                    break 'step late(c, "no table".into());
+                                }
+                                doc(app).table_state.set_delim(b',');
+                                c.mark = 2;
+                                Step::Wait
                             }
-                            doc(app).table_state.set_delim(b',');
-                            c.mark = 2;
-                            Step::Wait
-                        }
-                        2 => {
-                            let main = bar_buttons(&ctx, "toolbar");
-                            let csv = bar_buttons(&ctx, "csvbar");
-                            // Text, then Comma, Semicolon…
-                            if !app.settings.toolbar || main.is_empty() || csv.len() < 3 {
-                                return late(c, format!("toolbar {} with {} buttons, CSV toolbar {} buttons", app.settings.toolbar, main.len(), csv.len()));
+                            2 => {
+                                let main = bar_buttons(&ctx, "toolbar");
+                                let csv = bar_buttons(&ctx, "csvbar");
+                                // Text, then Comma, Semicolon…
+                                if !app.settings.toolbar || main.is_empty() || csv.len() < 3 {
+                                    let on = app.settings.toolbar;
+                                    let what = format!(
+                                        "toolbar {on} with {} buttons, CSV toolbar {} buttons",
+                                        main.len(),
+                                        csv.len()
+                                    );
+                                    break 'step late(c, what);
+                                }
+                                wide = csv.len();
+                                c.click(csv[2].center(), NONE);
+                                c.mark = 3;
+                                Step::Wait
                             }
-                            wide = csv.len();
-                            c.click(csv[2].center(), NONE);
-                            c.mark = 3;
-                            Step::Wait
-                        }
-                        3 => {
-                            let delim = doc(app).table_state.dialect.map(|d| d.delim);
-                            if delim != Some(b';') {
-                                return late(c, format!("delimiter {:?} after Semicolon", delim.map(char::from)));
+                            3 => {
+                                let delim = doc(app).table_state.dialect.map(|d| d.delim);
+                                if delim != Some(b';') {
+                                    let got = delim.map(char::from);
+                                    let what = format!("delimiter {got:?} after Semicolon");
+                                    break 'step late(c, what);
+                                }
+                                size = ctx.content_rect().size();
+                                let narrow = egui::vec2(360.0, size.y);
+                                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(narrow));
+                                c.mark = 4;
+                                Step::Wait
                             }
-                            size = ctx.content_rect().size();
-                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(360.0, size.y)));
-                            c.mark = 4;
-                            Step::Wait
-                        }
-                        _ => {
-                            let csv = bar_buttons(&ctx, "csvbar");
-                            let width = ctx.content_rect().width();
-                            if csv.is_empty() || csv.len() >= wide {
-                                return late(c, format!("{} of {wide} buttons at width {width}", csv.len()));
+                            _ => {
+                                let csv = bar_buttons(&ctx, "csvbar");
+                                let width = ctx.content_rect().width();
+                                if csv.is_empty() || csv.len() >= wide {
+                                    let n = csv.len();
+                                    let what = format!("{n} of {wide} buttons at width {width}");
+                                    break 'step late(c, what);
+                                }
+                                Step::Next
                             }
-                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
-                            app.run(&ctx, Cmd::Toolbar);
-                            let id = doc(app).id;
-                            app.test_close(id);
-                            app.file_opts.clear();
-                            c.mark = 0;
-                            Step::Next
-                        }
                     }
+                    };
+                    // Also after a failure, so the next steps get the window as it was.
+                    if matches!(step, Step::Next | Step::Fail(_)) {
+                        if size != egui::Vec2::ZERO {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+                        }
+                        if app.settings.toolbar {
+                            app.run(&ctx, Cmd::Toolbar);
+                        }
+                        if let Some(id) = app.active_doc().map(|d| d.id) {
+                            app.test_close(id);
+                        }
+                        app.file_opts.clear();
+                        c.mark = 0;
+                    }
+                    step
                 }
             }),
         );
