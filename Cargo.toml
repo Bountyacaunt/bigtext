@@ -67,7 +67,7 @@ lzma-rust2 = { version = "0.23", default-features = false, features = ["std", "x
 bzip2 = "0.6"
 skrifa = "0.44"
 # Icons of View → Toolbar (Phosphor, MIT; only the regular weight).
-egui-phosphor = { version = "0.14", default-features = false, features = ["regular"] }
+egui-phosphor = { version = "0.14", default-features = false, features = ["subset"] }
 # Chinese, Japanese and Korean characters take two columns, accents none, as in terminals;
 # a letter and its accents are drawn as one.
 unicode-width = { version = "0.2", default-features = false }

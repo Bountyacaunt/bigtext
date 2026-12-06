@@ -3,7 +3,23 @@
 //! not fit the window go into a » menu at the end.
 
 use egui::{vec2, Color32, FontId, Sense, Stroke, StrokeKind, Ui, Vec2};
-use egui_phosphor::regular as icon;
+
+egui_phosphor::subset! {
+    /// The icons the bars use: only these go into the binary, not the whole Phosphor font.
+    pub mod icons {
+        use regular::{
+            ARROW_CLOCKWISE, ARROW_COUNTER_CLOCKWISE, ARROW_LINE_DOWN, ARROW_U_DOWN_LEFT, BINARY,
+            CARET_DOWN, CARET_UP, CHECK_SQUARE, CLIPBOARD_TEXT, COLUMNS,
+            COMMAND, COPY, COPY_SIMPLE, DOTS_THREE, EXPORT,
+            FILE_ARROW_DOWN, FILE_MAGNIFYING_GLASS, FILE_PLUS, FLOPPY_DISK, FOLDER_OPEN,
+            FUNNEL, HASH, INTERSECT, KEY_RETURN, LIST_NUMBERS,
+            LOCK_SIMPLE, MAGNIFYING_GLASS, RULER, SCISSORS, SORT_ASCENDING,
+            SORT_DESCENDING, SQUARE_SPLIT_VERTICAL, SWAP, TABLE, TEXT_AA,
+            TRASH,
+        };
+    }
+}
+use icons::regular as icon;
 
 use bigtext::csv::{Dialect, DELIMITERS};
 use bigtext::textops::Op;
