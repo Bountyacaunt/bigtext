@@ -1085,12 +1085,15 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
             st.widths[col] = (width(st, col) + r.drag_delta().x).max((MIN_CHARS as f32 + 1.0) * cw);
             st.fixed[col] = true;
         }
-        if r.double_clicked() {
+        // A triple click counts too: egui makes a double click a triple one when another click
+        // came just before it.
+        let double = r.double_clicked() || r.triple_clicked();
+        if double {
             // Back to fitting the content.
             st.widths[col] = 0.0;
             st.fixed[col] = false;
         }
-        if r.drag_stopped() || r.double_clicked() {
+        if r.drag_stopped() || double {
             st.changed();
         }
     }
@@ -1157,12 +1160,15 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
     }
 
     // Clicks in the body: a click puts the caret in the cell, a double click opens it for
-    // editing, as Enter does (in the text view when it cannot be edited in place).
+    // editing, as Enter does (in the text view when it cannot be edited in place). egui counts
+    // a double click as a triple one when another click came less than 0.6 s before it, on any
+    // cell, so a triple click opens the cell too. (The third click of a real triple click lands
+    // in the cell's editor, not here.)
     if let Some(pos) = resp
         .interact_pointer_pos()
-        .filter(|_| resp.clicked() || resp.double_clicked())
+        .filter(|_| resp.clicked() || resp.double_clicked() || resp.triple_clicked())
     {
-        let double = resp.double_clicked();
+        let double = resp.double_clicked() || resp.triple_clicked();
         let i = ((pos.y - body.top()) / rh).floor().max(0.0) as usize;
         let col = visible
             .iter()
