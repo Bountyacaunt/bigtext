@@ -2420,13 +2420,16 @@ impl SelfTest {
                     .unwrap_or(99);
                 let banner = doc(app).banner.clone();
                 let said = app.notice.as_ref().map(|n| n.text.clone());
-                // Quick, so without the time it took.
-                let expected = format!("Saved {}.", bigtext::jobs::human_bytes(disk.len() as u64));
+                // Without the time it took, unless a slow machine took a second or more.
+                let saved = format!("Saved {}", bigtext::jobs::human_bytes(disk.len() as u64));
+                let told = said.as_deref().is_some_and(|t| {
+                    t == format!("{saved}.") || (t.starts_with(&format!("{saved} in ")) && t.ends_with("s."))
+                });
                 check(
                     disk == format!("{ORIGINAL}X")
                         && leftovers == 0
                         && banner.is_none()
-                        && said.as_deref() == Some(expected.as_str()),
+                        && told,
                     format!(
                         "disk {disk:?}, temp files {leftovers}, banner {banner:?}, status {said:?}"
                     ),
