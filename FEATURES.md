@@ -68,11 +68,11 @@ keyboard shortcuts.
   line, or the entry's first line above a match inside a trace. The **Narrow** row adds
   conditions on top (`timeout`, then without `healthcheck`), shown as chips that can be removed;
   narrowing a finished filter reads only its lines. Click a line to jump to it.
-  **Save lines…** streams every kept line to a
-  new file (no limit); **Copy lines** puts them on the clipboard (up to 100 MB). Find All
-  results offer both in their **Matching lines ▾** menu. **Delete these** / **Keep only these** change the document
-  itself (drop every DEBUG line, keep only the errors): one undo step up to 50,000 runs of
-  lines, beyond that rewritten on disk like Replace All, with an optional `.bak`.
+  **Save lines…** streams every kept line to a new file (no limit); **Copy lines** puts them on
+  the clipboard (up to 100 MB). Find All results offer both in their **Matching lines ▾** menu.
+  **Delete these** / **Keep only these** change the document itself (drop every DEBUG line,
+  keep only the errors): one undo step up to 50,000 runs of lines, beyond that rewritten on disk
+  like Replace All, with an optional `.bak`.
 - **Highlights** (View → Highlights…, or **Mark** in the search bar): patterns painted in their
   own colours in every document — `ERROR` in red, a request id in blue — kept across sessions.
   Selecting a word (double click) also highlights its other occurrences on screen.
@@ -505,7 +505,8 @@ keyboard shortcuts.
   stages; the first 32 MB of a file are read.
 - **Tabs and sessions**: Ctrl+Tab in most-recently-used order, pinned tabs, close other tabs /
   tabs to the right, drag to move; the **▾** at the right end of the tab bar lists every open
-  tab (opened on the active one) to pick one with the mouse; **File → Sessions** saves the open files with positions,
+  tab (opened on the active one) to pick one with the mouse, and the **+** next to it opens a
+  new tab (Ctrl+N); **File → Sessions** saves the open files with positions,
   bookmarks, pins, filters and highlights under a name; **Edit → Copy file:line**
   (Ctrl+Shift+C) for `bigtext path:line`.
 - **Recent files and session restore**: tabs, positions, bookmarks and settings come back on

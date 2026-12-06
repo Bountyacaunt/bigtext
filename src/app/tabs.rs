@@ -31,6 +31,8 @@ pub struct TabBarSeen {
     /// The ▾ button that opens it, and the rows of the list wholly in view (tab, row).
     pub list_button: Option<egui::Rect>,
     pub list_rows: Vec<(usize, egui::Rect)>,
+    /// The + button that opens a new tab.
+    pub new_button: Option<egui::Rect>,
 }
 
 /// The list of all tabs in this frame.
@@ -339,9 +341,19 @@ impl BigTextApp {
             ..TabList::default()
         };
         let mut out = None;
-        // The list of all tabs at the right end, the tabs in what is left.
+        let mut new_tab = false;
+        let mut new_button = None;
+        let new_tip = match self.keymap.get(super::commands::Cmd::New) {
+            Some(k) => format!("{} ({})", tr("New tab"), super::commands::key_text(k)),
+            None => tr("New tab").to_string(),
+        };
+        // The list of all tabs and + for a new one at the right end (always in view, however
+        // many tabs there are), the tabs in what is left.
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
             self.tab_list_button(ui, &mut list);
+            let r = ui.button("+").on_hover_text(new_tip);
+            new_tab = r.clicked();
+            new_button = Some(r.rect);
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
                 out = Some(egui::ScrollArea::horizontal().show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -472,6 +484,7 @@ impl BigTextApp {
             list_open: list.open,
             list_button: list.button,
             list_rows: list.rows,
+            new_button,
             active: active_id,
             room: (out.content_size.x > out.inner_rect.width() + 0.5)
                 .then(|| ui.min_rect().bottom() - out.inner_rect.bottom()),
@@ -480,6 +493,9 @@ impl BigTextApp {
         };
         if let Some(i) = activate.or(list.pick) {
             self.active = i;
+        }
+        if new_tab {
+            self.new_doc();
         }
         if let Some((from, to)) = moved {
             self.move_tab(from, to);

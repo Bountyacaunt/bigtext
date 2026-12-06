@@ -10431,6 +10431,49 @@ r-2
             }),
         );
         s(
+            "many tabs: the + next to ▾ stays in view and opens a new empty tab",
+            Box::new(|app, c| {
+                if c.first() {
+                    let seen = &app.tab_bar_seen;
+                    let (Some(b), Some(list)) = (seen.new_button, seen.list_button) else {
+                        return Step::Fail("no + button".into());
+                    };
+                    let Some(screen) = app.test_ctx().map(|x| x.content_rect()) else {
+                        return Step::Fail("no context".into());
+                    };
+                    if !screen.contains_rect(b) || b.right() > list.left() + 0.5 {
+                        return Step::Fail(format!("+ at {b:?}, ▾ at {list:?}"));
+                    }
+                    // copied[0] is the tab that was active before the forty were opened.
+                    c.copied.truncate(1);
+                    c.copied.push(app.active.to_string());
+                    c.copied.push(app.docs.len().to_string());
+                    c.click(b.center(), NONE);
+                    return Step::Wait;
+                }
+                let n: usize = c.copied.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
+                let d = doc(app);
+                let (empty, untitled, id) = (d.buf.is_empty(), d.path.is_none(), d.id);
+                if app.docs.len() != n + 1 || app.active != n || !empty || !untitled {
+                    return if c.waited() > Duration::from_secs(3) {
+                        Step::Fail(format!(
+                            "{} tabs (was {n}), active {}, empty {empty}, untitled {untitled}",
+                            app.docs.len(),
+                            app.active
+                        ))
+                    } else {
+                        Step::Wait
+                    };
+                }
+                app.test_close(id);
+                if let Some(a) = c.copied.get(1).and_then(|s| s.parse::<usize>().ok()) {
+                    app.active = a;
+                }
+                c.copied.truncate(1);
+                Step::Next
+            }),
+        );
+        s(
             "many tabs: the tab bar's scroll bar has a strip of its own under the names (it was drawn over them)",
             Box::new(|app, c| {
                 let room = app.tab_bar_seen.room;
