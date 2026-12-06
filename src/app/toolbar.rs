@@ -9,13 +9,11 @@ egui_phosphor::subset! {
     pub mod icons {
         use regular::{
             ARROW_CLOCKWISE, ARROW_COUNTER_CLOCKWISE, ARROW_LINE_DOWN, ARROW_U_DOWN_LEFT, BINARY,
-            CARET_DOWN, CARET_UP, CHECK_SQUARE, CLIPBOARD_TEXT, COLUMNS,
-            COMMAND, COPY, COPY_SIMPLE, DOTS_THREE, EXPORT,
-            FILE_ARROW_DOWN, FILE_MAGNIFYING_GLASS, FILE_PLUS, FLOPPY_DISK, FOLDER_OPEN,
-            FUNNEL, HASH, INTERSECT, KEY_RETURN, LIST_NUMBERS,
-            LOCK_SIMPLE, MAGNIFYING_GLASS, RULER, SCISSORS, SORT_ASCENDING,
-            SORT_DESCENDING, SQUARE_SPLIT_VERTICAL, SWAP, TABLE, TEXT_AA,
-            TRASH,
+            CARET_DOWN, CARET_UP, CHART_BAR_HORIZONTAL, CHECK_SQUARE, CLIPBOARD_TEXT, COLUMNS,
+            COMMAND, COPY, DOTS_THREE, EXPORT, FILE_ARROW_DOWN, FILE_MAGNIFYING_GLASS, FILE_PLUS,
+            FLOPPY_DISK, FOLDER_OPEN, FUNNEL, HASH, INTERSECT, KEY_RETURN, LIST_NUMBERS,
+            LOCK_SIMPLE, MAGNIFYING_GLASS, RULER, SCISSORS, SORT_ASCENDING, SORT_DESCENDING,
+            SQUARE_SPLIT_VERTICAL, STACK_MINUS, SWAP, TABLE, TEXT_AA, TRASH,
         };
     }
 }
@@ -493,8 +491,8 @@ const CSV: &[Csv] = &[
     Csv::Sort(true),
     Csv::Gap,
     Csv::Cmd(Cmd::CheckRows, icon::CHECK_SQUARE),
-    Csv::Cmd(Cmd::Text(Op::Unique), icon::COPY_SIMPLE),
-    Csv::Cmd(Cmd::Text(Op::CountDuplicates), icon::LIST_NUMBERS),
+    Csv::Cmd(Cmd::Text(Op::Unique), icon::STACK_MINUS),
+    Csv::Cmd(Cmd::Text(Op::CountDuplicates), icon::CHART_BAR_HORIZONTAL),
     Csv::Gap,
     Csv::Cmd(Cmd::JoinTables, icon::INTERSECT),
     Csv::Extract,
