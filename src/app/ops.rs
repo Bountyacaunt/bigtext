@@ -477,6 +477,7 @@ impl BigTextApp {
         let waker = self.waker.clone();
         let mut close = None;
         let mut error = None;
+        let mut notice = None;
         let Some(d) = self.docs.iter_mut().find(|d| d.id == f.doc) else {
             return;
         };
@@ -515,7 +516,9 @@ impl BigTextApp {
                 d.eol_on_save = None;
                 d.eol_lone_cr = false;
                 let secs = f.elapsed.as_secs_f64();
-                d.banner = Some(Banner::Info(match &f.kind {
+                // A save that took a moment needs no time; a long one (a huge file) shows it.
+                let quick = secs < 1.0;
+                let text = match &f.kind {
                     WriteKind::Replace => trf("Replaced {n} matches; wrote {size} in {secs}s.", &[("n", &f.stats.count.to_string()), ("size", &human_bytes(f.stats.bytes_out)), ("secs", &format!("{secs:.2}"))]),
                     WriteKind::DeleteColumns(cols) => {
                         d.table_state.columns_deleted(cols);
@@ -525,6 +528,7 @@ impl BigTextApp {
                     WriteKind::ColumnEdit => trf("Filled the column on {n} lines in {secs}s.", &[("n", &f.stats.count.to_string()), ("secs", &format!("{secs:.2}"))]),
                     WriteKind::TextOp(op) => trf("{op}: wrote {size} in {secs}s.", &[("op", tr(op.name())), ("size", &human_bytes(f.stats.bytes_out)), ("secs", &format!("{secs:.2}"))]),
                     WriteKind::Lines => trf("Kept {n} lines; wrote {size} in {secs}s.", &[("n", &f.stats.count.to_string()), ("size", &human_bytes(f.stats.bytes_out)), ("secs", &format!("{secs:.2}"))]),
+                    WriteKind::Save if quick => trf("Saved {size}.", &[("size", &human_bytes(d.buf.len()))]),
                     WriteKind::Save => trf("Saved {size} in {secs}s.", &[("size", &human_bytes(d.buf.len())), ("secs", &format!("{secs:.2}"))]),
                     WriteKind::Csv(rw) => {
                         if matches!(rw, bigtext::csv::Rewrite::Derive { .. }) {
@@ -545,10 +549,15 @@ impl BigTextApp {
                         "Saved as {enc} ({size}). {n} characters do not exist in {enc} and were written as “?”.",
                         &[("enc", enc.name()), ("size", &human_bytes(f.stats.bytes_out)), ("n", &f.stats.count.to_string())],
                     ),
+                    WriteKind::Transcode(enc) if quick => super::i18n::trf("Saved as {enc} ({size}).", &[("enc", enc.name()), ("size", &human_bytes(f.stats.bytes_out))]),
                     WriteKind::Transcode(enc) => super::i18n::trf("Saved as {enc} ({size}) in {secs}s.", &[("enc", enc.name()), ("size", &human_bytes(f.stats.bytes_out)), ("secs", &format!("{secs:.2}"))]),
-                }));
-                if let Some(Banner::Info(t)) = &d.banner {
-                    self.announcement = Some(t.clone());
+                };
+                // What went fine goes to the status bar and fades; a loss stays over the text.
+                if matches!(f.kind, WriteKind::Transcode(_)) && f.stats.count > 0 {
+                    self.announcement = Some(text.clone());
+                    d.banner = Some(Banner::Info(text));
+                } else {
+                    notice = Some(text);
                 }
                 if d.close_after_save {
                     close = Some(d.id);
@@ -582,6 +591,9 @@ impl BigTextApp {
         }
         if let Some(e) = error {
             self.error = Some(e);
+        }
+        if let Some(t) = notice {
+            self.notify(t, None);
         }
         if let Some(id) = close {
             self.close_tab(id, true);
