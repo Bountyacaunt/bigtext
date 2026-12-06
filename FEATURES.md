@@ -156,13 +156,14 @@ keyboard shortcuts.
   views, read-only, follow and the command palette. Toggles show pressed while on, Save is grey
   until there is an edit, and the buttons that do not fit the window go into a » menu. Edit →
   Cut, Copy and Paste are in the menu too.
-- **CSV toolbar** (always over a table; over text with View → CSV toolbar): Text, then Comma,
-  Semicolon, Tab, Pipe and Custom (your own character, chosen with ▾) split the document into
-  columns as a table without changing the file; Columns ▾ has the selected column's commands
-  (sort, statistics, chart, filters, group, pivot, compare, rename, move, export, delete) with
-  Show all hidden and Clear selection; buttons for checking rows, sorting by the selected
-  column, removing and counting duplicate lines, joining tables, exporting the selected columns
-  or the table as JSON / Markdown / Excel, line numbers, the column ruler, and the Header menu.
+- **CSV toolbar** (while any tab is a table, so the tabs do not move; always with View → CSV
+  toolbar; greyed out in hex view): Text, then Comma, Semicolon, Tab, Pipe and Custom (your own
+  character, chosen with ▾) split the document into columns as a table without changing the
+  file; Columns ▾ has the selected column's commands (sort, statistics, chart, filters, group,
+  pivot, compare, rename, move, export, delete) with Show all hidden and Clear selection;
+  buttons for checking rows, sorting by the selected column, removing and counting duplicate
+  lines, joining tables, exporting the selected columns or the table as JSON / Markdown / Excel,
+  line numbers, the column ruler, and the Header menu.
 - **Other**: line numbers, zoom (Ctrl+wheel), word wrap (off by default; View → Wrap at the window
   width or a column, View → Ruler at column), light/dark theme,
   read-only toggle (auto for read-only files), external change detection with Reload, and a
