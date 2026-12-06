@@ -2421,7 +2421,7 @@ impl SelfTest {
             }),
         );
         s(
-            "save (Ctrl+S) writes the file atomically",
+            "save (Ctrl+S) writes the file atomically; the status bar says so, no banner over the text",
             Box::new(|app, c| {
                 if c.first() {
                     c.key(Key::End, CTRL);
@@ -2441,9 +2441,18 @@ impl SelfTest {
                             .count()
                     })
                     .unwrap_or(99);
+                let banner = doc(app).banner.clone();
+                let said = app.notice.as_ref().map(|n| n.text.clone());
+                // Quick, so without the time it took.
+                let expected = format!("Saved {}.", bigtext::jobs::human_bytes(disk.len() as u64));
                 check(
-                    disk == format!("{ORIGINAL}X") && leftovers == 0,
-                    format!("disk {disk:?}, temp files {leftovers}"),
+                    disk == format!("{ORIGINAL}X")
+                        && leftovers == 0
+                        && banner.is_none()
+                        && said.as_deref() == Some(expected.as_str()),
+                    format!(
+                        "disk {disk:?}, temp files {leftovers}, banner {banner:?}, status {said:?}"
+                    ),
                 )
             }),
         );
