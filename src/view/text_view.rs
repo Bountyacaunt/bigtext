@@ -47,7 +47,7 @@ pub struct ViewEnv<'a> {
     pub lang: super::highlight::Lang,
     /// Which split pane this is (0 = primary).
     pub pane: u8,
-    /// Spaces and tabs shown as `·` and `→`, line breaks as `↓` / `↵` / `←`, the end as `//`.
+    /// Spaces and tabs shown as `·` and `→`, line breaks as `↓` / `↵` / `←`, the end as `[EOF]`.
     pub show_ws: ShowWs,
     /// Line numbers in the gutter.
     pub show_gutter: bool,
@@ -75,7 +75,7 @@ pub struct DiffOverlay<'a> {
 pub struct ShowWs {
     pub text: bool,
     pub code: bool,
-    /// View → Show line breaks and end of file: `↓` / `↵` / `←` and `//`.
+    /// View → Show line breaks and end of file: `↓` / `↵` / `←` and `[EOF]`.
     pub breaks: bool,
 }
 
@@ -991,7 +991,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             );
         }
         // The end of the file: after its last character, or at the start of the empty line after
-        // a final line break.
+        // a final line break. `[EOF]`, not something like `//`, which reads as a comment in code.
         if env.show_ws.breaks
             && doc.is_ready()
             && reached_end
@@ -1002,7 +1002,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             text_painter.text(
                 pos2(x_of(end_cell), y + m.pad),
                 Align2::LEFT_TOP,
-                "//",
+                "[EOF]",
                 font.clone(),
                 look.marks,
             );

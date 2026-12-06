@@ -376,7 +376,7 @@ keyboard shortcuts.
 - **Matching brackets and tags** highlighted next to the caret; Ctrl+] jumps to the partner.
   **View → Show spaces and tabs** shows them as `·` and `→` (on or off for code and for other
   text separately); **View → Show line breaks and end of file** marks LF / CRLF / CR as `↓` / `↵` /
-  `←` and the end of the file as `//`.
+  `←` and the end of the file as `[EOF]`.
 - **JSON and XML**: **View → Structure** (Ctrl+Shift+J), an outline opened node by node (fine for a
   root array of millions of items, or an XML element tree), jumping to a path like `$.items[1234].id`
   (or `/catalog/item[1234]/price`) and copying the
