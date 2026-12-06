@@ -7691,6 +7691,64 @@ impl SelfTest {
                 Step::Next
             }),
         );
+        let mut before = (0.0f32, 0usize);
+        s(
+            "column ruler: the text starts below it and a click still lands in its cell; line breaks have their own switch",
+            Box::new(move |app, c| {
+                use crate::app::commands::Cmd;
+                let Some(ctx) = app.test_ctx() else {
+                    return Step::Fail("no context".into());
+                };
+                let top = |app: &mut BigTextApp| doc(app).view.text_rect.map_or(0.0, |r| r.top());
+                if c.mark == 0 {
+                    before = (top(app), doc(app).view.rows_on_screen);
+                    app.settings.show_ws = true;
+                    app.run(&ctx, Cmd::ColumnRuler);
+                    app.run(&ctx, Cmd::ShowBreaks);
+                    c.mark = 1;
+                    return Step::Wait;
+                }
+                if c.mark == 1 {
+                    let (now, rows) = (top(app), doc(app).view.rows_on_screen);
+                    if now <= before.0 || rows > before.1 {
+                        return if c.waited() > Duration::from_secs(3) {
+                            Step::Fail(format!("text top {} → {now}, rows {} → {rows}", before.0, before.1))
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    c.mark = 2;
+                    // "a b" then a one-cell tab: "c" is in cell 4.
+                    let p = pos(app, 0, 4.0);
+                    c.click(p, NONE);
+                    return Step::Wait;
+                }
+                let caret = doc(app).view.caret;
+                let on = (app.settings.column_ruler, app.settings.show_breaks);
+                if caret != 4 || on != (true, true) {
+                    return if c.waited() > Duration::from_secs(3) {
+                        Step::Fail(format!("caret {caret}, ruler and breaks {on:?}"))
+                    } else {
+                        Step::Wait
+                    };
+                }
+                c.mark = 0;
+                Step::Next
+            }),
+        );
+        s(
+            "screenshot: column ruler, whitespace, line breaks and [EOF]",
+            shot_step("selftest-ruler.png"),
+        );
+        s(
+            "column ruler and line breaks off again",
+            Box::new(|app, _c| {
+                app.settings.column_ruler = false;
+                app.settings.show_breaks = false;
+                app.settings.show_ws = false;
+                Step::Next
+            }),
+        );
         s("open outline.json", open_step("outline.json"));
         s(
             "JSON structure: the top level's keys in the side panel",
