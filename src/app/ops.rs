@@ -518,6 +518,8 @@ impl BigTextApp {
                 let secs = f.elapsed.as_secs_f64();
                 // A save that took a moment needs no time; a long one (a huge file) shows it.
                 let quick = secs < 1.0;
+                // Characters the target encoding could not hold: the only result that warns.
+                let lossy = matches!(f.kind, WriteKind::Transcode(_)) && f.stats.count > 0;
                 let text = match &f.kind {
                     WriteKind::Replace => trf("Replaced {n} matches; wrote {size} in {secs}s.", &[("n", &f.stats.count.to_string()), ("size", &human_bytes(f.stats.bytes_out)), ("secs", &format!("{secs:.2}"))]),
                     WriteKind::DeleteColumns(cols) => {
@@ -541,11 +543,11 @@ impl BigTextApp {
                     }
                     // A Unicode target counts the unreadable bytes, written as U+FFFD; another
                     // counts the characters it lacks, written as '?' (see Transform::Transcode).
-                    WriteKind::Transcode(enc) if f.stats.count > 0 && enc.is_unicode() => super::i18n::trf(
+                    WriteKind::Transcode(enc) if lossy && enc.is_unicode() => super::i18n::trf(
                         "Saved as {enc} ({size}). The file had {n} unreadable characters; they were written as “�”.",
                         &[("enc", enc.name()), ("size", &human_bytes(f.stats.bytes_out)), ("n", &f.stats.count.to_string())],
                     ),
-                    WriteKind::Transcode(enc) if f.stats.count > 0 => super::i18n::trf(
+                    WriteKind::Transcode(enc) if lossy => super::i18n::trf(
                         "Saved as {enc} ({size}). {n} characters do not exist in {enc} and were written as “?”.",
                         &[("enc", enc.name()), ("size", &human_bytes(f.stats.bytes_out)), ("n", &f.stats.count.to_string())],
                     ),
@@ -553,7 +555,7 @@ impl BigTextApp {
                     WriteKind::Transcode(enc) => super::i18n::trf("Saved as {enc} ({size}) in {secs}s.", &[("enc", enc.name()), ("size", &human_bytes(f.stats.bytes_out)), ("secs", &format!("{secs:.2}"))]),
                 };
                 // What went fine goes to the status bar and fades; a loss stays over the text.
-                if matches!(f.kind, WriteKind::Transcode(_)) && f.stats.count > 0 {
+                if lossy {
                     self.announcement = Some(text.clone());
                     d.banner = Some(Banner::Info(text));
                 } else {
