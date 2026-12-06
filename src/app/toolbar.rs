@@ -740,6 +740,14 @@ fn tool(ui: &mut Ui, content: &str, tip: &str, enabled: bool, on: bool) -> bool 
         StrokeKind::Inside,
     );
     p.galley(rect.center() - galley.size() / 2.0, galley, color);
+    // Painted by hand, so the screen reader gets the tooltip as the button's name.
+    resp.widget_info(|| {
+        if on {
+            egui::WidgetInfo::selected(egui::WidgetType::Button, enabled, true, tip)
+        } else {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, tip)
+        }
+    });
     let resp = resp.on_hover_text(tip);
     enabled && resp.clicked()
 }
