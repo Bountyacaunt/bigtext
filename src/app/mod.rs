@@ -266,7 +266,7 @@ pub struct Settings {
     pub level_bar: bool,
     /// Saved searches (the ★ menu of the search bar).
     pub saved: Vec<saved_searches::SavedSearch>,
-    /// View → Show whitespace and line breaks, in text and in code (off: indent guides only).
+    /// View → Show spaces and tabs, in text and in code (off: indent guides only).
     pub show_ws: bool,
     pub show_ws_code: bool,
     /// View → Show line breaks and end of file.
@@ -1034,9 +1034,11 @@ impl BigTextApp {
             app.ai.cfg = ai_settings::AiConfig::from_lines(&state.ai);
             app.settings.show_ws = state.show_ws.unwrap_or(false);
             app.settings.show_ws_code = state.show_ws_code.unwrap_or(false);
-            // Line breaks were shown with the whitespace of other text before they had their own
-            // switch.
-            app.settings.show_breaks = state.show_breaks.unwrap_or(app.settings.show_ws);
+            // Line breaks were shown with the whitespace, of other text or of code, before they had
+            // their own switch: whoever had either on keeps seeing them.
+            app.settings.show_breaks = state
+                .show_breaks
+                .unwrap_or(app.settings.show_ws || app.settings.show_ws_code);
             if let Some(root) = state.folder.take() {
                 app.restore_folder(
                     root,

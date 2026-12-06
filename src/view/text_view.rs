@@ -69,8 +69,8 @@ pub struct DiffOverlay<'a> {
     pub added: bool,
 }
 
-/// View → Show whitespace, kept apart for code (where the indentation shows as guides) and for
-/// other text.
+/// View → Show spaces and tabs, kept apart for code (where the indentation shows as guides) and
+/// for other text; View → Show line breaks and end of file, one switch for both.
 #[derive(Clone, Copy, Default)]
 pub struct ShowWs {
     pub text: bool,
