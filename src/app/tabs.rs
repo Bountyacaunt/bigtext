@@ -274,8 +274,8 @@ impl BigTextApp {
         self.close_many(ids);
     }
 
-    /// The ▾ at the right end of the tab bar: every open tab in a list, to pick one with the
-    /// mouse when the bar cannot show them all. It opens on the active tab.
+    /// The ▾ after the tabs (at the right end once they do not fit): every open tab in a list,
+    /// to pick one with the mouse when the bar cannot show them all. It opens on the active tab.
     fn tab_list_button(&self, ui: &mut egui::Ui, list: &mut TabList) {
         let r = ui.menu_button("▾", |ui| {
             list.open = true;
@@ -347,134 +347,143 @@ impl BigTextApp {
             Some(k) => format!("{} ({})", tr("New tab"), super::commands::key_text(k)),
             None => tr("New tab").to_string(),
         };
-        // The list of all tabs and + for a new one at the right end (always in view, however
-        // many tabs there are), the tabs in what is left.
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-            self.tab_list_button(ui, &mut list);
-            let r = ui.button("+").on_hover_text(new_tip);
-            new_tab = r.clicked();
-            new_button = Some(r.rect);
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
-                out = Some(egui::ScrollArea::horizontal().show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        for (i, d) in self.docs.iter().enumerate() {
-                            let mut label = if d.pinned {
-                                format!("📌 {}", d.title)
-                            } else {
-                                d.title.clone()
-                            };
-                            if d.is_modified() {
-                                label.push_str(" *");
-                            }
-                            let unseen = d.alerts.as_ref().map_or(0, |a| a.unseen);
-                            let label = if unseen > 0 {
-                                let mut job = egui::text::LayoutJob::default();
-                                let style = ui.style();
-                                egui::RichText::new(format!("{label} ")).append_to(
-                                    &mut job,
-                                    style,
-                                    egui::FontSelection::Default,
-                                    egui::Align::Center,
-                                );
-                                egui::RichText::new(format!("🔔{unseen}"))
-                                    .color(ui.visuals().error_fg_color)
-                                    .strong()
-                                    .append_to(
+        // The tabs, then + for a new one and ▾ for the list of all tabs, as in Windows Terminal:
+        // right after the last tab while the tabs fit, at the right end (always in view) once
+        // they do not. The room for the buttons is last frame's.
+        let buttons = match (self.tab_bar_seen.new_button, self.tab_bar_seen.list_button) {
+            (Some(a), Some(b)) => a.width() + b.width(),
+            _ => 48.0,
+        } + 2.0 * ui.spacing().item_spacing.x;
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+            let max_w = (ui.available_width() - buttons).max(0.0);
+            out = Some(
+                egui::ScrollArea::horizontal()
+                    .max_width(max_w)
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            for (i, d) in self.docs.iter().enumerate() {
+                                let mut label = if d.pinned {
+                                    format!("📌 {}", d.title)
+                                } else {
+                                    d.title.clone()
+                                };
+                                if d.is_modified() {
+                                    label.push_str(" *");
+                                }
+                                let unseen = d.alerts.as_ref().map_or(0, |a| a.unseen);
+                                let label = if unseen > 0 {
+                                    let mut job = egui::text::LayoutJob::default();
+                                    let style = ui.style();
+                                    egui::RichText::new(format!("{label} ")).append_to(
                                         &mut job,
                                         style,
                                         egui::FontSelection::Default,
                                         egui::Align::Center,
                                     );
-                                egui::WidgetText::from(job)
-                            } else {
-                                egui::WidgetText::from(label)
-                            };
-                            let r = ui.add(
-                                egui::Button::selectable(i == self.active, label)
-                                    .sense(egui::Sense::click_and_drag()),
-                            );
-                            if i == self.active {
-                                active_rect = Some(r.rect);
-                            }
-                            r.dnd_set_drag_payload(i);
-                            if r.dnd_hover_payload::<usize>()
-                                .is_some_and(|from| *from != i)
-                            {
-                                let x =
-                                    if r.dnd_hover_payload::<usize>().is_some_and(|from| *from < i)
+                                    egui::RichText::new(format!("🔔{unseen}"))
+                                        .color(ui.visuals().error_fg_color)
+                                        .strong()
+                                        .append_to(
+                                            &mut job,
+                                            style,
+                                            egui::FontSelection::Default,
+                                            egui::Align::Center,
+                                        );
+                                    egui::WidgetText::from(job)
+                                } else {
+                                    egui::WidgetText::from(label)
+                                };
+                                let r = ui.add(
+                                    egui::Button::selectable(i == self.active, label)
+                                        .sense(egui::Sense::click_and_drag()),
+                                );
+                                if i == self.active {
+                                    active_rect = Some(r.rect);
+                                }
+                                r.dnd_set_drag_payload(i);
+                                if r.dnd_hover_payload::<usize>()
+                                    .is_some_and(|from| *from != i)
+                                {
+                                    let x = if r
+                                        .dnd_hover_payload::<usize>()
+                                        .is_some_and(|from| *from < i)
                                     {
                                         r.rect.right()
                                     } else {
                                         r.rect.left()
                                     };
-                                ui.painter().vline(
-                                    x,
-                                    r.rect.y_range(),
-                                    egui::Stroke::new(2.0, ui.visuals().selection.stroke.color),
-                                );
-                            }
-                            if let Some(from) = r.dnd_release_payload::<usize>() {
-                                moved = Some((*from, i));
-                            }
-                            if r.clicked() {
-                                activate = Some(i);
-                            }
-                            if r.middle_clicked() && !d.pinned {
-                                close = Some(d.id);
-                            }
-                            // An untitled tab has no path, and an empty tooltip is a bare box.
-                            let r = match d.path.as_deref() {
-                                Some(p) => r.on_hover_text(file::display_path(p)),
-                                None => r,
-                            };
-                            let link_here =
-                                active_id != Some(d.id) && d.is_ready() && !d.hex && !d.table;
-                            let linked_here = active_link == Some(d.id);
-                            r.context_menu(|ui| {
-                                let id = d.id;
-                                let mut item = |ui: &mut egui::Ui, label: &'static str| {
-                                    if ui.button(tr(label)).clicked() {
-                                        menu = Some((id, label));
-                                        ui.close();
-                                    }
-                                };
-                                item(ui, if d.pinned { "Unpin tab" } else { "Pin tab" });
-                                if linked_here {
-                                    item(ui, "Unlink");
-                                } else if link_here {
-                                    item(ui, "Link scrolling with this tab");
+                                    ui.painter().vline(
+                                        x,
+                                        r.rect.y_range(),
+                                        egui::Stroke::new(2.0, ui.visuals().selection.stroke.color),
+                                    );
                                 }
-                                ui.separator();
-                                item(ui, "Close");
-                                item(ui, "Close other tabs");
-                                item(ui, "Close tabs to the right");
-                                if d.path.is_some() {
-                                    ui.separator();
-                                    item(ui, "Copy path");
-                                    item(ui, "Show in folder");
-                                    item(ui, "Open terminal here");
-                                    item(ui, "Open with the default app");
+                                if let Some(from) = r.dnd_release_payload::<usize>() {
+                                    moved = Some((*from, i));
                                 }
-                            });
-                            if !d.pinned {
-                                let x = ui.small_button("×");
-                                if x.clicked() {
+                                if r.clicked() {
+                                    activate = Some(i);
+                                }
+                                if r.middle_clicked() && !d.pinned {
                                     close = Some(d.id);
                                 }
-                                if i == self.active {
-                                    active_rect = active_rect.map(|a| a.union(x.rect));
+                                // An untitled tab has no path, and an empty tooltip is a bare box.
+                                let r = match d.path.as_deref() {
+                                    Some(p) => r.on_hover_text(file::display_path(p)),
+                                    None => r,
+                                };
+                                let link_here =
+                                    active_id != Some(d.id) && d.is_ready() && !d.hex && !d.table;
+                                let linked_here = active_link == Some(d.id);
+                                r.context_menu(|ui| {
+                                    let id = d.id;
+                                    let mut item = |ui: &mut egui::Ui, label: &'static str| {
+                                        if ui.button(tr(label)).clicked() {
+                                            menu = Some((id, label));
+                                            ui.close();
+                                        }
+                                    };
+                                    item(ui, if d.pinned { "Unpin tab" } else { "Pin tab" });
+                                    if linked_here {
+                                        item(ui, "Unlink");
+                                    } else if link_here {
+                                        item(ui, "Link scrolling with this tab");
+                                    }
+                                    ui.separator();
+                                    item(ui, "Close");
+                                    item(ui, "Close other tabs");
+                                    item(ui, "Close tabs to the right");
+                                    if d.path.is_some() {
+                                        ui.separator();
+                                        item(ui, "Copy path");
+                                        item(ui, "Show in folder");
+                                        item(ui, "Open terminal here");
+                                        item(ui, "Open with the default app");
+                                    }
+                                });
+                                if !d.pinned {
+                                    let x = ui.small_button("×");
+                                    if x.clicked() {
+                                        close = Some(d.id);
+                                    }
+                                    if i == self.active {
+                                        active_rect = active_rect.map(|a| a.union(x.rect));
+                                    }
                                 }
-                            }
-                            if i == self.active && reveal {
-                                if let Some(a) = active_rect {
-                                    ui.scroll_to_rect(a, None);
+                                if i == self.active && reveal {
+                                    if let Some(a) = active_rect {
+                                        ui.scroll_to_rect(a, None);
+                                    }
                                 }
+                                ui.separator();
                             }
-                            ui.separator();
-                        }
-                    });
-                }));
-            });
+                        });
+                    }),
+            );
+            let r = ui.button("+").on_hover_text(new_tip);
+            new_tab = r.clicked();
+            new_button = Some(r.rect);
+            self.tab_list_button(ui, &mut list);
         });
         let Some(out) = out else {
             return;

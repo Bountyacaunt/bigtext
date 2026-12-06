@@ -504,9 +504,9 @@ keyboard shortcuts.
   Markdown headings, CSS selectors, top-level YAML keys, Makefile targets and Dockerfile
   stages; the first 32 MB of a file are read.
 - **Tabs and sessions**: Ctrl+Tab in most-recently-used order, pinned tabs, close other tabs /
-  tabs to the right, drag to move; the **▾** at the right end of the tab bar lists every open
-  tab (opened on the active one) to pick one with the mouse, and the **+** next to it opens a
-  new tab (Ctrl+N); **File → Sessions** saves the open files with positions,
+  tabs to the right, drag to move; after the last tab (at the right end once the tabs do not
+  fit) **+** opens a new tab (Ctrl+N) and **▾** lists every open tab (opened on the active one)
+  to pick one with the mouse; **File → Sessions** saves the open files with positions,
   bookmarks, pins, filters and highlights under a name; **Edit → Copy file:line**
   (Ctrl+Shift+C) for `bigtext path:line`.
 - **Recent files and session restore**: tabs, positions, bookmarks and settings come back on

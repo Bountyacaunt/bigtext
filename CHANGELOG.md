@@ -11,8 +11,8 @@ All notable changes to BigText. Each release on
   every line with a match, or only the matched text (or a capture group of it), one per line.
   The new tab is a document of any size to edit and save (Save asks where); Copy takes up to
   100 MB. The Save lines…, Copy lines and Save matches… buttons moved into these menus.
-- **A + button on the tab bar**, next to ▾, opens a new tab (Ctrl+N). It stays in view however
-  many tabs are open.
+- **A + button on the tab bar** opens a new tab (Ctrl+N). It comes right after the last tab,
+  followed by the ▾ list of all tabs, and both stay at the right end once the tabs do not fit.
 
 ### Added (contributed by Bountyacaunt)
 

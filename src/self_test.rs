@@ -1122,6 +1122,24 @@ impl SelfTest {
             }),
         );
         s(
+            "tab bar: + and ▾ come right after the only tab while the tabs fit",
+            Box::new(|app, _c| {
+                let seen = &app.tab_bar_seen;
+                let (Some(new), Some(list)) = (seen.new_button, seen.list_button) else {
+                    return Step::Fail("no + or ▾ button".into());
+                };
+                let Some(screen) = app.test_ctx().map(|x| x.content_rect()) else {
+                    return Step::Fail("no context".into());
+                };
+                check(
+                    app.docs.len() == 1
+                        && new.right() <= list.left() + 0.5
+                        && new.left() < screen.center().x,
+                    format!("{} tabs, + at {new:?}, ▾ at {list:?}", app.docs.len()),
+                )
+            }),
+        );
+        s(
             "screenshot: first start page",
             shot_step("selftest-welcome.png"),
         );
