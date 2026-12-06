@@ -143,6 +143,29 @@ fn pos(app: &mut BigTextApp, row: usize, col: f32) -> Pos2 {
     )
 }
 
+/// The clickable widgets on the panel `bar` in the last frame, left to right.
+fn bar_buttons(ctx: &egui::Context, bar: &str) -> Vec<egui::Rect> {
+    let Some(panel) = egui::PanelState::load(ctx, egui::Id::new(bar)) else {
+        return Vec::new();
+    };
+    let r = panel.outer_rect;
+    let mut v: Vec<egui::Rect> = ctx.viewport(|vp| {
+        vp.prev_pass
+            .widgets
+            .layers()
+            .flat_map(|(_, ws)| ws.iter())
+            .filter(|w| {
+                w.sense.senses_click()
+                    && r.contains_rect(w.rect)
+                    && w.rect.width() < r.width() / 2.0
+            })
+            .map(|w| w.rect)
+            .collect()
+    });
+    v.sort_by(|a, b| a.left().total_cmp(&b.left()));
+    v
+}
+
 fn check(ok: bool, msg: impl Into<String>) -> Step {
     if ok {
         Step::Next
@@ -9626,6 +9649,86 @@ r-2
                         && heard.as_deref() == Some("Opened semi.txt"),
                     format!("exposed {said:?}, announced {heard:?}"),
                 )
+            }),
+        );
+        s(
+            "toolbars: View → Toolbar shows the bar, Semicolon on the CSV toolbar splits there, a narrow window puts the rest into »",
+            Box::new({
+                let mut size = egui::Vec2::ZERO;
+                let mut wide = 0usize;
+                move |app, c| {
+                    use crate::app::commands::Cmd;
+                    let Some(ctx) = app.test_ctx() else {
+                        return Step::Fail("no context".into());
+                    };
+                    let late = |c: &Ctx, what: String| {
+                        if c.waited() > Duration::from_secs(3) {
+                            Step::Fail(what)
+                        } else {
+                            Step::Wait
+                        }
+                    };
+                    if c.first() {
+                        app.run(&ctx, Cmd::Toolbar);
+                        app.open_path(c.file("semi.txt"));
+                        return Step::Wait;
+                    }
+                    match c.mark {
+                        0 => {
+                            if !wait_ready(app) {
+                                return Step::Wait;
+                            }
+                            // A .txt file: the table is turned on by hand, then split at commas.
+                            c.key(Key::T, CTRL);
+                            c.mark = 1;
+                            Step::Wait
+                        }
+                        1 => {
+                            if doc(app).table_state.dialect.is_none() {
+                                return late(c, "no table".into());
+                            }
+                            doc(app).table_state.set_delim(b',');
+                            c.mark = 2;
+                            Step::Wait
+                        }
+                        2 => {
+                            let main = bar_buttons(&ctx, "toolbar");
+                            let csv = bar_buttons(&ctx, "csvbar");
+                            // Text, then Comma, Semicolon…
+                            if !app.settings.toolbar || main.is_empty() || csv.len() < 3 {
+                                return late(c, format!("toolbar {} with {} buttons, CSV toolbar {} buttons", app.settings.toolbar, main.len(), csv.len()));
+                            }
+                            wide = csv.len();
+                            c.click(csv[2].center(), NONE);
+                            c.mark = 3;
+                            Step::Wait
+                        }
+                        3 => {
+                            let delim = doc(app).table_state.dialect.map(|d| d.delim);
+                            if delim != Some(b';') {
+                                return late(c, format!("delimiter {:?} after Semicolon", delim.map(char::from)));
+                            }
+                            size = ctx.content_rect().size();
+                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(360.0, size.y)));
+                            c.mark = 4;
+                            Step::Wait
+                        }
+                        _ => {
+                            let csv = bar_buttons(&ctx, "csvbar");
+                            let width = ctx.content_rect().width();
+                            if csv.is_empty() || csv.len() >= wide {
+                                return late(c, format!("{} of {wide} buttons at width {width}", csv.len()));
+                            }
+                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+                            app.run(&ctx, Cmd::Toolbar);
+                            let id = doc(app).id;
+                            app.test_close(id);
+                            app.file_opts.clear();
+                            c.mark = 0;
+                            Step::Next
+                        }
+                    }
+                }
             }),
         );
         s(
