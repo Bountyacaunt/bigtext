@@ -5393,8 +5393,14 @@ impl SelfTest {
                     ("5", "a,\"b\" c d"),
                     ("8", "last"),
                 ];
+                // The index finishes between frames, so the rows drawn last may still be the
+                // lines before it: they are checked again on the next frames.
                 if rows != want {
-                    return Step::Fail(format!("rows {shown:?}"));
+                    return if c.waited() > Duration::from_secs(5) {
+                        Step::Fail(format!("rows {shown:?}"))
+                    } else {
+                        Step::Wait
+                    };
                 }
                 let shot = c.shot.clone().map(|d| d.join("selftest-csv-multiline.png"));
                 if c.mark == 0 {
