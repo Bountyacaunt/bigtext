@@ -1551,4 +1551,18 @@ pub static DE: &[(&str, &str)] = &[
     // AI: asked once.
     ("From now on, run steps that only read without asking", "Ab jetzt Schritte, die nur lesen, ohne Nachfrage ausführen"),
     ("They only read the file and send its short results; steps that change it always wait for Apply (AI settings)", "Sie lesen die Datei nur und senden kurze Ergebnisse; Schritte, die sie ändern, warten immer auf Anwenden (KI-Einstellungen)"),
+    // Find All: the Matching lines ▾ and Matches ▾ menus.
+    ("Matching lines", "Zeilen mit Treffer"),
+    ("Matches", "Treffer"),
+    ("Save to a file…", "In Datei speichern…"),
+    ("Every line with a match: save to a file, copy or open in a new tab", "Alle Zeilen mit Treffer: in eine Datei speichern, kopieren oder in neuem Tab öffnen"),
+    ("Only the matched text (or a group of it), one per line: save to a file, copy or open in a new tab", "Nur der gefundene Text (oder eine Gruppe daraus), einer pro Zeile: in eine Datei speichern, kopieren oder in neuem Tab öffnen"),
+    ("Copy matches", "Treffer kopieren"),
+    ("Matches in a new tab", "Treffer in neuem Tab"),
+    ("The matches are larger than {size}. Save them to a file instead.", "Die Treffer sind größer als {size}. Speichern Sie sie stattdessen in eine Datei."),
+    ("The lines are larger than {size}. Save them to a file instead.", "Die Zeilen sind größer als {size}. Speichern Sie sie stattdessen in eine Datei."),
+    ("Matches of “{pattern}” ({name})", "Treffer von „{pattern}“ ({name})"),
+    ("Lines with “{pattern}” ({name})", "Zeilen mit „{pattern}“ ({name})"),
+    ("Collecting matches", "Treffer werden gesammelt"),
+    ("Collecting lines", "Zeilen werden gesammelt"),
 ];

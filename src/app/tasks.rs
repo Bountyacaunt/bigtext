@@ -35,6 +35,8 @@ pub enum TaskOutcome {
     Groups(Box<(String, bigtext::csv::Groups)>),
     /// A temporary CSV (converted JSON Lines, filtered rows) to open read-only as a table.
     TempTable(Box<TempTable>),
+    /// A temporary text file (the lines or matches of Find All) to open as a document to edit.
+    TempText(Box<TempTable>),
     /// The fields of JSON records (document title, fields) for the fields window.
     JsonFields(Box<(String, bigtext::json_fields::Fields)>),
     /// Where a patch's hunks go, to apply to the document.
@@ -156,6 +158,7 @@ impl BigTextApp {
             TaskOutcome::Stats(s) => self.csv.stats = Some(*s),
             TaskOutcome::Merged(m) => self.on_merged(*m),
             TaskOutcome::TempTable(t) => self.open_temp_table(*t),
+            TaskOutcome::TempText(t) => self.open_temp_text(*t),
             TaskOutcome::Command(o) => self.on_command_output(*o),
             TaskOutcome::Groups(g) => self.csv.groups = Some(*g),
             TaskOutcome::JsonFields(f) => self.json_fields.result = Some(*f),
@@ -174,6 +177,58 @@ impl BigTextApp {
             d.table = true;
         }
         self.notify(t.message, None);
+    }
+
+    /// Opens a temporary text file as a document to edit: Save means Save As, and the file is
+    /// deleted when its tab closes.
+    fn open_temp_text(&mut self, t: TempTable) {
+        self.open_path(t.path);
+        if let Some(d) = self.docs.get_mut(self.active) {
+            d.title = t.title;
+            d.temporary = true;
+        }
+        self.notify(t.message, None);
+    }
+
+    /// Runs `write` as a task into a new temporary file called `name`, then opens that file as
+    /// a document titled `title` (see `open_temp_text`). `write` gives the notice to show at
+    /// the end, or `None` when it was cancelled.
+    pub(crate) fn spawn_new_tab(
+        &mut self,
+        label: String,
+        name: &str,
+        title: String,
+        write: impl FnOnce(&mut BufWriter<File>, &Progress, &CancelToken) -> io::Result<Option<String>>
+            + Send
+            + 'static,
+    ) {
+        let target = bigtext::decompress::temp_file(name);
+        self.spawn_task(label, move |progress, cancel| {
+            let r = (|| {
+                if let Some(dir) = target.parent() {
+                    std::fs::create_dir_all(dir)?;
+                }
+                let mut w = BufWriter::with_capacity(8 << 20, File::create(&target)?);
+                let message = write(&mut w, progress, cancel)?;
+                w.flush()?;
+                Ok::<_, io::Error>(message)
+            })();
+            match r {
+                Ok(Some(message)) => TaskOutcome::TempText(Box::new(TempTable {
+                    path: target,
+                    title,
+                    message,
+                })),
+                Ok(None) => {
+                    bigtext::decompress::remove_temp(&target);
+                    TaskOutcome::Cancelled
+                }
+                Err(e) => {
+                    bigtext::decompress::remove_temp(&target);
+                    TaskOutcome::Failed(e.to_string())
+                }
+            }
+        });
     }
 
     pub(crate) fn notify(&mut self, text: String, open: Option<PathBuf>) {

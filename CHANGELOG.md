@@ -5,6 +5,13 @@ All notable changes to BigText. Each release on
 
 ## Unreleased
 
+### Added
+
+- **Find All: Matching lines ▾ and Matches ▾ menus** save to a file, copy, or open in a new tab
+  every line with a match, or only the matched text (or a capture group of it), one per line.
+  The new tab is a document of any size to edit and save (Save asks where); Copy takes up to
+  100 MB. The Save lines…, Copy lines and Save matches… buttons moved into these menus.
+
 ### Added (contributed by Bountyacaunt)
 
 - **View → Column ruler**: a scale above the text with a tick for every column, a number every 10

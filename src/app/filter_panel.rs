@@ -759,7 +759,7 @@ impl BigTextApp {
             let result = match r {
                 Ok(_) => Ok(snap.codec.decode_lossy(&out)),
                 Err(e) if e.kind() == std::io::ErrorKind::OutOfMemory => Err(trf(
-                    "The lines are larger than {size}. Use “Save lines…” instead.",
+                    "The lines are larger than {size}. Save them to a file instead.",
                     &[("size", &human_bytes(COPY_MAX))],
                 )),
                 Err(e) => Err(e.to_string()),
@@ -1092,7 +1092,7 @@ pub fn fmt_count(n: u64) -> String {
 }
 
 /// A writer that fails with `OutOfMemory` once more than the limit was written.
-struct CappedVec<'a>(&'a mut Vec<u8>, u64);
+pub(super) struct CappedVec<'a>(pub &'a mut Vec<u8>, pub u64);
 
 impl std::io::Write for CappedVec<'_> {
     fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {

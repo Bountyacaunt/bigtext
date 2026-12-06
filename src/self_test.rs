@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use egui::{Event, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, TouchPhase};
 
 use crate::app::document::{Banner, Document};
+use crate::app::match_values::{SendTo, ValuesTo};
 use crate::app::BigTextApp;
 
 pub mod demos;
@@ -6289,12 +6290,12 @@ impl SelfTest {
                         if !done {
                             return Step::Wait;
                         }
-                        app.open_values(false);
+                        app.open_values(ValuesTo::Top);
                         if app.values.is_none() {
                             return Step::Fail("no group dialog for a pattern with a group".into());
                         }
                         app.values = None;
-                        app.run_values(false, 1);
+                        app.run_values(ValuesTo::Top, 1);
                         c.mark = 1;
                         Step::Wait
                     }
@@ -6328,6 +6329,116 @@ impl SelfTest {
                             } else {
                                 Step::Wait
                             };
+                        }
+                        c.copied.clear();
+                        c.mark = 0;
+                        Step::Next
+                    }
+                }
+            }),
+        );
+        s(
+            "Find All → Matching lines ▾ → Open in a new tab (clicked), Matches ▾ → new tab and Copy, of a group",
+            Box::new(|app, c| {
+                const LINES: &str = "2024-05-01 10:00:00 INFO request_id=r-1 GET /a
+2024-05-01 10:00:01 INFO request_id=r-2 GET /b
+2024-05-01 10:00:02 INFO request_id=r-1 done
+2024-05-01 10:00:03 ERROR request_id=r-2 failed
+2024-05-01 10:00:05 INFO request_id=r-2 done
+";
+                const MATCHES: &str = "r-1
+r-2
+r-1
+r-2
+r-2
+";
+                let late = |c: &Ctx, what: String| {
+                    if c.waited() > Duration::from_secs(15) {
+                        Step::Fail(what)
+                    } else {
+                        Step::Wait
+                    }
+                };
+                // A temporary tab of lines or matches: its text, editable, then closed.
+                let check_tab = |app: &mut BigTextApp, c: &mut Ctx, title: &str, want: &str| {
+                    let d = doc(app);
+                    if !d.title.starts_with(title) || !wait_ready(app) {
+                        return Some(late(c, format!("active tab {:?}", doc(app).title)));
+                    }
+                    let t = text(app);
+                    let d = doc(app);
+                    if t != want || !d.temporary || d.read_only {
+                        return Some(Step::Fail(format!(
+                            "text {t:?}, temporary {}, read-only {}",
+                            d.temporary, d.read_only
+                        )));
+                    }
+                    c.copied = vec![d.path.clone().unwrap_or_default().to_string_lossy().into_owned()];
+                    c.key(Key::W, CTRL);
+                    None
+                };
+                let gone = |c: &Ctx| !PathBuf::from(&c.copied[0]).exists();
+                match c.mark {
+                    0 => {
+                        // The results of the step before, of request_id=(?P<rid>r-[0-9]).
+                        let done = doc(app).results.as_ref().is_some_and(|r| !r.is_running());
+                        let Some(b) = app.search.send_buttons[0].filter(|_| done) else {
+                            return late(c, "no Matching lines ▾ button".into());
+                        };
+                        c.click(b.center(), NONE);
+                        c.mark = 1;
+                        Step::Wait
+                    }
+                    1 => {
+                        let Some(&(_, r)) =
+                            app.search.send_items.iter().find(|(t, _)| *t == SendTo::NewTab)
+                        else {
+                            return late(c, "the Matching lines ▾ menu did not open".into());
+                        };
+                        c.click(r.center(), NONE);
+                        c.mark = 2;
+                        Step::Wait
+                    }
+                    2 => {
+                        if let Some(s) = check_tab(app, c, "Lines with", LINES) {
+                            return s;
+                        }
+                        c.mark = 3;
+                        Step::Wait
+                    }
+                    3 => {
+                        if !gone(c) {
+                            return late(c, "the temporary lines were not removed".into());
+                        }
+                        app.run_values(ValuesTo::Lines(SendTo::NewTab), 1);
+                        c.mark = 4;
+                        Step::Wait
+                    }
+                    4 => {
+                        if let Some(s) = check_tab(app, c, "Matches of", MATCHES) {
+                            return s;
+                        }
+                        c.mark = 5;
+                        Step::Wait
+                    }
+                    5 => {
+                        if !gone(c) {
+                            return late(c, "the temporary matches were not removed".into());
+                        }
+                        app.open_values(ValuesTo::Lines(SendTo::Clipboard));
+                        if app.values.is_none() {
+                            return Step::Fail("no group dialog for a pattern with a group".into());
+                        }
+                        app.values = None;
+                        c.copied.clear();
+                        app.run_values(ValuesTo::Lines(SendTo::Clipboard), 1);
+                        c.mark = 6;
+                        Step::Wait
+                    }
+                    _ => {
+                        let got = c.copied.last().cloned().unwrap_or_default();
+                        if got != MATCHES {
+                            return late(c, format!("copied {got:?}"));
                         }
                         c.copied.clear();
                         c.mark = 0;

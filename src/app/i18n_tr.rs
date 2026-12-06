@@ -1551,4 +1551,18 @@ pub static TR: &[(&str, &str)] = &[
     // AI: asked once.
     ("From now on, run steps that only read without asking", "Bundan sonra yalnızca okuyan adımları sormadan çalıştır"),
     ("They only read the file and send its short results; steps that change it always wait for Apply (AI settings)", "Yalnızca dosyayı okur ve kısa sonuçlarını gönderirler; dosyayı değiştiren adımlar her zaman Uygula'yı bekler (yapay zekâ ayarları)"),
+    // Find All: the Matching lines ▾ and Matches ▾ menus.
+    ("Matching lines", "Eşleşen satırlar"),
+    ("Matches", "Eşleşmeler"),
+    ("Save to a file…", "Dosyaya kaydet…"),
+    ("Every line with a match: save to a file, copy or open in a new tab", "Eşleşen her satır: dosyaya kaydet, kopyala ya da yeni sekmede aç"),
+    ("Only the matched text (or a group of it), one per line: save to a file, copy or open in a new tab", "Yalnızca eşleşen metin (ya da bir grubu), her satıra bir tane: dosyaya kaydet, kopyala ya da yeni sekmede aç"),
+    ("Copy matches", "Eşleşmeleri kopyala"),
+    ("Matches in a new tab", "Yeni sekmede eşleşmeler"),
+    ("The matches are larger than {size}. Save them to a file instead.", "Eşleşmeler {size} boyutundan büyük. Bunun yerine bir dosyaya kaydedin."),
+    ("The lines are larger than {size}. Save them to a file instead.", "Satırlar {size} boyutundan büyük. Bunun yerine bir dosyaya kaydedin."),
+    ("Matches of “{pattern}” ({name})", "“{pattern}” eşleşmeleri ({name})"),
+    ("Lines with “{pattern}” ({name})", "“{pattern}” içeren satırlar ({name})"),
+    ("Collecting matches", "Eşleşmeler toplanıyor"),
+    ("Collecting lines", "Satırlar toplanıyor"),
 ];

@@ -1548,4 +1548,18 @@ pub static ZH: &[(&str, &str)] = &[
     // AI: asked once.
     ("From now on, run steps that only read without asking", "以后不询问直接运行只读步骤"),
     ("They only read the file and send its short results; steps that change it always wait for Apply (AI settings)", "它们只读取文件并发送简短结果；修改文件的步骤总会等待“应用”（AI 设置）"),
+    // Find All: the Matching lines ▾ and Matches ▾ menus.
+    ("Matching lines", "匹配的行"),
+    ("Matches", "匹配项"),
+    ("Save to a file…", "保存到文件…"),
+    ("Every line with a match: save to a file, copy or open in a new tab", "所有匹配的行：保存到文件、复制或在新标签页中打开"),
+    ("Only the matched text (or a group of it), one per line: save to a file, copy or open in a new tab", "仅匹配的文本（或其中的一个分组），每行一个：保存到文件、复制或在新标签页中打开"),
+    ("Copy matches", "复制匹配项"),
+    ("Matches in a new tab", "在新标签页中显示匹配项"),
+    ("The matches are larger than {size}. Save them to a file instead.", "匹配项超过 {size}。请改为保存到文件。"),
+    ("The lines are larger than {size}. Save them to a file instead.", "这些行超过 {size}。请改为保存到文件。"),
+    ("Matches of “{pattern}” ({name})", "“{pattern}”的匹配项（{name}）"),
+    ("Lines with “{pattern}” ({name})", "含“{pattern}”的行（{name}）"),
+    ("Collecting matches", "正在收集匹配项"),
+    ("Collecting lines", "正在收集行"),
 ];

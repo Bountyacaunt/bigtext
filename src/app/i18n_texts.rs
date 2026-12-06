@@ -1724,4 +1724,18 @@ pub static TEXTS: &[[&str; 3]] = &[
     // AI: asked once.
     ["From now on, run steps that only read without asking", "Дальше выполнять шаги, которые только читают, не спрашивая", "Bundan keyin faqat o'qiydigan qadamlarni so'ramasdan bajarish"],
     ["They only read the file and send its short results; steps that change it always wait for Apply (AI settings)", "Они только читают файл и отправляют краткие результаты; шаги, которые его меняют, всегда ждут «Применить» (настройки ИИ)", "Ular faylni faqat o'qiydi va qisqa natijalarini yuboradi; faylni o'zgartiradigan qadamlar doim Qo'llashni kutadi (AI sozlamalari)"],
+    // Find All: the Matching lines ▾ and Matches ▾ menus.
+    ["Matching lines", "Строки с совпадениями", "Mosligi bor satrlar"],
+    ["Matches", "Совпадения", "Mosliklar"],
+    ["Save to a file…", "Сохранить в файл…", "Faylga saqlash…"],
+    ["Every line with a match: save to a file, copy or open in a new tab", "Все строки с совпадениями: сохранить в файл, скопировать или открыть в новой вкладке", "Mosligi bor barcha satrlar: faylga saqlash, nusxalash yoki yangi varaqda ochish"],
+    ["Only the matched text (or a group of it), one per line: save to a file, copy or open in a new tab", "Только найденный текст (или его группа), по одному в строке: сохранить в файл, скопировать или открыть в новой вкладке", "Faqat topilgan matn (yoki uning guruhi), har satrga bittadan: faylga saqlash, nusxalash yoki yangi varaqda ochish"],
+    ["Copy matches", "Копировать совпадения", "Mosliklarni nusxalash"],
+    ["Matches in a new tab", "Совпадения в новой вкладке", "Mosliklar yangi varaqda"],
+    ["The matches are larger than {size}. Save them to a file instead.", "Совпадения занимают больше {size}. Сохраните их в файл.", "Mosliklar {size} dan katta. Ularni faylga saqlang."],
+    ["The lines are larger than {size}. Save them to a file instead.", "Строки занимают больше {size}. Сохраните их в файл.", "Satrlar {size} dan katta. Ularni faylga saqlang."],
+    ["Matches of “{pattern}” ({name})", "Совпадения «{pattern}» ({name})", "“{pattern}” mosliklari ({name})"],
+    ["Lines with “{pattern}” ({name})", "Строки с «{pattern}» ({name})", "“{pattern}” bor satrlar ({name})"],
+    ["Collecting matches", "Сбор совпадений", "Mosliklar yig'ilmoqda"],
+    ["Collecting lines", "Сбор строк", "Satrlar yig'ilmoqda"],
 ];

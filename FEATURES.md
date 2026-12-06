@@ -55,7 +55,9 @@ keyboard shortcuts.
   worker with a live counter and cancel; F3 / Shift+F3 work before any full search finishes;
   "Find All" results in a virtualized list (capped at 1,000,000 with a "more exist" note), with
   **Top values…** (the different matched texts or a capture group counted, most frequent first,
-  like `grep -o | sort | uniq -c`) and **Save matches…** (only the matched texts);
+  like `grep -o | sort | uniq -c`), **Matches ▾** (only the matched texts or a group, one per
+  line) and **Matching lines ▾**, each with Save to a file…, Copy and Open in a new tab (an
+  editable document of any size, like `grep -o … > new file`);
   matches highlighted in the viewport only. Non-UTF-8 files are searched by transcoding the
   pattern (literal) or decoding windows (regex) with exact byte mapping. Matches spanning
   chunk or piece boundaries are found.
@@ -68,7 +70,7 @@ keyboard shortcuts.
   narrowing a finished filter reads only its lines. Click a line to jump to it.
   **Save lines…** streams every kept line to a
   new file (no limit); **Copy lines** puts them on the clipboard (up to 100 MB). Find All
-  results offer the same two buttons. **Delete these** / **Keep only these** change the document
+  results offer both in their **Matching lines ▾** menu. **Delete these** / **Keep only these** change the document
   itself (drop every DEBUG line, keep only the errors): one undo step up to 50,000 runs of
   lines, beyond that rewritten on disk like Replace All, with an optional `.bak`.
 - **Highlights** (View → Highlights…, or **Mark** in the search bar): patterns painted in their

@@ -12,7 +12,9 @@ use bigtext::jobs::{self, CancelToken, Progress, Throttle};
 use bigtext::search::{self, Matcher, Query, SearchEnd};
 use bigtext::text::{rows, TextBuf};
 
+use super::document::Document;
 use super::i18n::{tr, trf};
+use super::match_values::{SendTo, ValuesTo};
 use super::{BigTextApp, Msg};
 
 /// Maximum number of results kept by "Find All".
@@ -79,6 +81,10 @@ pub struct SearchUi {
     /// Keep the current entry of the Find All and filter lists in view.
     pub results_rows: super::keynav::RowReveal,
     pub filter_rows: super::keynav::RowReveal,
+    /// Where the Find All header's "Matching lines ▾" and "Matches ▾" buttons were, and the
+    /// items of the menu that was open (last frame).
+    pub send_buttons: [Option<egui::Rect>; 2],
+    pub send_items: Vec<(SendTo, egui::Rect)>,
     compiled: Option<(Query, Codec, Result<Arc<Matcher>, String>)>,
 }
 
@@ -685,8 +691,9 @@ impl BigTextApp {
         };
         let mut close = false;
         let mut jump = None;
-        let mut lines_action: Option<bool> = None;
-        let mut values_action: Option<bool> = None;
+        let mut lines_action: Option<SendTo> = None;
+        let mut values_action: Option<ValuesTo> = None;
+        let (mut send_buttons, mut send_items) = ([None; 2], Vec::new());
         ui.horizontal(|ui| {
             let mut s = trf("{n} matches", &[("n", &super::filter_panel::fmt_count(n as u64))]);
             if capped {
@@ -718,18 +725,16 @@ impl BigTextApp {
                 if ui.small_button("×").clicked() {
                     close = true;
                 }
-                if ui.add_enabled(done && r.version == d.version && n > 0, egui::Button::new(tr("Save lines…")).small()).on_hover_text(tr("Save every line with a match to a file")).clicked() {
-                    lines_action = Some(true);
-                }
-                if ui.add_enabled(done && r.version == d.version && n > 0, egui::Button::new(tr("Copy lines")).small()).on_hover_text(tr("Copy every line with a match to the clipboard")).clicked() {
-                    lines_action = Some(false);
-                }
-                if ui.add_enabled(done && r.version == d.version && n > 0, egui::Button::new(tr("Save matches…")).small()).on_hover_text(tr("Save only the matched text (or a group of it), one per line")).clicked() {
-                    values_action = Some(true);
-                }
-                if ui.add_enabled(done && r.version == d.version && n > 0, egui::Button::new(tr("Top values…")).small()).on_hover_text(tr("Count the different matched texts (or a group of them), most frequent first")).clicked() {
-                    values_action = Some(false);
-                }
+                ui.add_enabled_ui(done && r.version == d.version && n > 0, |ui| {
+                    // Right to left: they read "Top values…  Matches ▾  Matching lines ▾".
+                    let (b, to) = send_menu(ui, tr("Matching lines"), tr("Every line with a match: save to a file, copy or open in a new tab"), &mut send_items);
+                    (send_buttons[0], lines_action) = (Some(b), to);
+                    let (b, to) = send_menu(ui, tr("Matches"), tr("Only the matched text (or a group of it), one per line: save to a file, copy or open in a new tab"), &mut send_items);
+                    (send_buttons[1], values_action) = (Some(b), to.map(ValuesTo::Lines));
+                    if ui.add(egui::Button::new(tr("Top values…")).small()).on_hover_text(tr("Count the different matched texts (or a group of them), most frequent first")).clicked() {
+                        values_action = Some(ValuesTo::Top);
+                    }
+                });
             });
         });
         let row_h = ui.ctx().fonts_mut(|f| f.row_height(&font)) + 2.0;
@@ -789,30 +794,71 @@ impl BigTextApp {
             }
             self.search.show_results = false;
         }
-        if let Some(save) = values_action {
-            self.open_values(save);
+        self.search.send_buttons = send_buttons;
+        self.search.send_items = send_items;
+        if let Some(to) = values_action {
+            self.open_values(to);
         }
-        if let Some(save) = lines_action {
-            let Some(d) = self.docs.get(self.active) else {
+        if let Some(to) = lines_action {
+            self.send_found_lines(to);
+        }
+    }
+
+    /// The "Matching lines ▾" menu of Find All: every line with a match to a file, the
+    /// clipboard or a new tab.
+    pub(crate) fn send_found_lines(&mut self, to: SendTo) {
+        let Some(d) = self.docs.get(self.active) else {
+            return;
+        };
+        let Some(r) = &d.results else { return };
+        let m = match Matcher::new(&r.query, d.buf.codec) {
+            Ok(m) => Arc::new(m),
+            Err(e) => {
+                self.error = Some(e);
                 return;
-            };
-            let Some(r) = &d.results else { return };
-            match Matcher::new(&r.query, d.buf.codec) {
-                Ok(m) => {
-                    let (snap, id, name) = (d.buf.snapshot(), d.id, d.title.clone());
-                    if save {
-                        self.save_lines_dialog(
-                            snap,
-                            Arc::new(m),
+            }
+        };
+        let (snap, id, name) = (d.buf.snapshot(), d.id, d.title.clone());
+        match to {
+            SendTo::File => {
+                self.save_lines_dialog(snap, m, Default::default(), Vec::new(), &name);
+            }
+            SendTo::Clipboard => self.copy_lines(snap, m, Default::default(), Vec::new(), id),
+            SendTo::NewTab => {
+                let file = lines_file_name(d);
+                let title = trf(
+                    "Lines with “{pattern}” ({name})",
+                    &[
+                        (
+                            "pattern",
+                            &super::match_values::short_pattern(&r.query.pattern),
+                        ),
+                        ("name", &name),
+                    ],
+                );
+                self.spawn_new_tab(
+                    tr("Collecting lines").into(),
+                    &file,
+                    title,
+                    move |w, progress, cancel| {
+                        progress.set_total(snap.len());
+                        Ok(bigtext::filter::write_lines_to(
+                            &snap,
+                            &m,
                             Default::default(),
-                            Vec::new(),
-                            &name,
-                        );
-                    } else {
-                        self.copy_lines(snap, Arc::new(m), Default::default(), Vec::new(), id);
-                    }
-                }
-                Err(e) => self.error = Some(e),
+                            &[],
+                            w,
+                            cancel,
+                            Some(progress),
+                        )?
+                        .map(|n| {
+                            trf(
+                                "{n} lines",
+                                &[("n", &super::filter_panel::fmt_count(n.lines))],
+                            )
+                        }))
+                    },
+                );
             }
         }
     }
@@ -1069,6 +1115,51 @@ fn snippet_job(
 
 fn skip_partial<'a>(codec: &Codec, b: &'a [u8]) -> &'a [u8] {
     &b[codec.snap_forward(b).min(b.len())..]
+}
+
+/// A small "name ▾" button with a menu that sends something to a file, the clipboard or a new
+/// tab: the button's place and the item picked. The open menu's items go in `items`.
+fn send_menu(
+    ui: &mut egui::Ui,
+    name: &str,
+    tip: &str,
+    items: &mut Vec<(SendTo, egui::Rect)>,
+) -> (egui::Rect, Option<SendTo>) {
+    let mut to = None;
+    let button = egui::Button::new(format!("{name} ▾")).small();
+    let (r, _) = egui::containers::menu::MenuButton::from_button(button).ui(ui, |ui| {
+        for (label, t) in [
+            (tr("Save to a file…"), SendTo::File),
+            (tr("Copy"), SendTo::Clipboard),
+            (tr("Open in a new tab"), SendTo::NewTab),
+        ] {
+            let b = ui.button(label);
+            items.push((t, b.rect));
+            if b.clicked() {
+                to = Some(t);
+                ui.close();
+            }
+        }
+    });
+    let rect = r.rect;
+    r.on_hover_text(tip);
+    (rect, to)
+}
+
+/// The name of a temporary file for some of `d`'s lines. It keeps the document's extension, so
+/// the lines are coloured the same way (a .log stays a log), but not a table's: the lines have
+/// no header row.
+fn lines_file_name(d: &Document) -> String {
+    let ext = d
+        .path
+        .as_deref()
+        .filter(|p| !super::document::table_by_default(p))
+        .and_then(|p| p.extension())
+        .map(|e| e.to_string_lossy().into_owned());
+    match ext {
+        Some(e) if !e.is_empty() => format!("lines.{e}"),
+        _ => "lines.txt".into(),
+    }
 }
 
 #[cfg(test)]

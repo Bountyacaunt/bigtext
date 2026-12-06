@@ -1551,4 +1551,18 @@ pub static ES: &[(&str, &str)] = &[
     // AI: asked once.
     ("From now on, run steps that only read without asking", "A partir de ahora, ejecutar sin preguntar los pasos que solo leen"),
     ("They only read the file and send its short results; steps that change it always wait for Apply (AI settings)", "Solo leen el archivo y envían sus resultados breves; los pasos que lo cambian siempre esperan a Aplicar (ajustes de IA)"),
+    // Find All: the Matching lines ▾ and Matches ▾ menus.
+    ("Matching lines", "Líneas con coincidencia"),
+    ("Matches", "Coincidencias"),
+    ("Save to a file…", "Guardar en un archivo…"),
+    ("Every line with a match: save to a file, copy or open in a new tab", "Cada línea con coincidencia: guardar en un archivo, copiar o abrir en una pestaña nueva"),
+    ("Only the matched text (or a group of it), one per line: save to a file, copy or open in a new tab", "Solo el texto coincidente (o un grupo de él), uno por línea: guardar en un archivo, copiar o abrir en una pestaña nueva"),
+    ("Copy matches", "Copiar coincidencias"),
+    ("Matches in a new tab", "Coincidencias en una pestaña nueva"),
+    ("The matches are larger than {size}. Save them to a file instead.", "Las coincidencias ocupan más de {size}. Guárdelas en un archivo en su lugar."),
+    ("The lines are larger than {size}. Save them to a file instead.", "Las líneas ocupan más de {size}. Guárdelas en un archivo en su lugar."),
+    ("Matches of “{pattern}” ({name})", "Coincidencias de “{pattern}” ({name})"),
+    ("Lines with “{pattern}” ({name})", "Líneas con “{pattern}” ({name})"),
+    ("Collecting matches", "Reuniendo coincidencias"),
+    ("Collecting lines", "Reuniendo líneas"),
 ];
