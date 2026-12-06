@@ -3,6 +3,28 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Added (contributed by Bountyacaunt)
+
+- **View → Column ruler**: a scale above the text with a tick for every column, a number every 10
+  (counted from 0) and the caret's column marked. It follows tabs, wide characters, wrapped rows
+  and horizontal scrolling, and each pane of a split or comparison has its own. Off by default.
+- **View → Show line breaks and end of file** is a switch of its own: LF, CRLF and CR show as
+  `↓`, `↵` and `←`, and the end of the file as `[EOF]`. **View → Show whitespace and line
+  breaks** is now **Show spaces and tabs**. Whoever had whitespace shown keeps seeing the line
+  breaks. The marks have a colour of their own, so they no longer look like control characters.
+- **The line numbers stand apart from the text**: a tinted gutter with a thin line next to the
+  text, and a background behind the caret's line number. In the light theme the gutter and the
+  text had almost the same background.
+
+### Fixed
+
+- **A double click on a table cell right after another click** opens the cell for editing. egui
+  counted it as a triple click when the earlier click came less than 0.6 s before, and nothing
+  happened. The same goes for a double click on a column's border, which fits the column to its
+  content.
+
 ## 0.19.1 — 2026-12-05
 
 ### Fixed
