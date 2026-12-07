@@ -6,6 +6,7 @@ The release workflow (`.github/workflows/build.yml`) builds these from the relea
 | --- | --- | --- |
 | `bigtext-setup-windows-x64.exe` | `installer/bigtext.iss` (Inno Setup) | Windows installer with "Open with" and the Explorer menu |
 | `bigtext-linux-x64.deb` | `linux/build-deb.sh` | Debian / Ubuntu package: `/usr/bin/bigtext`, `bigtext-cli`, menu entry, icon |
+| `bigtext-linux-x64.rpm` | `linux/build-rpm.sh` | The same as an rpm package for Fedora, RHEL / Alma / Rocky 10 and openSUSE Tumbleweed (the binaries need glibc 2.35, so not RHEL 9 or Leap 15); the window libraries are required by soname, so one package fits all of them |
 | `bigtext-linux-x64.AppImage` | `linux/build-appimage.sh` | One file that runs on most Linux systems |
 | `bigtext-linux-x64.AppImage.zsync` | `linux/build-appimage.sh` | Lets AppImageUpdate and similar tools update the AppImage by downloading only what changed (the AppImage carries `gh-releases-zsync` update information) |
 | `bigtext-macos-arm64.app.zip`, `…-x64.app.zip` | `macos/build-app.sh` | `BigText.app` for the Applications folder (ad-hoc signed, not notarized) |
