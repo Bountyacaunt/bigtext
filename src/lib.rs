@@ -39,6 +39,7 @@ pub mod json_diff;
 pub mod json_fields;
 pub mod jsonq;
 pub mod lines;
+pub mod log_compare;
 pub mod logformat;
 pub mod loglevel;
 pub mod logsources;

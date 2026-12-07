@@ -329,6 +329,20 @@ fn setup_files(dir: &Path) -> std::io::Result<()> {
     )?;
     std::fs::write(dir.join("access.log"), access_log())?;
     std::fs::write(
+        dir.join("before.log"),
+        "2024-05-01 10:00:00 INFO request 1 done in 12 ms\n\
+         2024-05-01 10:00:01 INFO request 2 done in 15 ms\n\
+         2024-05-01 10:00:02 WARN slow query 900 ms\n\
+         2024-05-01 10:00:03 INFO cache warmed\n",
+    )?;
+    std::fs::write(
+        dir.join("after.log"),
+        "2024-05-01 11:00:00 INFO request 3 done in 14 ms\n\
+         2024-05-01 11:00:01 ERROR db timeout after 5000 ms\n\
+         2024-05-01 11:00:02 WARN slow query 950 ms\n\
+         2024-05-01 11:00:03 ERROR db timeout after 5001 ms\n",
+    )?;
+    std::fs::write(
         dir.join("shop.log"),
         "2024-05-01 10:00:00.123 [main] INFO  com.shop.App - Started\n\
          2024-05-01 10:00:01.456 [http-1] WARN  com.shop.Pay - Slow response 1200 ms\n\
@@ -8633,6 +8647,91 @@ r-2
                     notes == [(at, "Slow provider".to_string())] && back == (vec![ls], false),
                     format!("session notes {notes:?}, after undo {back:?}"),
                 )
+            }),
+        );
+        s("open before.log", open_step("before.log"));
+        s("open after.log", open_step("after.log"));
+        s(
+            "compare logs: the new, the gone and the changed patterns of two logs",
+            Box::new(|app, c| {
+                if c.first() {
+                    let Some(ctx) = app.test_ctx() else {
+                        return Step::Fail("no context".into());
+                    };
+                    let Some(i) = app.docs.iter().position(|d| d.title == "before.log") else {
+                        return Step::Fail("before.log is not open".into());
+                    };
+                    app.active = i;
+                    app.run(&ctx, crate::app::commands::Cmd::CompareLogs);
+                    let after = app
+                        .docs
+                        .iter()
+                        .find(|d| d.title == "after.log")
+                        .map(|d| d.id);
+                    if app.compare_logs.b_doc != after {
+                        return Step::Fail(format!(
+                            "B {:?}, not after.log",
+                            app.compare_logs.b_doc
+                        ));
+                    }
+                    app.start_compare_logs();
+                    return Step::Wait;
+                }
+                use bigtext::log_compare::View;
+                let Some(r) = app.compare_logs.result() else {
+                    if let Some(e) = app.compare_logs.error() {
+                        return Step::Fail(e.to_string());
+                    }
+                    return if c.waited() > Duration::from_secs(5) {
+                        Step::Fail(format!("running {}", app.compare_logs.running()))
+                    } else {
+                        Step::Wait
+                    };
+                };
+                let new: Vec<(u64, u64)> = r.view(View::New).iter().map(|x| (x.a, x.b)).collect();
+                let gone: Vec<(u64, u64)> = r.view(View::Gone).iter().map(|x| (x.a, x.b)).collect();
+                // From 0 to 50 % is the biggest change; the requests lost 25 points.
+                let changes: Vec<(String, Option<f64>)> = r
+                    .view(View::Changes)
+                    .iter()
+                    .take(2)
+                    .map(|x| (x.text.clone(), r.delta(x)))
+                    .collect();
+                let md = app.compare_logs_markdown().unwrap_or_default();
+                check(
+                    new == [(0, 2)]
+                        && gone == [(1, 0)]
+                        && changes
+                            == [
+                                ("ERROR db timeout after <n> ms".to_string(), Some(50.0)),
+                                ("INFO request <n> done in <n> ms".to_string(), Some(-25.0)),
+                            ]
+                        && md.contains("| | A: before.log | B: after.log | Change |"),
+                    format!("new {new:?}, gone {gone:?}, changes {changes:?}, markdown {md:?}"),
+                )
+            }),
+        );
+        s(
+            "screenshot: compare logs",
+            shot_step("selftest-compare-logs.png"),
+        );
+        s(
+            "compare logs: a new pattern's row shows its first line in the log after",
+            Box::new(|app, _c| {
+                use bigtext::log_compare::View;
+                let Some(row) = app
+                    .compare_logs
+                    .result()
+                    .and_then(|r| r.view(View::New).first().map(|x| (*x).clone()))
+                else {
+                    return Step::Fail("no new pattern".into());
+                };
+                app.goto_compare_row(&row);
+                let d = doc(app);
+                let ok = d.title == "after.log" && d.view.caret == 49;
+                let got = (d.title.clone(), d.view.caret);
+                app.compare_logs.open = false;
+                check(ok, format!("{got:?}"))
             }),
         );
         s("open access.log", open_step("access.log"));

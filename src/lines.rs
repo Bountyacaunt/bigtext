@@ -74,6 +74,13 @@ impl<'a> LineReader<'a> {
         }
     }
 
+    /// The lines from `start` on (a line start).
+    pub fn at(buf: &'a TextBuf, start: u64) -> LineReader<'a> {
+        let mut r = LineReader::new(buf);
+        r.end = r.end.max(start).min(buf.len());
+        r
+    }
+
     pub fn buf(&self) -> &'a TextBuf {
         self.buf
     }

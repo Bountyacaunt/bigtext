@@ -1233,6 +1233,19 @@ impl<'f> Splitter<'f> {
     }
 
     /// The last row's values as a table shows them.
+    /// The status code (0 when there is none) and the request time in seconds of the row just
+    /// split, in a log of web requests ([`Format::has_requests`]).
+    pub fn request(&self, line: &[u8]) -> (u16, Option<f64>) {
+        let status = self
+            .f
+            .cols
+            .status
+            .and_then(|i| self.cells.get(i))
+            .map_or(&b""[..], |c| c.raw(line));
+        let status = digits(status).filter(|s| *s < 1000).unwrap_or(0) as u16;
+        (status, Acc::duration(self.f, line, &self.cells))
+    }
+
     pub fn values<'l>(&self, line: &'l [u8]) -> Vec<Cow<'l, [u8]>> {
         self.cells.iter().map(|c| c.shown(line)).collect()
     }

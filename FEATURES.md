@@ -360,6 +360,15 @@ keyboard shortcuts.
   timestamps dropped, numbers, hex ids, UUIDs, IPs and paths replaced by `<n>`, `<hex>`,
   `<uuid>`, `<ip>`, `<path>` — with counts and levels, most lines first (the noise) or rarest
   first (the anomalies); a click shows only that template's lines.
+- **Compare logs, before and after** (Search → Compare logs (before / after)…): two open logs,
+  or two time ranges of one (before and after a deploy: `14:00`–`14:30` against `14:30`–`15:00`),
+  side by side. A summary gives the lines, the time span and the number of message patterns on
+  each side, and for web server logs the requests, the 4xx and 5xx rates and the p50, p95 and
+  p99 request times; then every message pattern with its lines and share on both sides and the
+  change in percentage points, biggest changes first, or only the patterns new in B or gone
+  from A. A side without data for a number shows N/A, never 0. A click on a pattern shows its
+  first line; **Copy as Markdown** / **Save as Markdown…** give the report
+  (`bigtext-cli compare-logs BEFORE AFTER`, or one log with `--a-to 14:30 --b-from 14:30`).
 - **Web server and syslog formats**: nginx and Apache access logs (the common and combined
   formats, also with a virtual host first or more fields after them; a number of seconds there,
   as nginx's `$request_time`, is the request time), AWS Application and Classic Load Balancer

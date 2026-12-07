@@ -64,6 +64,15 @@ COMMAND --help (or -h) prints only that command's part of this help;
         earlier: the clock went back), with line numbers; --min in ms, s, m
         or min, h or d (not M, which could be a month). Exit code 1 when
         there are none.
+  compare-logs A [B] [--a-from T] [--a-to T] [--b-from T] [--b-to T]
+          [--top N] [-o OUT]
+        Before and after (a deploy): log A against log B, or two time ranges
+        of one log (A alone, --a-to 14:30 --b-from 14:30: a range takes its
+        from time, not its to time), as a Markdown report:
+        lines, the message patterns new in B, gone from A and with the
+        biggest changes in share (--top of each, 20); web server logs also
+        4xx and 5xx rates and p50, p95 and p99 request times. N/A where a
+        side has no data.
   patterns FILE [--top N] [--rare] [-o OUT]
         The log's message templates (numbers, ids, IPs and paths replaced by
         <n>, <hex>, <ip>, <path>) with how many lines each has, as CSV, most
@@ -235,7 +244,7 @@ Exit codes: 0 done, 1 nothing found (for diff, only-in, jsondiff, diff-table
 and validate: the files differ, or there are problems), 2 error.
 ";
 
-const COMMANDS: [&str; 36] = [
+const COMMANDS: [&str; 37] = [
     "filter",
     "levels",
     "count",
@@ -249,6 +258,7 @@ const COMMANDS: [&str; 36] = [
     "values",
     "gaps",
     "patterns",
+    "compare-logs",
     "extract",
     "validate",
     "join",
@@ -3019,6 +3029,79 @@ fn cmd_patterns(args: &[String], out: &mut dyn Write) -> Res<i32> {
     Ok(0)
 }
 
+/// The lines from the time of option `from` up to (not including) that of `to`, so adjacent
+/// ranges share no line (the whole file without them).
+fn range_between(a: &Args, buf: &TextBuf, from: &str, to: &str) -> Res<(u64, u64)> {
+    let (f, t) = (a.opt(&[from]), a.opt(&[to]));
+    if f.is_none() && t.is_none() {
+        return Ok((0, buf.len()));
+    }
+    let parse = |t: Option<&str>| {
+        t.map(|t| timestamp::parse_input(t).ok_or_else(|| Fail(format!("not a time: {t}"))))
+            .transpose()
+    };
+    crate::log_compare::time_span(buf, parse(f)?, parse(t)?, &CancelToken::new())
+        .map_err(|_| Fail("the file has no timestamps".into()))
+}
+
+fn cmd_compare_logs(args: &[String], out: &mut dyn Write) -> Res<i32> {
+    let a = Args::parse(
+        args,
+        &[],
+        &[
+            "--a-from", "--a-to", "--b-from", "--b-to", "--top", "-o", "--output",
+        ],
+    )?;
+    let (fa, fb) = match &a.rest[..] {
+        [x] => (x, x),
+        [x, y] => (x, y),
+        _ => return fail("needs A [B]: two logs, or one with --a-to and --b-from"),
+    };
+    let top = a
+        .opt(&["--top"])
+        .map(|n| {
+            n.parse::<usize>()
+                .map_err(|_| Fail(format!("not a number: {n}")))
+        })
+        .transpose()?
+        .unwrap_or(20);
+    let (ba, _) = open(Path::new(fa))?;
+    let other = (fb != fa).then(|| open(Path::new(fb))).transpose()?;
+    let bb = other.as_ref().map_or(&ba, |x| &x.0);
+    let ra = range_between(&a, &ba, "--a-from", "--a-to")?;
+    let rb = range_between(&a, bb, "--b-from", "--b-to")?;
+    let c = crate::log_compare::compare(
+        &crate::log_compare::Side {
+            buf: &ba,
+            range: ra,
+        },
+        &crate::log_compare::Side { buf: bb, range: rb },
+        &CancelToken::new(),
+        None,
+    )?
+    .unwrap_or_default();
+    let name = |f: &str, r: (u64, u64), len: u64| {
+        let n = Path::new(f)
+            .file_name()
+            .map_or_else(|| f.to_string(), |n| n.to_string_lossy().into_owned());
+        if r == (0, len) {
+            n
+        } else {
+            format!("{n} (bytes {}–{})", r.0, r.1)
+        }
+    };
+    let md = c.markdown(
+        &name(fa, ra, ba.len()),
+        &name(fb, rb, bb.len()),
+        top,
+        &|s| s.to_string(),
+    );
+    with_output(a.opt(&["-o", "--output"]), out, |w| {
+        Ok(w.write_all(md.as_bytes())?)
+    })?;
+    Ok(0)
+}
+
 fn cmd_gaps(args: &[String], out: &mut dyn Write) -> Res<i32> {
     let a = Args::parse(args, &[], &["--min"])?;
     let [file] = &a.rest[..] else {
@@ -3348,6 +3431,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         "values" => cmd_values(rest, out),
         "gaps" => cmd_gaps(rest, out),
         "patterns" => cmd_patterns(rest, out),
+        "compare-logs" => cmd_compare_logs(rest, out),
         "extract" => cmd_extract(rest, out),
         "validate" => cmd_validate(rest, out),
         "join" => cmd_join(rest, out),
@@ -4393,6 +4477,39 @@ mod tests {
         );
         assert_eq!(run_args(&["extract", "-E", "-g", "2", "(x)", &log]).0, 2);
         assert_eq!(run_args(&["extract", "nope", &log]).0, 1);
+    }
+
+    #[test]
+    fn compare_logs() {
+        let d = tempfile::tempdir().unwrap();
+        let log = file(
+            &d,
+            "app.log",
+            b"10:00:00 INFO req 1 ok\n10:00:01 INFO req 2 ok\n10:30:00 INFO req 3 ok\n10:30:01 ERROR disk full\n",
+        );
+        // One log, before and after 10:30.
+        let (code, out, err) =
+            run_args(&["compare-logs", &log, "--a-to", "10:30", "--b-from", "10:30"]);
+        assert_eq!(code, 0, "{err}");
+        assert!(out.starts_with("# Log comparison\n"), "{out}");
+        assert!(out.contains("| Lines | 2 | 2 | +0.0 % |"), "{out}");
+        assert!(
+            out.contains("| 1 | 50.00 % | ERROR | `ERROR disk full` |"),
+            "{out}"
+        );
+        assert!(
+            out.contains("| 2 | 1 | 100.00 % | 50.00 % | −50.00 pp | INFO |"),
+            "{out}"
+        );
+        // Two logs; the same file twice has no changes.
+        let (code, out, _) = run_args(&["compare-logs", &log, &log, "--top", "1"]);
+        assert_eq!(code, 0);
+        assert!(
+            out.contains("## New patterns (only in B)\n\nNone."),
+            "{out}"
+        );
+        assert_eq!(run_args(&["compare-logs"]).0, 2);
+        assert_eq!(run_args(&["compare-logs", &log, "--a-to", "soon"]).0, 2);
     }
 
     #[test]

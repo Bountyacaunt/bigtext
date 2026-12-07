@@ -20,6 +20,13 @@ All notable changes to BigText. Each release on
   with their notes, goes to one with a click, and copies or saves them as Markdown (a heading
   per bookmark with its line number and note, and the line in a code block). The notes are kept
   with the session and named sessions, and AI → Incident report from bookmarks reads them.
+- **Search → Compare logs (before / after)…**: two open logs, or two time ranges of one (before
+  and after a deploy), side by side: lines, time span and message patterns, and for web server
+  logs the requests, 4xx and 5xx rates and p50 / p95 / p99 request times; then each message
+  pattern's lines and share on both sides with the change in percentage points, biggest first,
+  or only the patterns new in B or gone from A. N/A where a side has no data. A click on a
+  pattern shows its first line, and the report copies or saves as Markdown.
+  `bigtext-cli compare-logs BEFORE AFTER` (or one log with `--a-to` and `--b-from`) prints it.
 
 ### Fixed
 

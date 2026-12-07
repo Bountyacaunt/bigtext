@@ -49,7 +49,8 @@ OS cache; how they were measured is under [Measured performance](#measured-perfo
   atomically, and a recovery journal brings unsaved edits back after a crash.
 - **Made for logs.** Follow mode like `tail -F` — with alerts: a system notification and a sound
   when a line like `ERROR|FATAL` arrives — go to a time, a level bar, a time histogram, logs
-  merged by time, and message patterns that group lines by template.
+  merged by time, message patterns that group lines by template, and a before / after
+  comparison of two logs or two time ranges (new and gone patterns, 5xx rate, p95).
 - **Web server logs, summed up.** nginx and Apache access logs, AWS load balancer logs, IIS logs,
   syslog and formats of your own (a regular expression with named groups) open as a table with a
   column per field, and **Search → Web log report…** gives the top URLs, the 5xx errors per

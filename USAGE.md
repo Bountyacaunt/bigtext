@@ -61,6 +61,7 @@ bigtext-cli csv FILE cut|drop COLS | sort --by COL | where COND... | stats COL |
 bigtext-cli values FIELD FILE [-o OUT]                         a JSON Lines / logfmt field's values
 bigtext-cli gaps FILE [--min 30s]                              time gaps, with line numbers
 bigtext-cli patterns FILE [--top N] [--rare] [-o OUT]          message templates with counts
+bigtext-cli compare-logs BEFORE AFTER [--top N]                 before / after a deploy, as Markdown
 bigtext-cli ask FILE QUESTION... [--plan] [--json]            the AI assistant (AI → AI settings)
 ```
 
@@ -93,7 +94,7 @@ times).
 | 2 | An error: a wrong option, a file that cannot be read or written; with several files, any of them; for `ask`, the provider's error | all |
 
 The commands that write a converted or reordered file (`convert`, `sort`, `uniq`, `transform`,
-`format`, `derive`, `pivot`, `join`, `merge`, `redact`, `patterns`, `stats`, `csv … cut`, `drop`,
+`format`, `derive`, `pivot`, `join`, `merge`, `redact`, `patterns`, `compare-logs`, `stats`, `csv … cut`, `drop`,
 `sort`, `stats` and `group`, `sqldump extract`) exit with 0 even when the result is empty.
 
 ### What scripts can rely on

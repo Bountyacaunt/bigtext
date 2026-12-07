@@ -11,6 +11,7 @@ pub mod column_chart;
 pub mod column_editor;
 pub mod columns;
 pub mod commands;
+pub mod compare_logs;
 #[cfg(test)]
 mod compat_tests;
 pub mod convert;
@@ -491,6 +492,8 @@ pub struct BigTextApp {
     pub log_formats: log_formats::LogFormatsUi,
     /// Edit → Bookmarks.
     pub bookmarks: bookmarks::BookmarksUi,
+    /// Search → Compare logs.
+    pub compare_logs: compare_logs::CompareLogsUi,
     pub sql_dump: sql_dump::DumpUi,
     pub share: share::ShareUi,
     pub nav: nav::NavHistory,
@@ -954,6 +957,7 @@ impl BigTextApp {
             alerts: alerts::AlertsUi::default(),
             log_formats: log_formats::LogFormatsUi::default(),
             bookmarks: bookmarks::BookmarksUi::default(),
+            compare_logs: compare_logs::CompareLogsUi::default(),
             sql_dump: sql_dump::DumpUi::default(),
             share: share::ShareUi::default(),
             nav: nav::NavHistory::default(),
@@ -3180,6 +3184,7 @@ impl eframe::App for BigTextApp {
         self.alerts_window(&ctx);
         self.log_formats_window(&ctx);
         self.bookmarks_window(&ctx);
+        self.compare_logs_window(&ctx);
         self.sql_dump_window(&ctx);
         self.share_window(&ctx);
         self.symbols_window(&ctx);
