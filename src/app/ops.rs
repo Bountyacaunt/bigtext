@@ -555,6 +555,7 @@ impl BigTextApp {
                     WriteKind::Transcode(enc) => super::i18n::trf("Saved as {enc} ({size}) in {secs}s.", &[("enc", enc.name()), ("size", &human_bytes(f.stats.bytes_out)), ("secs", &format!("{secs:.2}"))]),
                 };
                 // What went fine goes to the status bar and fades; a loss stays over the text.
+                d.banner = None;
                 if lossy {
                     self.announcement = Some(text.clone());
                     d.banner = Some(Banner::Info(text));

@@ -2460,6 +2460,85 @@ impl SelfTest {
             }),
         );
         s(
+            "Save anyway over a file changed on disk takes the change banner away",
+            Box::new(|app, c| {
+                if c.first() {
+                    let _ = std::fs::write(c.file("banner-save.txt"), "one\n");
+                    app.open_path(c.file("banner-save.txt"));
+                    return Step::Wait;
+                }
+                if c.waited() > Duration::from_secs(20) {
+                    let b = doc(app).banner.clone();
+                    return Step::Fail(format!("timed out at mark {}, banner {b:?}", c.mark));
+                }
+                match c.mark {
+                    0 => {
+                        if !wait_ready(app) {
+                            return Step::Wait;
+                        }
+                        c.key(Key::End, CTRL);
+                        c.typed("two");
+                        c.mark = 1;
+                        Step::Wait
+                    }
+                    1 => {
+                        if !doc(app).is_modified() {
+                            return Step::Wait;
+                        }
+                        let mut f = std::fs::OpenOptions::new()
+                            .append(true)
+                            .open(c.file("banner-save.txt"))
+                            .unwrap();
+                        let _ = f.write_all(b"other\n");
+                        c.mark = 2;
+                        Step::Wait
+                    }
+                    2 => {
+                        if !matches!(doc(app).banner, Some(Banner::ChangedOnDisk { .. })) {
+                            return Step::Wait;
+                        }
+                        c.key(Key::S, CTRL);
+                        c.mark = 3;
+                        Step::Wait
+                    }
+                    3 => {
+                        // "File changed on disk": focus starts on Cancel; Save anyway is before it.
+                        if app.test_confirm_title().is_none() {
+                            return Step::Wait;
+                        }
+                        c.key(Key::Tab, SHIFT);
+                        c.mark = 4;
+                        Step::Wait
+                    }
+                    4 => {
+                        c.key(Key::Enter, NONE);
+                        c.mark = 5;
+                        Step::Wait
+                    }
+                    _ => {
+                        let d = doc(app);
+                        if d.save_job.is_some() || !d.is_ready() || d.is_modified() {
+                            return Step::Wait;
+                        }
+                        let banner = d.banner.clone();
+                        let id = d.id;
+                        let disk =
+                            std::fs::read_to_string(c.file("banner-save.txt")).unwrap_or_default();
+                        let said = app.notice.as_ref().map(|n| n.text.clone());
+                        app.test_close(id);
+                        c.mark = 0;
+                        // The edit is on disk, and the banner about the other change is gone.
+                        check(
+                            banner.is_none() && disk == "one\ntwo",
+                            format!(
+                                "banner after the save {banner:?}, disk {disk:?}, status {said:?}"
+                            ),
+                        )
+                    }
+                }
+            }),
+        );
+        s(
             "close modified tab asks to save (Esc cancels)",
             Box::new(|app, c| {
                 if c.first() {
