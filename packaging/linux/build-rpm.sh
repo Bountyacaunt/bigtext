@@ -41,6 +41,8 @@ $requires
 %global debug_package %{nil}
 %global __os_install_post %{nil}
 %global _build_id_links none
+# xz like the .deb: with rpmbuild's default (gzip) the package is 5 MB larger.
+%global _binary_payload w6.xzdio
 
 %description
 BigText opens 1-50+ GB files without loading them into memory: streaming search,
