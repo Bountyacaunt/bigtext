@@ -1335,7 +1335,7 @@ pub static ES: &[(&str, &str)] = &[
     ("{n} lines matched", "{n} líneas coincidieron"),
     // SQL dump tables.
     ("All", "Todas"),
-    ("Click: go to its CREATE TABLE; right-click: more", "Clic: ir a su CREATE TABLE; clic derecho: más"),
+    ("Click: go to its CREATE TABLE; right-click: its rows and more", "Clic: ir a su CREATE TABLE; clic derecho: sus filas y más"),
     ("Copy name", "Copiar nombre"),
     ("Folder for the files", "Carpeta para los archivos"),
     ("In the dump's order", "En el orden del volcado"),
@@ -1638,4 +1638,19 @@ pub static ES: &[(&str, &str)] = &[
     ("Two time ranges of this log", "Dos intervalos de tiempo de este log"),
     ("from", "desde"),
     ("to", "hasta"),
+    // SQL dump rows.
+    ("Show its rows", "Mostrar sus filas"),
+    ("Open its rows as a table", "Abrir sus filas como tabla"),
+    ("Save its rows as CSV…", "Guardar sus filas como CSV…"),
+    ("Save its rows as JSON Lines…", "Guardar sus filas como JSON Lines…"),
+    ("{name} (rows)", "{name} (filas)"),
+    ("Save the rows as", "Guardar las filas como"),
+    ("Writing the rows", "Escribiendo las filas"),
+    ("Rows of {table}", "Filas de {table}"),
+    ("the first {n}", "las primeras {n}"),
+    ("JSON Lines…", "JSON Lines…"),
+    ("CSV…", "CSV…"),
+    ("Open as a table", "Abrir como tabla"),
+    ("Reading the rows…", "Leyendo las filas…"),
+    ("The dump has no rows for this table.", "El volcado no tiene filas de esta tabla."),
 ];

@@ -1332,7 +1332,7 @@ pub static ZH: &[(&str, &str)] = &[
     ("{n} lines matched", "{n} 行匹配"),
     // SQL dump tables.
     ("All", "全选"),
-    ("Click: go to its CREATE TABLE; right-click: more", "单击：转到其 CREATE TABLE；右键：更多"),
+    ("Click: go to its CREATE TABLE; right-click: its rows and more", "单击：转到其 CREATE TABLE；右键：其行及更多"),
     ("Copy name", "复制名称"),
     ("Folder for the files", "文件保存文件夹"),
     ("In the dump's order", "按转储顺序"),
@@ -1635,4 +1635,19 @@ pub static ZH: &[(&str, &str)] = &[
     ("Two time ranges of this log", "此日志的两个时间段"),
     ("from", "从"),
     ("to", "到"),
+    // SQL dump rows.
+    ("Show its rows", "显示其行"),
+    ("Open its rows as a table", "将其行作为表格打开"),
+    ("Save its rows as CSV…", "将其行另存为 CSV…"),
+    ("Save its rows as JSON Lines…", "将其行另存为 JSON Lines…"),
+    ("{name} (rows)", "{name}（行）"),
+    ("Save the rows as", "将行另存为"),
+    ("Writing the rows", "正在写入行"),
+    ("Rows of {table}", "{table} 的行"),
+    ("the first {n}", "前 {n} 行"),
+    ("JSON Lines…", "JSON Lines…"),
+    ("CSV…", "CSV…"),
+    ("Open as a table", "作为表格打开"),
+    ("Reading the rows…", "正在读取行…"),
+    ("The dump has no rows for this table.", "转储中没有此表的行。"),
 ];

@@ -19,6 +19,8 @@ use crate::jobs::{CancelToken, Progress};
 use crate::lines::LineReader;
 use crate::text::TextBuf;
 
+pub mod rows;
+
 /// Bytes of a statement's start kept to tell what it is.
 const HEAD: usize = 400;
 /// Time between partial results.

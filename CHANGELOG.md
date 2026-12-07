@@ -27,6 +27,13 @@ All notable changes to BigText. Each release on
   or only the patterns new in B or gone from A. N/A where a side has no data. A click on a
   pattern shows its first line, and the report copies or saves as Markdown.
   `bigtext-cli compare-logs BEFORE AFTER` (or one log with `--a-to` and `--b-from`) prints it.
+- **A SQL dump table's rows as a grid, CSV or JSON Lines**: right-click a table in File → SQL
+  dump tables… for **Show its rows** (the first 100 in a grid under the list), **Open its rows
+  as a table**, and **Save its rows as CSV… / JSON Lines…**. The INSERT values (several rows per
+  statement, MySQL's backslash escapes, `_binary '…'`, `X'…'`, function calls) and COPY lines
+  are split into columns named by the CREATE TABLE or the column list; NULL stays NULL, and
+  numbers of number columns (and PostgreSQL's `t` / `f` of boolean ones) are numbers and
+  booleans in JSON. `bigtext-cli sqldump FILE rows TABLE [--format jsonl] [--limit N]`.
 
 ### Fixed
 

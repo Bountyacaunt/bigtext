@@ -1335,7 +1335,7 @@ pub static TR: &[(&str, &str)] = &[
     ("{n} lines matched", "{n} satır eşleşti"),
     // SQL dump tables.
     ("All", "Tümü"),
-    ("Click: go to its CREATE TABLE; right-click: more", "Tıklayın: CREATE TABLE satırına git; sağ tık: daha fazla"),
+    ("Click: go to its CREATE TABLE; right-click: its rows and more", "Tıklayın: CREATE TABLE satırına git; sağ tık: satırları ve daha fazlası"),
     ("Copy name", "Adı kopyala"),
     ("Folder for the files", "Dosyalar için klasör"),
     ("In the dump's order", "Döküm sırasıyla"),
@@ -1638,4 +1638,19 @@ pub static TR: &[(&str, &str)] = &[
     ("Two time ranges of this log", "Bu logun iki zaman aralığı"),
     ("from", "başlangıç"),
     ("to", "bitiş"),
+    // SQL dump rows.
+    ("Show its rows", "Satırlarını göster"),
+    ("Open its rows as a table", "Satırlarını tablo olarak aç"),
+    ("Save its rows as CSV…", "Satırlarını CSV olarak kaydet…"),
+    ("Save its rows as JSON Lines…", "Satırlarını JSON Lines olarak kaydet…"),
+    ("{name} (rows)", "{name} (satırlar)"),
+    ("Save the rows as", "Satırları farklı kaydet"),
+    ("Writing the rows", "Satırlar yazılıyor"),
+    ("Rows of {table}", "{table} satırları"),
+    ("the first {n}", "ilk {n}"),
+    ("JSON Lines…", "JSON Lines…"),
+    ("CSV…", "CSV…"),
+    ("Open as a table", "Tablo olarak aç"),
+    ("Reading the rows…", "Satırlar okunuyor…"),
+    ("The dump has no rows for this table.", "Dökümde bu tablonun satırı yok."),
 ];

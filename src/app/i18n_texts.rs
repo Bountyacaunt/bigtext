@@ -1508,7 +1508,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["{n} lines matched", "совпавших строк: {n}", "{n} ta satr mos keldi"],
     // SQL dump tables.
     ["All", "Все", "Hammasi"],
-    ["Click: go to its CREATE TABLE; right-click: more", "Щелчок: перейти к CREATE TABLE; правый щелчок: ещё", "Bosing: uning CREATE TABLE qatoriga o'tish; o'ng tugma: yana"],
+    ["Click: go to its CREATE TABLE; right-click: its rows and more", "Щелчок: перейти к CREATE TABLE; правый щелчок: её строки и ещё", "Bosing: uning CREATE TABLE qatoriga o'tish; o'ng tugma: qatorlari va boshqalar"],
     ["Copy name", "Копировать имя", "Nomini nusxalash"],
     ["Folder for the files", "Папка для файлов", "Fayllar uchun papka"],
     ["In the dump's order", "В порядке дампа", "Damp tartibida"],
@@ -1811,4 +1811,19 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Two time ranges of this log", "Два промежутка времени этого лога", "Shu logning ikki vaqt oralig'i"],
     ["from", "с", "boshi"],
     ["to", "по", "oxiri"],
+    // SQL dump rows.
+    ["Show its rows", "Показать её строки", "Qatorlarini ko'rsatish"],
+    ["Open its rows as a table", "Открыть её строки как таблицу", "Qatorlarini jadval sifatida ochish"],
+    ["Save its rows as CSV…", "Сохранить её строки как CSV…", "Qatorlarini CSV sifatida saqlash…"],
+    ["Save its rows as JSON Lines…", "Сохранить её строки как JSON Lines…", "Qatorlarini JSON Lines sifatida saqlash…"],
+    ["{name} (rows)", "{name} (строки)", "{name} (qatorlar)"],
+    ["Save the rows as", "Сохранить строки как", "Qatorlarni saqlash"],
+    ["Writing the rows", "Запись строк", "Qatorlar yozilmoqda"],
+    ["Rows of {table}", "Строки {table}", "{table} qatorlari"],
+    ["the first {n}", "первые {n}", "birinchi {n} tasi"],
+    ["JSON Lines…", "JSON Lines…", "JSON Lines…"],
+    ["CSV…", "CSV…", "CSV…"],
+    ["Open as a table", "Открыть как таблицу", "Jadval sifatida ochish"],
+    ["Reading the rows…", "Чтение строк…", "Qatorlar o'qilmoqda…"],
+    ["The dump has no rows for this table.", "В дампе нет строк этой таблицы.", "Dampda bu jadvalning qatorlari yo'q."],
 ];

@@ -1335,7 +1335,7 @@ pub static DE: &[(&str, &str)] = &[
     ("{n} lines matched", "{n} Zeilen passten"),
     // SQL dump tables.
     ("All", "Alle"),
-    ("Click: go to its CREATE TABLE; right-click: more", "Klick: zu ihrem CREATE TABLE; Rechtsklick: mehr"),
+    ("Click: go to its CREATE TABLE; right-click: its rows and more", "Klick: zu ihrem CREATE TABLE; Rechtsklick: ihre Zeilen und mehr"),
     ("Copy name", "Namen kopieren"),
     ("Folder for the files", "Ordner für die Dateien"),
     ("In the dump's order", "In der Reihenfolge des Dumps"),
@@ -1638,4 +1638,19 @@ pub static DE: &[(&str, &str)] = &[
     ("Two time ranges of this log", "Zwei Zeiträume dieses Logs"),
     ("from", "von"),
     ("to", "bis"),
+    // SQL dump rows.
+    ("Show its rows", "Ihre Zeilen zeigen"),
+    ("Open its rows as a table", "Ihre Zeilen als Tabelle öffnen"),
+    ("Save its rows as CSV…", "Ihre Zeilen als CSV speichern…"),
+    ("Save its rows as JSON Lines…", "Ihre Zeilen als JSON Lines speichern…"),
+    ("{name} (rows)", "{name} (Zeilen)"),
+    ("Save the rows as", "Zeilen speichern als"),
+    ("Writing the rows", "Zeilen werden geschrieben"),
+    ("Rows of {table}", "Zeilen von {table}"),
+    ("the first {n}", "die ersten {n}"),
+    ("JSON Lines…", "JSON Lines…"),
+    ("CSV…", "CSV…"),
+    ("Open as a table", "Als Tabelle öffnen"),
+    ("Reading the rows…", "Zeilen werden gelesen…"),
+    ("The dump has no rows for this table.", "Der Dump hat keine Zeilen für diese Tabelle."),
 ];

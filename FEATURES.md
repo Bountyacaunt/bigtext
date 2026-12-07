@@ -451,6 +451,13 @@ keyboard shortcuts.
   `NAME.2-after-tables.sql` (views, routines, events, foreign keys). Strings, quoted names,
   comments, MySQL's `/*!…*/` and `DELIMITER`, PostgreSQL's dollar quotes and COPY blocks are
   understood, so a `;` in a string ends nothing (`bigtext-cli sqldump`).
+  **A table's rows** (right-click a table): its INSERT values or COPY lines split into columns
+  named by its CREATE TABLE (or the INSERT's or COPY's column list; `column_1`… when the dump
+  names none), with strings unescaped and NULL kept apart. **Show its rows** puts the first 100
+  in a grid under the list; **Open its rows as a table** opens them all as a CSV table; **Save
+  its rows as CSV… / JSON Lines…** writes them (NULL empty in CSV, `null` in JSON, numbers of
+  number columns as numbers), about 120 MB of dump a second. Nothing is executed
+  (`bigtext-cli sqldump FILE rows TABLE [--format jsonl] [--limit N]`).
 - **Convert**: a JSON array to JSON Lines and back, and logfmt (`key=value`) logs to a table
   (File → Open log as table, `bigtext-cli convert`).
 - **Check JSON** (Search): strict checking of a JSON document or of JSON Lines line by line, with

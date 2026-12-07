@@ -60,7 +60,8 @@ OS cache; how they were measured is under [Measured performance](#measured-perfo
   joins. JSON gets a structure view, folding and queries over JSON Lines.
 - **SQL dumps.** **File → SQL dump tables…** lists the tables of a mysqldump, pg_dump or SQLite
   dump with their rows and sizes (a 1 GB dump in about a second), saves one table or several as
-  a file that restores on its own, and splits the dump into a file per table.
+  a file that restores on its own, and splits the dump into a file per table. A table's rows
+  show in a grid and save as CSV or JSON Lines, without restoring the database.
 - **Compare, hex and archives.** A streaming diff of two huge files, a hex view, and `.gz`,
   `.zst`, `.xz`, `.bz2`, `.zip` and `.tar` files opened without unpacking them by hand.
 - **Logs on servers, without downloading them.** Open `user@server:/var/log/app.log` over SSH

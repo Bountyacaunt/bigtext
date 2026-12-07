@@ -7501,6 +7501,43 @@ r-2
             }),
         );
         s(
+            "SQL dump rows: a table's INSERT values in a grid, named by its CREATE TABLE",
+            Box::new(|app, c| {
+                use bigtext::sqldump::rows::Cell;
+                if c.first() {
+                    app.preview_dump_rows("customers".into());
+                    return Step::Wait;
+                }
+                let Some(rv) = app.sql_dump.rows.as_ref() else {
+                    return Step::Fail("no preview".into());
+                };
+                let data = rv.data.lock().unwrap();
+                let Some(r) = data.as_ref() else {
+                    return if c.waited() > Duration::from_secs(5) {
+                        Step::Fail("still reading".into())
+                    } else {
+                        Step::Wait
+                    };
+                };
+                let Ok(p) = r else {
+                    return Step::Fail(format!("{r:?}"));
+                };
+                let raw = |s: &str| Cell::Raw(s.into());
+                let text = |s: &str| Cell::Text(s.into());
+                check(
+                    p.columns == ["id", "name"]
+                        && p.rows
+                            == [
+                                vec![raw("1"), text("Ann; the first")],
+                                vec![raw("2"), text("Bob")],
+                                vec![raw("3"), text("Dan")],
+                            ]
+                        && !p.more,
+                    format!("{p:?}"),
+                )
+            }),
+        );
+        s(
             "screenshot: SQL dump tables",
             shot_step("selftest-sql-dump.png"),
         );
@@ -7540,8 +7577,73 @@ r-2
                     return Step::Wait;
                 }
                 c.mark = 0;
-                app.sql_dump.open = false;
                 Step::Next
+            }),
+        );
+        s(
+            "SQL dump rows: a table's rows open as a CSV table",
+            Box::new(|app, c| {
+                if c.first() {
+                    app.dump_rows_table("customers".into());
+                    return Step::Wait;
+                }
+                if c.mark == 0 {
+                    let d = doc(app);
+                    if d.title != "customers (rows)" || !d.is_ready() {
+                        return if c.waited() > Duration::from_secs(5) {
+                            Step::Fail(format!("active tab {:?}", d.title))
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    let (t, table) = (text(app), doc(app).table);
+                    if t != "id,name\n1,Ann; the first\n2,Bob\n3,Dan\n" || !table {
+                        return Step::Fail(format!("table {table}, text {t:?}"));
+                    }
+                    c.key(Key::W, CTRL);
+                    c.mark = 1;
+                    return Step::Wait;
+                }
+                if app.docs.iter().any(|d| d.title == "customers (rows)") {
+                    return Step::Wait;
+                }
+                c.mark = 0;
+                Step::Next
+            }),
+        );
+        s(
+            "SQL dump rows: saved as JSON Lines, numbers as numbers",
+            Box::new(|app, c| {
+                let path = c.file("orders.jsonl");
+                if c.first() {
+                    let _ = std::fs::remove_file(&path);
+                    let Some((dump, _, snap)) = app.dump_parts() else {
+                        return Step::Fail("no dump".into());
+                    };
+                    app.save_dump_rows_to(
+                        snap,
+                        dump,
+                        1,
+                        bigtext::sqldump::rows::RowFormat::Jsonl,
+                        path,
+                    );
+                    return Step::Wait;
+                }
+                let t = std::fs::read_to_string(&path).unwrap_or_default();
+                if t.is_empty() {
+                    return if c.waited() > Duration::from_secs(5) {
+                        Step::Fail("no file".into())
+                    } else {
+                        Step::Wait
+                    };
+                }
+                app.sql_dump.open = false;
+                app.sql_dump.rows = None;
+                check(
+                    t.lines().next() == Some(r#"{"id":10,"customer_id":1}"#)
+                        && t.lines().count() == 4,
+                    format!("{t:?}"),
+                )
             }),
         );
         s(

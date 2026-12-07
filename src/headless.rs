@@ -196,8 +196,9 @@ COMMAND --help (or -h) prints only that command's part of this help;
         like <email-3f9a2c>, the same for the same value in one run. What was
         hidden is counted on stderr. The rules find common secrets, not every
         one: look at the result before you share it.
-  sqldump FILE [tables | extract TABLE[,TABLE...] | split] [-o OUT]
-          [--out-dir DIR] [--no-settings]
+  sqldump FILE [tables | extract TABLE[,TABLE...] | rows TABLE | split]
+          [-o OUT] [--out-dir DIR] [--no-settings] [--format csv|jsonl]
+          [--limit N]
         A SQL dump (mysqldump, pg_dump's plain format, SQLite's .dump), read in
         one pass: tables lists its tables with their rows and bytes as CSV;
         extract writes those tables (CREATE, rows, keys, indexes, triggers and
@@ -206,7 +207,11 @@ COMMAND --help (or -h) prints only that command's part of this help;
         them); split writes into --out-dir (the dump's folder) the files that
         restore the dump in the order of their names: NAME.0-before-tables.sql
         (functions, types), NAME.1-TABLE.sql per table, NAME.2-after-tables.sql
-        (views, routines, foreign keys added after the data).
+        (views, routines, foreign keys added after the data); rows writes the
+        table's rows (its INSERT values or COPY lines split into columns, named
+        by its CREATE TABLE) as CSV with a header, NULL empty, or with
+        --format jsonl as JSON Lines, NULL null; --limit N only the first N.
+        Nothing is executed. Exit code 1 when the table has no rows.
   values FIELD FILE [-o OUT]
         The values of a JSON Lines or logfmt (key=value) field with how many
         lines have each and their first and last time, as CSV, most frequent
@@ -1313,12 +1318,16 @@ fn cmd_redact(args: &[String], out: &mut dyn Write) -> Res<i32> {
 }
 
 fn cmd_sqldump(args: &[String], out: &mut dyn Write) -> Res<i32> {
-    let a = Args::parse(args, &["--no-settings"], &["-o", "--output", "--out-dir"])?;
+    let a = Args::parse(
+        args,
+        &["--no-settings"],
+        &["-o", "--output", "--out-dir", "--format", "--limit"],
+    )?;
     let (file, action, names) = match &a.rest[..] {
         [f] => (f, "tables", None),
         [f, act] => (f, act.as_str(), None),
         [f, act, n] => (f, act.as_str(), Some(n.as_str())),
-        _ => return fail("needs FILE [tables | extract TABLE | split]"),
+        _ => return fail("needs FILE [tables | extract TABLE | rows TABLE | split]"),
     };
     let (buf, _) = open(Path::new(file))?;
     let cancel = CancelToken::new();
@@ -1361,6 +1370,33 @@ fn cmd_sqldump(args: &[String], out: &mut dyn Write) -> Res<i32> {
             })?;
             Ok(0)
         }
+        ("rows", Some(name)) => {
+            let Some(t) = dump.find(name) else {
+                return fail(format!(
+                    "no table {name} in {file} (bigtext-cli sqldump {file} tables lists them)"
+                ));
+            };
+            use crate::sqldump::rows::{self, RowFormat};
+            let format = match a.opt(&["--format"]).unwrap_or("csv") {
+                "csv" => RowFormat::Csv,
+                "jsonl" | "json" => RowFormat::Jsonl,
+                f => return fail(format!("--format {f}: give csv or jsonl")),
+            };
+            let limit = match a.opt(&["--limit"]) {
+                Some(v) => Some(
+                    v.parse::<u64>()
+                        .map_err(|_| Fail(format!("--limit {v}: not a number")))?,
+                ),
+                None => None,
+            };
+            let mut n = 0;
+            with_output(a.opt(&["-o", "--output"]), out, |w| {
+                n = rows::write_rows(&buf, &dump, t, format, limit, &mut &mut *w, &cancel, None)?
+                    .unwrap_or(0);
+                Ok(())
+            })?;
+            Ok(if n == 0 { 1 } else { 0 })
+        }
         ("split", None) => {
             let path = Path::new(file);
             let dir = a
@@ -1387,7 +1423,7 @@ fn cmd_sqldump(args: &[String], out: &mut dyn Write) -> Res<i32> {
             }
             Ok(if files.is_empty() { 1 } else { 0 })
         }
-        _ => fail("needs tables, extract TABLE[,TABLE...] or split"),
+        _ => fail("needs tables, extract TABLE[,TABLE...], rows TABLE or split"),
     }
 }
 
@@ -4561,6 +4597,38 @@ mod tests {
         assert_eq!(
             run_args(&["slice", &log, "--from", "10:01"]).1,
             "2024-05-01 10:01:00 INFO c\n2024-05-01 10:01:30 ERROR d\n"
+        );
+    }
+
+    #[test]
+    fn sqldump_rows() {
+        let d = tempfile::tempdir().unwrap();
+        let f = file(
+            &d,
+            "shop.sql",
+            b"CREATE TABLE `orders` (`id` int, `note` text);\nINSERT INTO `orders` VALUES (1,'a, b'),(2,NULL),(3,'c');\nCREATE TABLE `empty` (`x` int);\n",
+        );
+        assert_eq!(
+            run_args(&["sqldump", &f, "rows", "orders"]),
+            (
+                0,
+                "id,note\n1,\"a, b\"\n2,\n3,c\n".to_string(),
+                String::new()
+            )
+        );
+        assert_eq!(
+            run_args(&["sqldump", &f, "rows", "orders", "--format", "jsonl", "--limit", "2"]).1,
+            "{\"id\":1,\"note\":\"a, b\"}\n{\"id\":2,\"note\":null}\n"
+        );
+        // No rows: the header, and exit code 1.
+        assert_eq!(
+            run_args(&["sqldump", &f, "rows", "empty"]),
+            (1, "x\n".to_string(), String::new())
+        );
+        assert_eq!(run_args(&["sqldump", &f, "rows", "nope"]).0, 2);
+        assert_eq!(
+            run_args(&["sqldump", &f, "rows", "orders", "--format", "xml"]).0,
+            2
         );
     }
 
