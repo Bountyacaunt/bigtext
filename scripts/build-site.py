@@ -96,6 +96,13 @@ T = {
             ("108 MB", "of RAM with a 50 GB file open"),
             ("< 3 ms", "UI frame time while indexing"),
         ],
+        "audience_h2": "Who it is for",
+        "audience": [
+            ("DevOps / SRE", "Find the cause of an outage in gigabytes of logs, without uploading them."),
+            ("DBA", "Extract one table from a huge SQL dump without restoring the database."),
+            ("Data analysts", "Explore a 40 GB CSV without importing it into RAM."),
+            ("SOC / DFIR", "Inspect evidence files locally and share only sanitized findings."),
+        ],
         "features_h2": "Everything you need for giant files",
         "features_intro": "Made for logs, CSV and SQL dumps, JSON exports and any text file that makes other editors hang.",
         "features": [
@@ -264,6 +271,13 @@ T = {
             ("> 4 ГБ/с", "скорость полнотекстового поиска"),
             ("108 МБ", "ОЗУ с открытым файлом на 50 ГБ"),
             ("< 3 мс", "время кадра интерфейса во время индексации"),
+        ],
+        "audience_h2": "Для кого",
+        "audience": [
+            ("DevOps / SRE", "Найдите причину сбоя в гигабайтах логов, никуда их не загружая."),
+            ("Администраторы БД", "Извлеките одну таблицу из огромного SQL-дампа, не восстанавливая базу."),
+            ("Аналитики данных", "Изучите CSV на 40 ГБ, не загружая его в память."),
+            ("SOC / DFIR", "Изучайте файлы-улики локально и делитесь только очищенными выводами."),
         ],
         "features_h2": "Всё для работы с гигантскими файлами",
         "features_intro": "Для логов, дампов CSV и SQL, выгрузок JSON и любых текстовых файлов, на которых другие редакторы зависают.",
@@ -435,6 +449,13 @@ T = {
             ("> 4 GB/s", "to'liq matnli qidiruv tezligi"),
             ("108 MB", "50 GB fayl ochiq turganda xotira"),
             ("< 3 ms", "indekslash paytida interfeys kadri"),
+        ],
+        "audience_h2": "Kim uchun",
+        "audience": [
+            ("DevOps / SRE", "Gigabaytlab loglardan nosozlik sababini ularni hech qayerga yuklamasdan toping."),
+            ("Ma'lumotlar bazasi administratorlari", "Ulkan SQL dampdan bitta jadvalni bazani tiklamasdan ajratib oling."),
+            ("Ma'lumot tahlilchilari", "40 GB lik CSV ni xotiraga import qilmasdan o'rganing."),
+            ("SOC / DFIR", "Dalil fayllarini kompyuteringizda tekshiring va faqat tozalangan xulosalarni ulashing."),
         ],
         "features_h2": "Ulkan fayllar bilan ishlash uchun hamma narsa",
         "features_intro": "Loglar, CSV va SQL damplar, JSON eksportlar va boshqa muharrirlarni qotiradigan har qanday matn fayli uchun.",
@@ -810,6 +831,14 @@ def page(lang):
     <p class="note">{e(t['note'])}</p>
     <figure class="shot hero-shot">{demo_video(p, t['demo_alt'])}</figure>
     <ul class="stats">{stats}</ul>
+  </div>
+</section>
+""")
+    who = "".join(f'<article class="card"><h3>{e(a)}</h3><p>{e(b)}</p></article>' for a, b in t["audience"])
+    out.append(f"""<section id="who" class="section alt">
+  <div class="wrap">
+    <h2>{e(t['audience_h2'])}</h2>
+    <div class="grid cards">{who}</div>
   </div>
 </section>
 """)

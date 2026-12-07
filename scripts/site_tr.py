@@ -25,6 +25,13 @@ T = {
         ("108 MB", "50 GB'lık dosya açıkken RAM"),
         ("< 3 ms", "indekslenirken arayüz kare süresi"),
     ],
+    "audience_h2": "Kimler için",
+    "audience": [
+        ("DevOps / SRE", "Bir kesintinin nedenini gigabaytlarca logda, onları hiçbir yere yüklemeden bulun."),
+        ("DBA", "Dev bir SQL dökümünden tek bir tabloyu veritabanını geri yüklemeden çıkarın."),
+        ("Veri analizi", "40 GB'lık bir CSV'yi belleğe aktarmadan inceleyin."),
+        ("SOC / DFIR", "Delil dosyalarını yerelde inceleyin ve yalnızca temizlenmiş bulguları paylaşın."),
+    ],
     "features_h2": "Dev dosyalar için ihtiyacınız olan her şey",
     "features_intro": "Loglar, CSV ve SQL dökümleri, JSON dışa aktarımları ve diğer düzenleyicileri kilitleyen her metin dosyası için yapıldı.",
     "features": [

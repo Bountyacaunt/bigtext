@@ -25,6 +25,13 @@ T = {
         ("108 MB", "de RAM com um arquivo de 50 GB aberto"),
         ("< 3 ms", "por quadro da interface durante a indexação"),
     ],
+    "audience_h2": "Para quem",
+    "audience": [
+        ("DevOps / SRE", "Encontre a causa de uma queda em gigabytes de logs, sem enviá-los a lugar nenhum."),
+        ("DBA", "Extraia uma tabela de um dump SQL enorme sem restaurar o banco de dados."),
+        ("Análise de dados", "Explore um CSV de 40 GB sem importá-lo para a memória."),
+        ("SOC / DFIR", "Examine arquivos de evidência localmente e compartilhe só conclusões higienizadas."),
+    ],
     "features_h2": "Tudo o que você precisa para arquivos gigantes",
     "features_intro": "Feito para logs, dumps CSV e SQL, exportações JSON e qualquer arquivo de texto que trava outros editores.",
     "features": [
