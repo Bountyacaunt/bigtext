@@ -77,7 +77,7 @@ unicode-segmentation = "1.12"
 # Moving files to the Recycle Bin (SHFileOperationW); alert notifications from a
 # notification-area icon (Shell_NotifyIconW) and the warning sound; the system proxy
 # (RegGetValueW); AI provider keys in the Credential Manager (CredWriteW).
-windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_Foundation", "Win32_Globalization", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_Diagnostics_Debug", "Win32_Graphics_Gdi", "Win32_System_Registry", "Win32_Security_Credentials"] }
+windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_Foundation", "Win32_Globalization", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_Diagnostics_Debug", "Win32_Graphics_Gdi", "Win32_System_Registry", "Win32_Security_Credentials", "Win32_Storage_FileSystem"] }
 
 [target.'cfg(unix)'.dependencies]
 # Free disk space (statvfs).

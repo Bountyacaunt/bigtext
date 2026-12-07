@@ -7,7 +7,8 @@
 //!   cache and, on a miss, queues the blocks for a background loader and returns `None`.
 //! * Workers stream large ranges with [`Source::read_into`] (positional reads into a reused
 //!   buffer). On a cached file this is faster than first-touch page faults of a mapping and keeps
-//!   the process's private memory flat.
+//!   the process's private memory flat. On Windows the reads of one handle wait for each other,
+//!   so threads read a mapped file through handles of their own.
 
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -16,6 +17,8 @@ use std::ops::{Deref, Range};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+#[cfg(windows)]
+use std::sync::OnceLock;
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
@@ -34,6 +37,11 @@ const DIRECT_READ_MIN: u64 = 1024 * 1024;
 const VIEW_STRIDE: u64 = 256 * 1024 * 1024;
 const VIEW_OVERLAP: u64 = 32 * 1024 * 1024;
 const MAX_VIEWS: usize = 6;
+/// Handles to a mapped file that threads read through (Windows): the system serializes the
+/// reads of a handle opened for synchronous I/O, so eight threads counting the newlines of a
+/// cached file through one handle reached 4.3 GB/s and through a handle each 13 GB/s (measured).
+#[cfg(windows)]
+const READ_HANDLES: usize = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpenMode {
@@ -102,9 +110,59 @@ struct Mapped {
     len: u64,
     views: Mutex<Vec<(u64, Arc<memmap2::Mmap>, u64)>>,
     tick: AtomicU64,
+    /// More handles to the same file, opened at the first read ([`READ_HANDLES`]).
+    #[cfg(windows)]
+    more: OnceLock<Vec<File>>,
+}
+
+/// Another handle to the file of `f`, for reading (`None` if the system refuses).
+#[cfg(windows)]
+fn reopen(f: &File) -> Option<File> {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle};
+    use windows_sys::Win32::Foundation::{GENERIC_READ, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        ReOpenFile, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    // SAFETY: `f`'s handle is valid during the call, which returns a new handle (owned by the
+    // File made from it) or INVALID_HANDLE_VALUE. The sharing is std's, so the writer of a log
+    // and its rotation are not blocked.
+    let h = unsafe {
+        ReOpenFile(
+            f.as_raw_handle() as _,
+            GENERIC_READ,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            0,
+        )
+    };
+    if h == INVALID_HANDLE_VALUE || h.is_null() {
+        return None;
+    }
+    // SAFETY: `h` is a new, valid handle nothing else owns.
+    Some(unsafe { File::from_raw_handle(h as _) })
 }
 
 impl Mapped {
+    /// The handle the calling thread reads through: its own one of [`READ_HANDLES`] on Windows.
+    fn handle(&self) -> &File {
+        #[cfg(windows)]
+        {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            thread_local! {
+                static SLOT: u64 = NEXT.fetch_add(1, Ordering::Relaxed);
+            }
+            let more = self.more.get_or_init(|| {
+                (1..READ_HANDLES)
+                    .map_while(|_| reopen(&self.file))
+                    .collect()
+            });
+            let slot = SLOT.with(|s| *s) as usize % (more.len() + 1);
+            if slot > 0 {
+                return &more[slot - 1];
+            }
+        }
+        &self.file
+    }
+
     fn view(&self, k: u64) -> io::Result<Arc<memmap2::Mmap>> {
         let tick = self.tick.fetch_add(1, Ordering::Relaxed);
         let mut views = self.views.lock().unwrap();
@@ -149,7 +207,7 @@ impl Mapped {
             )))
         } else {
             let mut buf = vec![0u8; (r.end - r.start) as usize];
-            read_exact_at(&self.file, &mut buf, r.start)?;
+            read_exact_at(self.handle(), &mut buf, r.start)?;
             Ok(Bytes::owned(buf))
         }
     }
@@ -245,6 +303,8 @@ impl Source {
                 len,
                 views: Mutex::new(Vec::new()),
                 tick: AtomicU64::new(0),
+                #[cfg(windows)]
+                more: OnceLock::new(),
             };
             // Map the first view now so that a file which cannot be mapped falls back here.
             match m.view(0) {
@@ -412,7 +472,7 @@ impl Source {
         }
         match &self.backing {
             Backing::Empty => Ok(()),
-            Backing::Mapped(m) => read_exact_at(&m.file, buf, offset),
+            Backing::Mapped(m) => read_exact_at(m.handle(), buf, offset),
             Backing::Chunked(c) => c.inner.read_direct(offset, buf),
         }
     }
@@ -982,6 +1042,37 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert_eq!(got.unwrap(), &data[70_000..140_000]);
+    }
+
+    /// Threads reading a file at once get its bytes, each through a handle of its own on
+    /// Windows (reads through one handle wait for each other there).
+    #[test]
+    fn threads_read_through_handles_of_their_own() {
+        let mut f = tempfile::NamedTempFile::new().unwrap();
+        let data: Vec<u8> = (0..2_000_000u32).map(|i| (i % 253) as u8).collect();
+        f.write_all(&data).unwrap();
+        f.flush().unwrap();
+        let src = Source::open(f.path(), OpenMode::Auto).unwrap();
+        std::thread::scope(|s| {
+            for t in 0..8u64 {
+                let (src, data) = (&src, &data);
+                s.spawn(move || {
+                    let mut buf = vec![0u8; 100_000];
+                    for k in 0..20u64 {
+                        let off = (t * 20 + k) * 10_000;
+                        src.read_into(off, &mut buf).unwrap();
+                        assert_eq!(buf, data[off as usize..off as usize + 100_000]);
+                    }
+                });
+            }
+        });
+        #[cfg(windows)]
+        {
+            let Backing::Mapped(m) = &src.backing else {
+                panic!("not mapped: {}", src.kind_name());
+            };
+            assert_eq!(m.more.get().map(Vec::len), Some(READ_HANDLES - 1));
+        }
     }
 
     /// A remote file in memory that counts the requests made to it.

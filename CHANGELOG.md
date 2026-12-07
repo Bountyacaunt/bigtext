@@ -42,6 +42,14 @@ All notable changes to BigText. Each release on
   numbers of number columns (and PostgreSQL's `t` / `f` of boolean ones) are numbers and
   booleans in JSON. `bigtext-cli sqldump FILE rows TABLE [--format jsonl] [--limit N]`.
 
+### Changed
+
+- **Threads read a large file on Windows through handles of their own**, so the background line
+  index and whole-file searches are no longer held back by one another: Windows serializes the
+  reads of a file handle opened for synchronous I/O. On a 24-core PC with a 4 GB file in the
+  cache, the line index went from 4.7 to 16.5 GB/s and a literal search from 4.6 to 8.3 GB/s;
+  reading past the cache from an SSD, eight threads went from 0.6 to 0.9–1.1 GB/s.
+
 ### Fixed
 
 - **Undo and redo move bookmarks back** with the text: after undoing a typed line above a

@@ -215,7 +215,11 @@ user's PC does.
   Intel Xeon 6973P-C), so its numbers are not compared with 0.12.0's. Its background index stayed
   at 0.27–0.48 GB/s (50 GB would take about 2 minutes there): on Windows the reads of one file
   queue up, so counting on several threads adds little. Scrolling and Go to line do not wait for
-  the index.
+  the index. The cause was found on 7 December 2026: Windows serializes the reads of a file
+  handle opened for synchronous I/O, so the threads waited for one another (one request at a time
+  to the disk as well). Since then each thread reads through a handle of its own; on the PC the
+  line index of a cached 4 GB file went from 4.7 to 16.5 GB/s. The runners will be measured again
+  with the next release.
 - **The 10 GB file does not fit in the macOS arm64 runner's 7 GB of memory**, so its 10 GB
   searches read the disk.
 - **The macOS runners indexed faster than with 0.12.0.** 10 GB took 9.3–10.0 s instead of
