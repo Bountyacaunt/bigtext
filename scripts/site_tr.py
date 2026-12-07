@@ -37,7 +37,7 @@ T = {
          "alınabilir tek bir düzenlemedir; daha büyük işler yeni bir dosyaya akış olarak yazılır: 10 GB'lık bir dosyada "
          "22 milyon değiştirme en fazla 63 MB RAM kullandı."),
         ("Gerçek düzenleme", "Yazma, kesme, kopyalama, yapıştırma, geri alma ve yineleme, satır çoğaltma veya silme, "
-         "otomatik girinti; bir piece table üzerinde, böylece düzenlemeler siz kaydedene kadar dosyayı yeniden yazmaz."),
+         "otomatik girinti; bir piece table üzerinde, böylece düzenlemeler siz kaydedene kadar dosyayı yeniden yazmaz. Görünüm → Araç çubuğu sık kullanılan komutlar için simge düğmeleri ekler."),
         ("Çökmeye dayanıklı kaydetme", "Kaydetme geçici bir dosya yazar, diske boşaltır ve orijinalin yerine atomik "
          "olarak koyar. Bir çökme veya elektrik kesintisi asla yarım yazılmış bir dosya bırakmaz. İsteğe bağlı .bak yedekleri."),
         ("Kodlamalar ve hex görünümü", "UTF-8, UTF-16 LE/BE, Windows-1251, Windows-1252 ve ISO-8859-1 otomatik algılanır; "
@@ -53,7 +53,7 @@ T = {
          "birkaç yüz kilobaytını okur. Aralarındaki süreyi görmek için satırları seçin."),
         ("Sıkıştırılmış loglar ve borular", ".gz ve .zst dosyalarını doğrudan açın, bir komutu BigText'e borulayın "
          "(journalctl -f | bigtext -) ya da komut satırından app.log:120 ile bir satırda açın."),
-        ("CSV tabloları", "CSV ve TSV dosyaları metin kadar hızlı kayan bir tablo olarak açılır. Bir sütuna göre sıralayın, sütun istatistiklerini görün, bir sütuna göre filtreleyin; sütunları yeniden adlandırın, taşıyın, dışa aktarın veya silin. Tırnak içinde satır sonu olan bir kayıt tek satırdır. Enter ya da çift tıklamayla bir hücreyi tabloda düzenleyin, ok tuşlarıyla hücreden hücreye geçin."),
+        ("CSV tabloları", "CSV ve TSV dosyaları metin kadar hızlı kayan bir tablo olarak açılır. Bir sütuna göre sıralayın, sütun istatistiklerini görün, bir sütuna göre filtreleyin; sütunları yeniden adlandırın, taşıyın, dışa aktarın veya silin. Tırnak içinde satır sonu olan bir kayıt tek satırdır. Enter ya da çift tıklamayla bir hücreyi tabloda düzenleyin, ok tuşlarıyla hücreden hücreye geçin. Tablonun üstündeki çubuk ayırıcıyı tek tıkla değiştirir: virgül, noktalı virgül, sekme, dikey çizgi ya da kendi seçtiğiniz bir karakter."),
         ("Metin araçları", "Satırları sıralayın, tekrarları kaldırın ve ters çevirin, büyük/küçük harfi değiştirin, boşlukları "
          "kırpın, JSON'u biçimlendirin veya küçültün ve Alt+sürükle sütun seçimiyle birçok satırı aynı anda düzenleyin."),
         ("Kendi tarzınızda", "Bir komut paleti (Ctrl+Shift+P), değiştirilebilir kısayollar, herhangi bir eş aralıklı yazı "

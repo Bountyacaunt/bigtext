@@ -38,7 +38,7 @@ T = {
          "pode ser desfeita; trabalhos maiores são gravados num arquivo novo: 22 milhões de substituições num arquivo de "
          "10 GB usaram no máximo 63 MB de RAM."),
         ("Edição de verdade", "Digitar, recortar, copiar, colar, desfazer e refazer, duplicar ou excluir linhas, recuo "
-         "automático, sobre uma piece table, de modo que as edições não reescrevem o arquivo até você salvar."),
+         "automático, sobre uma piece table, de modo que as edições não reescrevem o arquivo até você salvar. Exibir → Barra de ferramentas adiciona botões com ícones para os comandos mais usados."),
         ("Salvamento à prova de falhas", "Ao salvar, um arquivo temporário é gravado, enviado ao disco e substitui o "
          "original de forma atômica. Uma falha ou queda de energia nunca deixa um arquivo pela metade. Cópias .bak opcionais."),
         ("Codificações e visualização hex", "UTF-8, UTF-16 LE/BE, Windows-1251, Windows-1252 e ISO-8859-1 são "
@@ -55,7 +55,7 @@ T = {
          "lê algumas centenas de kilobytes de um log de 50 GB. Selecione linhas para ver o tempo entre elas."),
         ("Logs compactados e pipes", "Abra arquivos .gz e .zst diretamente, envie um comando ao BigText por pipe "
          "(journalctl -f | bigtext -) ou abra app.log:120 numa linha pela linha de comando."),
-        ("Tabelas CSV", "Arquivos CSV e TSV abrem como uma tabela que rola tão rápido quanto texto. Ordene por uma coluna, veja estatísticas da coluna, filtre por uma coluna e renomeie, mova, exporte ou exclua colunas. Um registro com quebras de linha entre aspas é uma linha só. Edite uma célula na própria tabela com Enter ou com um clique duplo e passe de uma célula a outra com as setas."),
+        ("Tabelas CSV", "Arquivos CSV e TSV abrem como uma tabela que rola tão rápido quanto texto. Ordene por uma coluna, veja estatísticas da coluna, filtre por uma coluna e renomeie, mova, exporte ou exclua colunas. Um registro com quebras de linha entre aspas é uma linha só. Edite uma célula na própria tabela com Enter ou com um clique duplo e passe de uma célula a outra com as setas. Uma barra acima da tabela troca o separador com um clique: vírgula, ponto e vírgula, tabulação, barra vertical ou um caractere seu."),
         ("Ferramentas de texto", "Ordene, remova duplicatas e inverta linhas, mude maiúsculas, apare espaços, formate ou "
          "minifique JSON e edite muitas linhas de uma vez com uma seleção de coluna por Alt+arrastar."),
         ("Do seu jeito", "Uma paleta de comandos (Ctrl+Shift+P), atalhos que você pode mudar, qualquer fonte monoespaçada "

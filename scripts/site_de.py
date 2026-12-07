@@ -39,7 +39,7 @@ T = {
          "Ersetzungen in einer 10-GB-Datei brauchten höchstens 63 MB RAM."),
         ("Echtes Bearbeiten", "Tippen, Ausschneiden, Kopieren, Einfügen, Rückgängig und Wiederholen, Zeilen duplizieren "
          "oder löschen, automatisches Einrücken – auf einer Piece Table, sodass Änderungen die Datei erst beim Speichern "
-         "neu schreiben."),
+         "neu schreiben. Ansicht → Symbolleiste fügt Symbolschaltflächen für die häufigsten Befehle hinzu."),
         ("Absturzsicheres Speichern", "Beim Speichern entsteht eine temporäre Datei, die auf die Platte geschrieben wird "
          "und das Original atomar ersetzt. Ein Absturz oder Stromausfall hinterlässt nie eine halb geschriebene Datei. "
          "Auf Wunsch mit .bak-Sicherungen."),
@@ -57,7 +57,7 @@ T = {
          "binäre Suche liest wenige hundert Kilobyte eines 50-GB-Logs. Zeilen markieren, um die Zeit zwischen ihnen zu sehen."),
         ("Komprimierte Logs und Pipes", ".gz- und .zst-Dateien direkt öffnen, einen Befehl in BigText leiten "
          "(journalctl -f | bigtext -) oder app.log:120 von der Kommandozeile an einer Zeile öffnen."),
-        ("CSV-Tabellen", "CSV- und TSV-Dateien öffnen sich als Tabelle, die so schnell scrollt wie Text. Nach einer Spalte sortieren, Spaltenstatistiken, nach einer Spalte filtern und Spalten umbenennen, verschieben, exportieren oder löschen. Ein Datensatz mit Zeilenumbrüchen in Anführungszeichen ist eine Zeile. Mit Enter oder einem Doppelklick bearbeiten Sie eine Zelle direkt in der Tabelle, und die Pfeiltasten gehen von Zelle zu Zelle."),
+        ("CSV-Tabellen", "CSV- und TSV-Dateien öffnen sich als Tabelle, die so schnell scrollt wie Text. Nach einer Spalte sortieren, Spaltenstatistiken, nach einer Spalte filtern und Spalten umbenennen, verschieben, exportieren oder löschen. Ein Datensatz mit Zeilenumbrüchen in Anführungszeichen ist eine Zeile. Mit Enter oder einem Doppelklick bearbeiten Sie eine Zelle direkt in der Tabelle, und die Pfeiltasten gehen von Zelle zu Zelle. Eine Leiste über der Tabelle wechselt das Trennzeichen mit einem Klick: Komma, Semikolon, Tabulator, senkrechter Strich oder ein eigenes Zeichen."),
         ("Textwerkzeuge", "Zeilen sortieren, Duplikate entfernen und umkehren, Groß-/Kleinschreibung ändern, Leerraum "
          "entfernen, JSON formatieren oder minimieren und viele Zeilen auf einmal mit einer Spaltenauswahl per Alt+Ziehen "
          "bearbeiten."),

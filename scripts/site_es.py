@@ -39,7 +39,7 @@ T = {
          "se puede deshacer; los trabajos mayores se escriben en un archivo nuevo: 22 millones de reemplazos en un "
          "archivo de 10 GB usaron como máximo 63 MB de RAM."),
         ("Edición de verdad", "Escribir, cortar, copiar, pegar, deshacer y rehacer, duplicar o borrar líneas, sangría "
-         "automática, sobre una piece table, de modo que las ediciones no reescriben el archivo hasta que guardas."),
+         "automática, sobre una piece table, de modo que las ediciones no reescriben el archivo hasta que guardas. Ver → Barra de herramientas añade botones con iconos para los comandos más usados."),
         ("Guardado a prueba de fallos", "Al guardar se escribe un archivo temporal, se vuelca al disco y sustituye al "
          "original de forma atómica. Un fallo o un corte de luz nunca deja un archivo a medias. Copias .bak opcionales."),
         ("Codificaciones y vista hex", "UTF-8, UTF-16 LE/BE, Windows-1251, Windows-1252 e ISO-8859-1 se detectan "
@@ -56,7 +56,7 @@ T = {
          "lee unos cientos de kilobytes de un log de 50 GB. Selecciona líneas para ver el tiempo entre ellas."),
         ("Logs comprimidos y tuberías", "Abre archivos .gz y .zst directamente, envía un comando a BigText por una "
          "tubería (journalctl -f | bigtext -) o abre app.log:120 en una línea desde la línea de comandos."),
-        ("Tablas CSV", "Los archivos CSV y TSV se abren como una tabla que se desplaza tan rápido como el texto. Ordena por una columna, obtén estadísticas de columna, filtra por una columna y renombra, mueve, exporta o elimina columnas. Un registro con saltos de línea entre comillas es una sola fila. Edita una celda en la propia tabla con Enter o con doble clic y pasa de una celda a otra con las flechas."),
+        ("Tablas CSV", "Los archivos CSV y TSV se abren como una tabla que se desplaza tan rápido como el texto. Ordena por una columna, obtén estadísticas de columna, filtra por una columna y renombra, mueve, exporta o elimina columnas. Un registro con saltos de línea entre comillas es una sola fila. Edita una celda en la propia tabla con Enter o con doble clic y pasa de una celda a otra con las flechas. Una barra sobre la tabla cambia el separador con un clic: coma, punto y coma, tabulador, barra vertical o un carácter propio."),
         ("Herramientas de texto", "Ordena, quita duplicados e invierte líneas, cambia mayúsculas, recorta espacios, "
          "formatea o minimiza JSON y edita muchas líneas a la vez con una selección de columna con Alt+arrastrar."),
         ("A tu manera", "Una paleta de comandos (Ctrl+Mayús+P), atajos que puedes cambiar, cualquier fuente monoespaciada "
