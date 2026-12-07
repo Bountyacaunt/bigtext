@@ -689,7 +689,7 @@ fn time_range(a: &Args, buf: &TextBuf) -> Res<Option<(u64, u64)>> {
         return Ok(None);
     }
     let parse = |t: Option<&str>| {
-        t.map(|t| timestamp::parse(t).ok_or_else(|| Fail(format!("not a time: {t}"))))
+        t.map(|t| timestamp::parse_input(t).ok_or_else(|| Fail(format!("not a time: {t}"))))
             .transpose()
     };
     match timestamp::time_range(buf, parse(from)?, parse(to)?, &CancelToken::new()) {
@@ -2285,7 +2285,7 @@ fn cmd_slice(args: &[String], out: &mut dyn Write) -> Res<i32> {
         }
         (None, None, from, to) if from.is_some() || to.is_some() => {
             let parse =
-                |t: &str| timestamp::parse(t).ok_or_else(|| Fail(format!("not a time: {t}")));
+                |t: &str| timestamp::parse_input(t).ok_or_else(|| Fail(format!("not a time: {t}")));
             let from = from.map(parse).transpose()?;
             let to = to
                 .map(parse)
@@ -4549,6 +4549,19 @@ mod tests {
             "2\n"
         );
         assert_eq!(run_args(&["filter", "ERROR", "--from", "noon", &log]).0, 2);
+        // A time without seconds, as the help shows it.
+        assert_eq!(
+            run_args(&["filter", "ERROR", "--from", "10:01", &log]).1,
+            "2024-05-01 10:01:30 ERROR d\n"
+        );
+        assert_eq!(
+            run_args(&["count", "ERROR", "--to", "2024-05-01 10:00", &log]).1,
+            "1\n"
+        );
+        assert_eq!(
+            run_args(&["slice", &log, "--from", "10:01"]).1,
+            "2024-05-01 10:01:00 INFO c\n2024-05-01 10:01:30 ERROR d\n"
+        );
     }
 
     #[test]

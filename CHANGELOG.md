@@ -33,6 +33,8 @@ All notable changes to BigText. Each release on
 - **Undo and redo move bookmarks back** with the text: after undoing a typed line above a
   bookmark, the bookmark used to stay at its new offset, in the middle of another line, and
   disappear from the line numbers.
+- **`bigtext-cli` reads a time without seconds** in `--from` and `--to` (`filter`, `count`,
+  `levels`, `slice`), as the help shows it: `--from 14:30` used to stop with "not a time".
 
 ## 0.21.0 — 2026-12-07
 
