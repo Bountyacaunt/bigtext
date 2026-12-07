@@ -56,6 +56,7 @@ pub enum Cmd {
     ArrayToLines,
     LinesToArray,
     LogfmtTable,
+    LogFormats,
     SqlDump,
     Undo,
     Redo,
@@ -192,7 +193,7 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 impl Cmd {
-    pub const ALL: [Cmd; 137] = [
+    pub const ALL: [Cmd; 138] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenFolder,
@@ -232,6 +233,7 @@ impl Cmd {
         Cmd::ArrayToLines,
         Cmd::LinesToArray,
         Cmd::LogfmtTable,
+        Cmd::LogFormats,
         Cmd::SqlDump,
         Cmd::Undo,
         Cmd::Redo,
@@ -414,6 +416,7 @@ impl Cmd {
             Cmd::ArrayToLines => "JSON array → JSON Lines…",
             Cmd::LinesToArray => "JSON Lines → JSON array…",
             Cmd::LogfmtTable => "Open log as table",
+            Cmd::LogFormats => "Log formats…",
             Cmd::SqlDump => "SQL dump tables…",
             Cmd::Undo => "Undo",
             Cmd::Redo => "Redo",
@@ -559,6 +562,7 @@ impl Cmd {
             | Cmd::ArrayToLines
             | Cmd::LinesToArray
             | Cmd::LogfmtTable
+            | Cmd::LogFormats
             | Cmd::SqlDump => "File",
             Cmd::Undo
             | Cmd::Redo
@@ -931,6 +935,7 @@ impl BigTextApp {
             Cmd::ArrayToLines => self.array_to_lines(),
             Cmd::LinesToArray => self.lines_to_array(),
             Cmd::LogfmtTable => self.open_log_table(),
+            Cmd::LogFormats => self.log_formats.open = true,
             Cmd::SqlDump => self.open_sql_dump(),
             Cmd::Undo => doc(self).into_iter().for_each(|d| d.undo()),
             Cmd::Redo => doc(self).into_iter().for_each(|d| d.redo()),
@@ -1520,7 +1525,7 @@ impl BigTextApp {
                 for c in [Cmd::RevealFile, Cmd::OpenTerminal, Cmd::OpenWithDefault] {
                     run = run.or(self.item(ui, c));
                 }
-                for c in [Cmd::CompareJson, Cmd::MergeLogs, Cmd::JoinTables, Cmd::ArrayToLines, Cmd::LinesToArray, Cmd::LogfmtTable, Cmd::SqlDump] {
+                for c in [Cmd::CompareJson, Cmd::MergeLogs, Cmd::JoinTables, Cmd::ArrayToLines, Cmd::LinesToArray, Cmd::LogfmtTable, Cmd::LogFormats, Cmd::SqlDump] {
                     run = run.or(self.item(ui, c));
                 }
                 let table = self.docs.get(self.active).is_some_and(|d| d.table && d.is_ready() && d.table_state.dialect.is_some());

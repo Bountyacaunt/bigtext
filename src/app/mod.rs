@@ -45,6 +45,7 @@ pub mod json_validate;
 pub mod keynav;
 pub mod levels;
 pub mod lines_edit;
+pub mod log_formats;
 pub mod log_report;
 pub mod log_sources;
 pub mod marks;
@@ -267,6 +268,9 @@ pub struct Settings {
     pub level_bar: bool,
     /// Saved searches (the ★ menu of the search bar).
     pub saved: Vec<saved_searches::SavedSearch>,
+    /// Log formats of the user's (File → Log formats): a name and a regular expression with
+    /// named groups, in this order.
+    pub log_formats: Vec<(String, String)>,
     /// View → Show spaces and tabs, in text and in code (off: indent guides only).
     pub show_ws: bool,
     pub show_ws_code: bool,
@@ -482,6 +486,8 @@ pub struct BigTextApp {
     pub log_report: log_report::ReportUi,
     pub log_sources: log_sources::SourcesUi,
     pub alerts: alerts::AlertsUi,
+    /// File → Log formats.
+    pub log_formats: log_formats::LogFormatsUi,
     pub sql_dump: sql_dump::DumpUi,
     pub share: share::ShareUi,
     pub nav: nav::NavHistory,
@@ -876,6 +882,7 @@ impl BigTextApp {
                 unpack_dir: None,
                 level_bar: true,
                 saved: Vec::new(),
+                log_formats: Vec::new(),
                 show_ws: false,
                 show_ws_code: false,
                 show_breaks: false,
@@ -942,6 +949,7 @@ impl BigTextApp {
             log_report: log_report::ReportUi::default(),
             log_sources: log_sources::SourcesUi::default(),
             alerts: alerts::AlertsUi::default(),
+            log_formats: log_formats::LogFormatsUi::default(),
             sql_dump: sql_dump::DumpUi::default(),
             share: share::ShareUi::default(),
             nav: nav::NavHistory::default(),
@@ -1016,6 +1024,8 @@ impl BigTextApp {
             app.search.history = std::mem::take(&mut state.history);
             app.settings.level_bar = state.level_bar.unwrap_or(true);
             app.settings.saved = std::mem::take(&mut state.saved);
+            app.settings.log_formats = std::mem::take(&mut state.log_formats);
+            app.apply_log_formats();
             app.file_opts = std::mem::take(&mut state.file_opts);
             app.settings.status = state.status.unwrap_or_default();
             app.settings.show_gutter = state.gutter.unwrap_or(true);
@@ -3162,6 +3172,7 @@ impl eframe::App for BigTextApp {
         self.remote_window(&ctx);
         self.log_sources_window(&ctx);
         self.alerts_window(&ctx);
+        self.log_formats_window(&ctx);
         self.sql_dump_window(&ctx);
         self.share_window(&ctx);
         self.symbols_window(&ctx);

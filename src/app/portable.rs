@@ -41,6 +41,7 @@ fn shareable(p: &Persisted) -> Persisted {
         font: p.font.clone(),
         level_bar: p.level_bar,
         saved: p.saved.clone(),
+        log_formats: p.log_formats.clone(),
         show_ws: p.show_ws,
         show_ws_code: p.show_ws_code,
         show_breaks: p.show_breaks,
@@ -138,6 +139,12 @@ impl BigTextApp {
                 None => s.saved.push(x),
             }
         }
+        for x in p.log_formats {
+            match s.log_formats.iter_mut().find(|y| y.0 == x.0) {
+                Some(y) => *y = x,
+                None => s.log_formats.push(x),
+            }
+        }
         if !p.keys.is_empty() {
             self.keymap.changed.clear();
             for (id, k) in p.keys {
@@ -160,6 +167,7 @@ impl BigTextApp {
             // Chinese needs a font with its characters.
             let _ = super::fonts::apply_font(ctx, self.settings.font_path.as_deref());
         }
+        self.apply_log_formats();
         self.persist_state();
         Ok(())
     }

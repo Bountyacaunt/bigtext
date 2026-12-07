@@ -15,6 +15,8 @@ fn main() {
         println!("bigtext-cli {}", env!("CARGO_PKG_VERSION"));
         0
     } else {
+        // The log formats saved in the app (File → Log formats) work here too.
+        bigtext::settings_file::load_log_formats();
         bigtext::headless::run(
             &args,
             &mut std::io::stdout().lock(),

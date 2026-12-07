@@ -3,6 +3,19 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Added
+
+- **File → Log formats…**: a log format of your own, as a regular expression with a named group
+  per column (`(?P<time>\S+ \S+) \[(?P<thread>[^\]]+)\] (?P<level>\w+) (?P<msg>.*)`). The
+  window tries the pattern on the open log as you type it: what is wrong with it, the columns,
+  how many of the first lines match, and the first rows split into the columns. A log whose
+  first lines mostly match a saved format opens with **File → Open log as table**, field
+  queries use its columns (`.level = ERROR and .logger = com.shop.Pay`), and `bigtext-cli
+  convert` and `query` read it too. The known formats come first. The formats are kept with the
+  settings and go along with Help → Export settings.
+
 ## 0.21.0 — 2026-12-07
 
 ### Added (contributed by Bountyacaunt)

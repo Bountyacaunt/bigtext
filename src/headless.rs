@@ -207,7 +207,8 @@ COMMAND --help (or -h) prints only that command's part of this help;
         -o); JSON Lines as CSV or one JSON array; a JSON array (or the one at
         --path, or the first under the top object) as JSON Lines; logfmt
         (key=value) lines, and nginx / Apache, AWS load balancer (ALB, Classic),
-        IIS and syslog logs, as CSV with a column per field. --kind
+        IIS and syslog logs and the log formats saved in the app (File → Log
+        formats), as CSV with a column per field. --kind
         json|jsonl|logfmt|log|csv when the kind is not what it looks like.
         The header and lines before the table (sep=;, comments) are detected;
         --header / --no-header, --skip N and --quote ' override that (also
@@ -1171,7 +1172,7 @@ fn cmd_convert(args: &[String], out: &mut dyn Write) -> Res<i32> {
             return Ok(0);
         }
         ("log", "csv") => {
-            let f = crate::logformat::detect(&buf)?.ok_or_else(|| Fail(format!("{file}: not an nginx / Apache, AWS load balancer, IIS or syslog log")))?;
+            let f = crate::logformat::detect(&buf)?.ok_or_else(|| Fail(format!("{file}: not an nginx / Apache, AWS load balancer, IIS or syslog log, nor one of your log formats (File → Log formats in the app)")))?;
             with_output(target, out, |w| {
                 crate::logformat::to_csv(&buf, &f, &mut &mut *w, &cancel, None)?;
                 Ok(())

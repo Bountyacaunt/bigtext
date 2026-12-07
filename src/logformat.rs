@@ -1,17 +1,21 @@
 //! Web server and system log formats: nginx / Apache access logs, AWS load balancer logs
-//! (Application and Classic), IIS logs (W3C extended) and syslog (RFC 3164 and RFC 5424). A
-//! log's format is recognised from its first lines; its lines are split into columns (a CSV
-//! table), and a web log is summed up in one streaming pass into ready reports: the top URLs,
-//! the requests and 5xx errors per minute, and the slowest requests.
+//! (Application and Classic), IIS logs (W3C extended) and syslog (RFC 3164 and RFC 5424), and
+//! formats of the user's own: a regular expression whose named groups are the columns. A log's
+//! format is recognised from its first lines; its lines are split into columns (a CSV table),
+//! and a web log is summed up in one streaming pass into ready reports: the top URLs, the
+//! requests and 5xx errors per minute, and the slowest requests.
 
 use std::borrow::Cow;
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BinaryHeap, HashMap};
 use std::io::{self, Write};
 use std::ops::Range;
+use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use memchr::{memchr, memrchr};
+use regex_automata::meta::Regex;
+use regex_automata::util::captures::Captures;
 
 use crate::jobs::{CancelToken, Progress};
 use crate::lines::LineReader;
@@ -47,6 +51,8 @@ pub enum Kind {
     /// BSD syslog (RFC 3164), also with RFC 3339 times as rsyslog writes them.
     Syslog,
     Syslog5424,
+    /// A format of the user's own (see [`Custom`]).
+    Custom,
 }
 
 impl Kind {
@@ -59,6 +65,7 @@ impl Kind {
             Kind::Iis => "IIS log (W3C)",
             Kind::Syslog => "syslog",
             Kind::Syslog5424 => "syslog (RFC 5424)",
+            Kind::Custom => "custom log format",
         }
     }
 
@@ -66,6 +73,118 @@ impl Kind {
     pub fn is_web(self) -> bool {
         matches!(self, Kind::Access | Kind::Alb | Kind::Elb | Kind::Iis)
     }
+}
+
+/// A log format of the user's own: a regular expression whose named groups (`(?P<time>…)`,
+/// `(?<level>…)`) are the columns, in the order they appear. Unnamed groups are only grouping.
+/// A line the expression does not match is a line in another format.
+#[derive(Clone, Debug)]
+pub struct Custom {
+    pub name: String,
+    pub pattern: String,
+    re: Regex,
+    /// The group index of each column.
+    groups: Vec<usize>,
+    columns: Vec<String>,
+}
+
+/// What is wrong with the expression of a [`Custom`] format.
+#[derive(Clone, Debug, PartialEq)]
+pub enum CustomError {
+    Empty,
+    /// A syntax error, as the regex crate words it.
+    Syntax(String),
+    /// A group name used twice (letter case aside).
+    Twice(String),
+    NoGroups,
+}
+
+impl std::fmt::Display for CustomError {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            CustomError::Empty => f.write_str("The regular expression is empty."),
+            CustomError::Syntax(e) => f.write_str(e),
+            CustomError::Twice(n) => write!(f, "The group name “{n}” is used twice."),
+            CustomError::NoGroups => f.write_str(
+                r"No named groups: name each column, as in (?P<time>\S+) (?P<level>\w+) (?P<msg>.*)",
+            ),
+        }
+    }
+}
+
+impl Custom {
+    /// Compiles a format; the error says what is wrong with the expression.
+    pub fn new(name: &str, pattern: &str) -> Result<Custom, CustomError> {
+        if pattern.trim().is_empty() {
+            return Err(CustomError::Empty);
+        }
+        let re = Regex::builder()
+            .syntax(
+                regex_automata::util::syntax::Config::new()
+                    .utf8(false)
+                    .crlf(true),
+            )
+            .build(pattern)
+            .map_err(|e| {
+                CustomError::Syntax(match e.syntax_error() {
+                    Some(se) => se.to_string(),
+                    None => e.to_string(),
+                })
+            })?;
+        let (mut groups, mut columns) = (Vec::new(), Vec::<String>::new());
+        for (i, n) in re
+            .group_info()
+            .pattern_names(regex_automata::PatternID::ZERO)
+            .enumerate()
+        {
+            if let Some(n) = n.filter(|_| i > 0) {
+                if columns.iter().any(|c| c.eq_ignore_ascii_case(n)) {
+                    return Err(CustomError::Twice(n.to_string()));
+                }
+                groups.push(i);
+                columns.push(n.to_string());
+            }
+        }
+        if columns.is_empty() {
+            return Err(CustomError::NoGroups);
+        }
+        Ok(Custom {
+            name: name.trim().to_string(),
+            pattern: pattern.to_string(),
+            re,
+            groups,
+            columns,
+        })
+    }
+
+    /// The columns: the names of the groups.
+    pub fn columns(&self) -> &[String] {
+        &self.columns
+    }
+
+    /// Whether `line` is in this format.
+    pub fn matches(&self, line: &[u8]) -> bool {
+        self.re.is_match(without_cr(line))
+    }
+}
+
+/// A line without the CR of a CRLF line end, so `$` and `.*` in the user's expression stop before
+/// it.
+fn without_cr(line: &[u8]) -> &[u8] {
+    line.strip_suffix(b"\r").unwrap_or(line)
+}
+
+/// The user's formats, tried when a log is in none of the known ones.
+static CUSTOM: RwLock<Vec<Arc<Custom>>> = RwLock::new(Vec::new());
+
+/// Sets the user's formats (the app's Log formats, or the command line's from the settings).
+pub fn set_custom_formats(list: Vec<Arc<Custom>>) {
+    *CUSTOM.write().unwrap_or_else(|e| e.into_inner()) = list;
+}
+
+/// The user's formats.
+pub fn custom_formats() -> Vec<Arc<Custom>> {
+    CUSTOM.read().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -396,6 +515,8 @@ pub struct Format {
     /// Syslog: lines start with a <priority>.
     pri: bool,
     cols: Cols,
+    /// A format of the user's own.
+    custom: Option<Arc<Custom>>,
 }
 
 const ALB_TYPES: [&[u8]; 6] = [b"http", b"https", b"h2", b"grpcs", b"ws", b"wss"];
@@ -753,12 +874,50 @@ impl Format {
             combined: false,
             pri: false,
             cols: Cols::default(),
+            custom: None,
         }
     }
 
-    /// The format of a log's first lines, when most of them have one.
+    /// The format of a user's own regular expression.
+    pub fn custom(c: Arc<Custom>) -> Format {
+        let mut f = Format::new(Kind::Custom, c.columns.clone());
+        f.custom = Some(c);
+        f
+    }
+
+    /// The name the user gave a format of their own (`None` for the known formats).
+    pub fn custom_name(&self) -> Option<&str> {
+        self.custom.as_deref().map(|c| c.name.as_str())
+    }
+
+    /// The format of a log's first lines, when most of them have one: a known format, or else
+    /// the user's format that matches the most of them.
     pub fn guess<L: AsRef<[u8]>>(lines: &[L]) -> Option<Format> {
+        Format::guess_with(lines, &custom_formats())
+    }
+
+    /// [`Format::guess`] with these formats of the user's.
+    pub fn guess_with<L: AsRef<[u8]>>(lines: &[L], custom: &[Arc<Custom>]) -> Option<Format> {
         let lines: Vec<&[u8]> = lines.iter().map(|l| l.as_ref()).collect();
+        Format::guess_known(&lines).or_else(|| {
+            let data: Vec<&[u8]> = lines
+                .iter()
+                .copied()
+                .filter(|l| !l.trim_ascii().is_empty())
+                .collect();
+            let (best, n) = custom
+                .iter()
+                .map(|c| (c, data.iter().filter(|l| c.matches(l)).count()))
+                .fold(
+                    (None, 0),
+                    |b, (c, n)| if n > b.1 { (Some(c), n) } else { b },
+                );
+            let best = best.filter(|_| n > 0 && n * 2 >= data.len())?;
+            Some(Format::custom(best.clone()))
+        })
+    }
+
+    fn guess_known(lines: &[&[u8]]) -> Option<Format> {
         let data: Vec<&[u8]> = lines
             .iter()
             .copied()
@@ -767,7 +926,7 @@ impl Format {
         if data.is_empty() {
             return None;
         }
-        if let Some(f) = Format::iis(&lines, data.len()) {
+        if let Some(f) = Format::iis(lines, data.len()) {
             return Some(f);
         }
         let mut t = Vec::new();
@@ -862,7 +1021,7 @@ impl Format {
                     "message",
                 ]),
             ),
-            Kind::Iis => unreachable!(),
+            Kind::Iis | Kind::Custom => unreachable!(),
         })
     }
 
@@ -1011,6 +1170,8 @@ pub struct Splitter<'f> {
     cells: Vec<Cell>,
     /// IIS: the column of each field of the `#Fields:` line in effect (`usize::MAX`: none).
     map: Vec<usize>,
+    /// A format of the user's own: its groups' places in the line.
+    caps: Option<Captures>,
 }
 
 impl<'f> Splitter<'f> {
@@ -1020,6 +1181,7 @@ impl<'f> Splitter<'f> {
             toks: Vec::new(),
             cells: Vec::with_capacity(f.columns.len()),
             map: Vec::new(),
+            caps: f.custom.as_ref().map(|c| c.re.create_captures()),
         }
     }
 
@@ -1059,6 +1221,7 @@ impl<'f> Splitter<'f> {
             }
             Kind::Syslog => self.syslog(line),
             Kind::Syslog5424 => self.syslog5424(line),
+            Kind::Custom => self.custom(line),
         };
         if ok {
             self.cells.resize(self.f.columns.len(), Cell::Empty);
@@ -1072,6 +1235,23 @@ impl<'f> Splitter<'f> {
     /// The last row's values as a table shows them.
     pub fn values<'l>(&self, line: &'l [u8]) -> Vec<Cow<'l, [u8]>> {
         self.cells.iter().map(|c| c.shown(line)).collect()
+    }
+
+    fn custom(&mut self, line: &[u8]) -> bool {
+        let (Some(c), Some(caps)) = (self.f.custom.as_deref(), self.caps.as_mut()) else {
+            return false;
+        };
+        c.re.captures(without_cr(line), caps);
+        if !caps.is_match() {
+            return false;
+        }
+        for &g in &c.groups {
+            self.cells.push(match caps.get_group(g) {
+                Some(sp) => Cell::Text(sp.start, sp.end),
+                None => Cell::Empty,
+            });
+        }
+        true
     }
 
     fn iis(&mut self, line: &[u8]) -> bool {
@@ -1190,6 +1370,11 @@ pub fn detect(buf: &TextBuf) -> io::Result<Option<Format>> {
     if buf.codec.unit() != 1 {
         return Ok(None);
     }
+    Ok(Format::guess(&sample(buf)?))
+}
+
+/// The first lines of a UTF-8 document, as [`detect`] looks at them.
+pub fn sample(buf: &TextBuf) -> io::Result<Vec<Vec<u8>>> {
     let mut r = LineReader::new(buf);
     let (mut lines, mut bytes) = (Vec::new(), 0);
     while lines.len() < SAMPLE_LINES && bytes < SAMPLE_BYTES {
@@ -1197,7 +1382,7 @@ pub fn detect(buf: &TextBuf) -> io::Result<Option<Format>> {
         bytes += l.len() + 1;
         lines.push(l.to_vec());
     }
-    Ok(Format::guess(&lines))
+    Ok(lines)
 }
 
 fn csv_field<W: Write + ?Sized>(out: &mut W, b: &[u8]) -> io::Result<()> {
@@ -1937,6 +2122,119 @@ mod tests {
     fn col<'a>(f: &Format, row: &'a [String], name: &str) -> &'a str {
         &row[position(&f.columns, name)
             .unwrap_or_else(|| panic!("no column {name} in {:?}", f.columns))]
+    }
+
+    const APP_LOG: [&str; 4] = [
+        "2026-12-07 09:00:01.120 [worker-3] ERROR payments - card declined id=7",
+        "2026-12-07 09:00:02.004 [main] INFO  http - GET /health 200",
+        "   at com.example.Payments.charge(Payments.java:42)",
+        "2026-12-07 09:00:03.500 [worker-1] WARN  payments - retry 2 of 3",
+    ];
+
+    fn app_format() -> Arc<Custom> {
+        Arc::new(
+            Custom::new(
+                "My app",
+                r"^(?P<time>\S+ \S+) \[(?P<thread>[^\]]+)\] (?P<level>\w+)\s+(?P<logger>\S+) - (?P<msg>.*)",
+            )
+            .unwrap(),
+        )
+    }
+
+    #[test]
+    fn custom_format_names_its_columns_and_explains_mistakes() {
+        let c = app_format();
+        assert_eq!(c.columns(), ["time", "thread", "level", "logger", "msg"]);
+        assert_eq!(c.name, "My app");
+        // `(?<name>…)` is a name too; an unnamed group only groups.
+        let c = Custom::new("x", r"(?<a>\d+)(?:-(\w))? (?P<b>.*)").unwrap();
+        assert_eq!(c.columns(), ["a", "b"]);
+        let e = Custom::new("x", r"(\d+) (.*)").unwrap_err();
+        assert_eq!(e, CustomError::NoGroups);
+        assert!(e.to_string().contains("No named groups"), "{e}");
+        let e = Custom::new("x", r"(?P<a>\d+").unwrap_err();
+        assert!(matches!(&e, CustomError::Syntax(t) if !t.is_empty()), "{e}");
+        let e = Custom::new("x", r"(?P<a>\d+) (?P<A>.*)").unwrap_err();
+        assert_eq!(e, CustomError::Twice("A".into()));
+        assert!(e.to_string().contains("twice"), "{e}");
+        assert_eq!(Custom::new("x", "  ").unwrap_err(), CustomError::Empty);
+    }
+
+    #[test]
+    fn custom_format_is_guessed_after_the_known_ones() {
+        let mine = [app_format()];
+        let f = Format::guess_with(&APP_LOG, &mine).expect("custom format");
+        assert_eq!(f.kind, Kind::Custom);
+        assert_eq!(f.custom_name(), Some("My app"));
+        assert_eq!(f.columns, ["time", "thread", "level", "logger", "msg"]);
+        // Without it, the log is in no format.
+        assert!(Format::guess_with(&APP_LOG, &[]).is_none());
+        // A known format wins even when the user's expression matches its lines too.
+        let any = [Arc::new(Custom::new("all", r"(?P<line>.+)").unwrap())];
+        let f = Format::guess_with(&NGINX, &any).unwrap();
+        assert_eq!(f.kind, Kind::Access);
+        assert_eq!(f.custom_name(), None);
+        // Fewer than half of the lines: not this format.
+        let few = [
+            "2026-12-07 09:00:01.120 [a] INFO x - y",
+            "free text",
+            "more text",
+        ];
+        assert!(Format::guess_with(&few, &mine).is_none());
+        // Of two formats, the one that matches more lines.
+        let narrow = Arc::new(Custom::new("errors", r"(?P<level>ERROR) (?P<rest>.*)").unwrap());
+        let f = Format::guess_with(&APP_LOG, &[narrow, app_format()]).unwrap();
+        assert_eq!(f.custom_name(), Some("My app"));
+    }
+
+    #[test]
+    fn custom_format_splits_lines_into_its_groups() {
+        let f = Format::custom(app_format());
+        let r = rows(&f, &APP_LOG);
+        // The stack trace line is in another format.
+        assert_eq!(r.len(), 3);
+        assert_eq!(col(&f, &r[0], "time"), "2026-12-07 09:00:01.120");
+        assert_eq!(col(&f, &r[0], "thread"), "worker-3");
+        assert_eq!(col(&f, &r[0], "level"), "ERROR");
+        assert_eq!(col(&f, &r[0], "msg"), "card declined id=7");
+        assert_eq!(col(&f, &r[1], "level"), "INFO");
+        let mut sp = Splitter::new(&f);
+        assert_eq!(sp.split(APP_LOG[2].as_bytes()), Split::Other);
+        assert_eq!(sp.split(b"  "), Split::Blank);
+        // A group that took no part is an empty cell.
+        let opt = Format::custom(Arc::new(
+            Custom::new("o", r"^(?P<a>\w+)(?: user=(?P<user>\w+))? (?P<b>.*)$").unwrap(),
+        ));
+        let r = rows(&opt, &["x user=bob rest", "y rest"]);
+        assert_eq!(r, [vec!["x", "bob", "rest"], vec!["y", "", "rest"]]);
+        // CRLF line ends do not end up in the last column.
+        let r = rows(&opt, &["z tail\r"]);
+        assert_eq!(r, [vec!["z", "", "tail"]]);
+    }
+
+    #[test]
+    fn custom_format_to_csv() {
+        let text = APP_LOG.join("\n") + "\n";
+        let mut file = tempfile::NamedTempFile::new().unwrap();
+        std::io::Write::write_all(&mut file, text.as_bytes()).unwrap();
+        let src =
+            Arc::new(crate::file::Source::open(file.path(), crate::file::OpenMode::Auto).unwrap());
+        let idx = crate::index::build_blocking(&src, crate::encoding::Codec::utf8());
+        let mut buf = TextBuf::new(src, idx, crate::encoding::Codec::utf8());
+        buf.blocking = true;
+        let f = Format::custom(app_format());
+        let mut out = Vec::new();
+        let st = to_csv(&buf, &f, &mut out, &CancelToken::new(), None).unwrap();
+        assert_eq!(st, Some((3, 1)));
+        let csv = String::from_utf8(out).unwrap();
+        let first = csv.lines().take(2).collect::<Vec<_>>();
+        assert_eq!(
+            first,
+            [
+                "time,thread,level,logger,msg",
+                "2026-12-07 09:00:01.120,worker-3,ERROR,payments,card declined id=7"
+            ]
+        );
     }
 
     const NGINX: [&str; 3] = [

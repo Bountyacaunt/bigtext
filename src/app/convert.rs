@@ -126,7 +126,8 @@ impl BigTextApp {
                 Ok(Some(((rows, cols, skipped), format))) if rows > 0 => {
                     let mut message = trf("{rows} rows, {cols} columns.", &[("rows", &fmt_count(rows)), ("cols", &cols.to_string())]);
                     if let Some(f) = &format {
-                        message = format!("{}: {message}", tr(f.kind.name()));
+                        let name = f.custom_name().map(str::to_string).unwrap_or_else(|| tr(f.kind.name()).to_string());
+                        message = format!("{name}: {message}");
                     }
                     if skipped > 0 {
                         message.push(' ');
@@ -139,7 +140,7 @@ impl BigTextApp {
                 }
                 Ok(Some(_)) => {
                     bigtext::decompress::remove_temp(&target);
-                    TaskOutcome::Failed(tr("This log is in none of the known formats: nginx / Apache, AWS load balancer, IIS, syslog or logfmt (key=value).").into())
+                    TaskOutcome::Failed(format!("{} {}", tr("This log is in none of the known formats: nginx / Apache, AWS load balancer, IIS, syslog or logfmt (key=value)."), tr("File → Log formats can describe its lines.")))
                 }
                 Ok(None) => {
                     bigtext::decompress::remove_temp(&target);

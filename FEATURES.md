@@ -362,6 +362,15 @@ keyboard shortcuts.
   a log into a table with a column per field — method, URL, status, user agent, AWS's
   processing times, syslog's facility and severity — with access log times as ISO 8601, ready
   for sorting, statistics and pivots (`bigtext-cli convert FILE --to csv`).
+- **Log formats of your own** (File → Log formats…): a regular expression with a named group per
+  column, such as `(?P<time>\S+ \S+) \[(?P<thread>[^\]]+)\] (?P<level>\w+)\s+(?P<msg>.*)` for an
+  application's log. The window tries the pattern on the open log as it is typed — the mistake
+  in it, the columns, how many of the first lines match and the first rows split into the
+  columns — and keeps the formats with the settings (Help → Export settings takes them along).
+  A log whose first lines mostly match a saved format, and that is in none of the known formats,
+  opens as a table with Open log as table, its columns serve field queries
+  (`.level = ERROR and .logger = com.shop.Pay`), and `bigtext-cli convert` and `query` read it
+  the same way.
 - **Web log report** (Search → Web log report…): one pass over an nginx / Apache, AWS load
   balancer or IIS log gives the requests by status code, the **top URLs** (requests, share, 4xx,
   5xx, bytes sent, mean and longest time), the **requests and 5xx errors per minute** with a

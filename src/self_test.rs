@@ -328,6 +328,12 @@ fn setup_files(dir: &Path) -> std::io::Result<()> {
         "level=info msg=ok\nlevel=error msg=\"bad x\" code=7\n",
     )?;
     std::fs::write(dir.join("access.log"), access_log())?;
+    std::fs::write(
+        dir.join("shop.log"),
+        "2024-05-01 10:00:00.123 [main] INFO  com.shop.App - Started\n\
+         2024-05-01 10:00:01.456 [http-1] WARN  com.shop.Pay - Slow response 1200 ms\n\
+         2024-05-01 10:00:02.789 [http-2] ERROR com.shop.Pay - Payment failed\n",
+    )?;
     std::fs::write(dir.join("alerts.log"), "INFO start\nERROR old\n")?;
     std::fs::write(dir.join("shop.sql"), SHOP_SQL)?;
     std::fs::write(
@@ -8437,6 +8443,118 @@ r-2
                 }
                 c.mark = 0;
                 Step::Next
+            }),
+        );
+        s("open shop.log", open_step("shop.log"));
+        s(
+            "a log format of your own is tried on the log as it is typed",
+            Box::new(|app, c| {
+                const PATTERN: &str = r"^(?P<time>\S+ \S+) \[(?P<thread>[^\]]+)\] (?P<level>\w+)\s+(?P<logger>\S+) - (?P<msg>.*)";
+                if c.first() {
+                    let Some(ctx) = app.test_ctx() else {
+                        return Step::Fail("no context".into());
+                    };
+                    app.run(&ctx, crate::app::commands::Cmd::LogFormats);
+                    app.log_formats.name = "Shop app".into();
+                    app.log_formats.pattern = PATTERN.into();
+                    return Step::Wait;
+                }
+                if !app.log_formats.open {
+                    return Step::Fail("the window is not open".into());
+                }
+                match app.log_formats.tried() {
+                    None if c.waited() < Duration::from_secs(3) => Step::Wait,
+                    Some((3, 3)) => Step::Next,
+                    t => Step::Fail(format!("tried: {t:?}")),
+                }
+            }),
+        );
+        s(
+            "screenshot: log formats",
+            shot_step("selftest-log-formats.png"),
+        );
+        s(
+            "the log format is saved, opens the log as a table and serves field queries",
+            Box::new(|app, c| {
+                match c.mark {
+                    0 => {
+                        app.save_log_format();
+                        let known: Vec<String> = bigtext::logformat::custom_formats()
+                            .iter()
+                            .map(|f| f.name.clone())
+                            .collect();
+                        if app.settings.log_formats.len() != 1 || known != ["Shop app"] {
+                            return Step::Fail(format!(
+                                "saved {:?}, known {known:?}",
+                                app.settings.log_formats
+                            ));
+                        }
+                        app.open_log_table();
+                        c.mark = 1;
+                        Step::Wait
+                    }
+                    1 => {
+                        let d = doc(app);
+                        if d.title != "shop.log (table)" || !d.is_ready() {
+                            return if c.waited() > Duration::from_secs(5) {
+                                Step::Fail(format!("active tab {:?}", d.title))
+                            } else {
+                                Step::Wait
+                            };
+                        }
+                        let t = text(app);
+                        let want = "time,thread,level,logger,msg\n\
+                                    2024-05-01 10:00:00.123,main,INFO,com.shop.App,Started\n\
+                                    2024-05-01 10:00:01.456,http-1,WARN,com.shop.Pay,Slow response 1200 ms\n\
+                                    2024-05-01 10:00:02.789,http-2,ERROR,com.shop.Pay,Payment failed\n";
+                        if t != want {
+                            return Step::Fail(format!("text {t:?}"));
+                        }
+                        c.key(Key::W, CTRL);
+                        c.mark = 2;
+                        Step::Wait
+                    }
+                    // Field queries use the columns too.
+                    2 => {
+                        if app.docs.iter().any(|d| d.title == "shop.log (table)") {
+                            return Step::Wait;
+                        }
+                        if doc(app).title != "shop.log" {
+                            return Step::Fail(format!("active tab {:?}", doc(app).title));
+                        }
+                        app.search.query.pattern =
+                            ".level = ERROR and .logger = com.shop.Pay".into();
+                        app.search.fields = true;
+                        app.start_filter();
+                        c.mark = 3;
+                        Step::Wait
+                    }
+                    _ => {
+                        let Some(r) = doc(app).filter.as_ref() else {
+                            return Step::Fail(format!("no filter ({})", app.search.status));
+                        };
+                        let g = r.data.lock().unwrap();
+                        if !g.done {
+                            return Step::Wait;
+                        }
+                        let n = g.lines.len();
+                        drop(g);
+                        app.search.fields = false;
+                        app.search.query.pattern.clear();
+                        if let Some(r) = doc(app).filter.take() {
+                            r.cancel.cancel();
+                        }
+                        // The format goes, so it reads no later step's log.
+                        app.settings.log_formats.clear();
+                        app.apply_log_formats();
+                        app.log_formats = Default::default();
+                        c.mark = 0;
+                        check(
+                            n == 1 && bigtext::logformat::custom_formats().is_empty(),
+                            format!("{n} lines ({})", app.search.status),
+                        )
+                    }
+                }
             }),
         );
         s("open access.log", open_step("access.log"));

@@ -79,6 +79,8 @@ pub struct Persisted {
     pub level_bar: Option<bool>,
     /// Saved searches.
     pub saved: Vec<super::saved_searches::SavedSearch>,
+    /// Log formats of the user's: name and pattern.
+    pub log_formats: Vec<(String, String)>,
     pub show_ws: Option<bool>,
     pub show_ws_code: Option<bool>,
     /// View → Show line breaks and end of file.
@@ -461,6 +463,9 @@ pub(super) fn parse(text: &str) -> Persisted {
             "update_checked" => p.update_checked = v.parse().ok(),
             "mark" => p.marks.extend(parse_mark(v)),
             "saved" => p.saved.extend(parse_saved(v)),
+            "log_format" => p
+                .log_formats
+                .extend(bigtext::settings_file::parse_log_format(v)),
             "pinned" => p.pinned.push(PathBuf::from(v)),
             "find" => p.history.push(v.to_string()),
             "lang" => p.lang = Some(v.to_string()),
@@ -683,6 +688,16 @@ pub(super) fn serialize(p: &Persisted) -> String {
             query_flags(&x.query),
             b(x.invert),
             x.query.pattern
+        ));
+    }
+    for (name, pattern) in p
+        .log_formats
+        .iter()
+        .filter(|(n, x)| !n.contains(['\n', '\r']) && !x.contains(['\n', '\r']))
+    {
+        s.push_str(&format!(
+            "log_format={}|{pattern}\n",
+            name.replace('|', "/")
         ));
     }
     for x in &p.pinned {
@@ -1220,6 +1235,7 @@ impl BigTextApp {
                 .map(|p| PathBuf::from(file::display_path(p)))
                 .collect(),
             saved: self.settings.saved.clone(),
+            log_formats: self.settings.log_formats.clone(),
             ai: self.ai.cfg.to_lines(),
             show_ws: Some(self.settings.show_ws),
             show_ws_code: Some(self.settings.show_ws_code),
@@ -2359,9 +2375,25 @@ mod tests {
                     column: Some(3),
                 },
             ],
+            log_formats: vec![
+                (
+                    "App".into(),
+                    r"^(?P<time>\S+) (?P<level>INFO|WARN) (?P<msg>.*)".into(),
+                ),
+                ("a|b".into(), "(?P<x>.)".into()),
+                ("Two lines".into(), "(?P<x>a)\n(?P<y>b)".into()),
+            ],
         };
         let q0 = parse(&serialize(&p));
         assert_eq!(parse(&serialize(&p)).saved, p.saved);
+        assert_eq!(
+            q0.log_formats,
+            [
+                p.log_formats[0].clone(),
+                ("a/b".to_string(), "(?P<x>.)".to_string())
+            ],
+            "a | in a name becomes /, a pattern with a line break is not kept"
+        );
         assert_eq!(parse(&serialize(&p)).file_opts, p.file_opts);
         assert_eq!(parse(&serialize(&p)).status, p.status);
         assert_eq!(parse(&serialize(&p)).gutter, Some(false));

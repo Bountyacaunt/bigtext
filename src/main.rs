@@ -73,6 +73,8 @@ fn main() -> eframe::Result {
         if cfg!(not(debug_assertions)) {
             attach_console();
         }
+        // The log formats saved in the app (File → Log formats) work here too.
+        bigtext::settings_file::load_log_formats();
         let code = bigtext::headless::run(
             &raw,
             &mut std::io::stdout().lock(),

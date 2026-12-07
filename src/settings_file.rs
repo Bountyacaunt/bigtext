@@ -89,6 +89,47 @@ pub fn parse_saved(v: &str) -> Option<SavedSearch> {
     })
 }
 
+/// "name|pattern" (a `log_format=` line): a log format of the user's (File → Log formats).
+pub fn parse_log_format(v: &str) -> Option<(String, String)> {
+    let (name, pattern) = v.split_once('|')?;
+    (!name.trim().is_empty() && !pattern.is_empty())
+        .then(|| (name.to_string(), pattern.to_string()))
+}
+
+/// The log formats of a settings file, those that compile (a missing or unreadable file has
+/// none).
+pub fn log_formats(path: &Path) -> Vec<std::sync::Arc<crate::logformat::Custom>> {
+    let Ok(f) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let mut r = io::BufReader::with_capacity(64 << 10, f);
+    let mut out = Vec::new();
+    let mut line = Vec::new();
+    while let Ok(Some(whole)) = read_line(&mut r, &mut line, LINE_MAX) {
+        let text = String::from_utf8_lossy(&line);
+        let text = text.trim_end_matches(['\n', '\r']);
+        if let Some((name, pattern)) = text
+            .strip_prefix("log_format=")
+            .filter(|_| whole)
+            .and_then(parse_log_format)
+        {
+            out.extend(
+                crate::logformat::Custom::new(&name, &pattern)
+                    .ok()
+                    .map(std::sync::Arc::new),
+            );
+        }
+    }
+    out
+}
+
+/// Makes the log formats saved in the app known to the command line, as the app knows them.
+pub fn load_log_formats() {
+    if let Some(p) = state_file() {
+        crate::logformat::set_custom_formats(log_formats(&p));
+    }
+}
+
 /// The first line of the settings file the app writes, and of one exported from it.
 const HEADERS: [&str; 2] = ["# BigText session state", "# BigText settings"];
 
@@ -204,6 +245,28 @@ mod tests {
         );
         assert_eq!((s[1].invert, s[1].column), (true, Some(2)));
         assert_eq!(query_flags(&s[0].query), "r");
+    }
+
+    #[test]
+    fn log_format_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("state.txt");
+        std::fs::write(
+            &p,
+            "# BigText session state\r\nlog_format=App|^(?P<time>\\S+) (?P<level>\\w+) (?P<msg>.*)\r\n\
+             log_format=Broken|(?P<x>\r\nlog_format=No groups|\\d+\nlog_format=|x\n",
+        )
+        .unwrap();
+        let f = log_formats(&p);
+        assert_eq!(f.len(), 1, "only the format that compiles");
+        assert_eq!(f[0].name, "App");
+        assert_eq!(f[0].columns(), ["time", "level", "msg"]);
+        assert_eq!(
+            parse_log_format("A|b|c"),
+            Some(("A".to_string(), "b|c".to_string()))
+        );
+        assert_eq!(parse_log_format(" |x"), None);
+        assert!(log_formats(&dir.path().join("missing.txt")).is_empty());
     }
 
     #[test]
