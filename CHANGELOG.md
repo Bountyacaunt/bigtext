@@ -47,6 +47,13 @@ All notable changes to BigText. Each release on
   the start and end of the row. **Ctrl+C** copies the selected bytes as hex pairs, 16 to a line
   (up to 1 MB of bytes), and the right-click menu has Copy as hex, Copy the offset and Select
   all. The status bar counts the selected bytes.
+- **A .rpm package** for Fedora, RHEL 10 and its rebuilds (AlmaLinux, Rocky) and openSUSE
+  Tumbleweed, next to the .deb and from the same binaries: `sudo dnf install
+  ./bigtext-linux-x64.rpm`, on openSUSE `sudo zypper install --allow-unsigned-rpm
+  ./bigtext-linux-x64.rpm`. It requires the window libraries by name, so dnf and zypper bring
+  them along, and the glibc version the binaries need, so RHEL 9 and Leap 15 refuse it instead
+  of installing a program that does not start. The update window tells a copy installed from
+  it the command and offers the download page. Contributed by Bountyacaunt (#28, after #27).
 
 ### Changed
 
