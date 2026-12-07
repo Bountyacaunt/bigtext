@@ -3,7 +3,9 @@
 //! one are listed, counted on the tab and in the status bar, and announced with a system
 //! notification and a sound — at most one every ten seconds, the rest counted into the next —
 //! and, when BigText is in the background, its taskbar button flashes. Lines already in the file
-//! when the first pattern is set do not alert.
+//! when the first pattern is set do not alert. Smart alerts add what no pattern says: a surge of
+//! error lines, a message pattern the log has not had, a slow request. Alerts can be muted for a
+//! while; the lines are still listed.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -11,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use bigtext::jobs::{self, CancelToken};
 use bigtext::search::{Matcher, Query};
+use bigtext::smart_alerts::{Kind, Rules, Signal, Watcher};
 use bigtext::watch::{self, Hit, Scan};
 
 use super::filter_panel::fmt_count;
@@ -26,8 +29,22 @@ const RECENT_MAX: usize = 12;
 /// Characters of a line in a notification.
 const NOTICE_CHARS: usize = 180;
 
-/// Where a look's result comes (the outer `None` until it is done).
-type ScanSlot = Arc<Mutex<Option<Option<Scan>>>>;
+/// Where a look's result comes (the outer `None` until it is done): the lines that matched a
+/// pattern and the smart alerts' signals.
+type ScanSlot = Arc<Mutex<Option<Option<(Scan, Vec<Signal>)>>>>;
+
+/// A signal's line in the list: what it is, then the line.
+pub fn signal_text(s: &Signal) -> String {
+    let what = match &s.kind {
+        Kind::Surge { errors, minutes } => trf(
+            "{n} error lines in {m} minutes",
+            &[("n", &fmt_count(*errors)), ("m", &minutes.to_string())],
+        ),
+        Kind::NewPattern { .. } => tr("New message pattern").to_string(),
+        Kind::Slow { secs } => trf("Request took {s} s", &[("s", &format!("{secs:.2}"))]),
+    };
+    format!("{what}: {}", s.text)
+}
 
 /// A tab's alerts.
 pub struct Alerts {
@@ -41,6 +58,9 @@ pub struct Alerts {
     pub total: u64,
     /// Lines that matched while the tab was not in view.
     pub unseen: u64,
+    /// The smart alerts that are on, and what they remember.
+    pub rules: Rules,
+    pub watcher: Option<Arc<Mutex<Watcher>>>,
 }
 
 impl Alerts {
@@ -53,7 +73,14 @@ impl Alerts {
             hits: VecDeque::new(),
             total: 0,
             unseen: 0,
+            rules: Rules::default(),
+            watcher: None,
         }
+    }
+
+    /// Nothing to look for.
+    fn is_empty(&self) -> bool {
+        self.patterns.is_empty() && !self.rules.any()
     }
 }
 
@@ -84,6 +111,13 @@ pub struct AlertsUi {
     pub background_only: bool,
     pub recent: Vec<Query>,
     pub error: Option<String>,
+    /// The smart alerts' numbers: more than `.0` error lines in `.1` minutes, a request slower
+    /// than `slow` seconds, new patterns only on warning and error lines.
+    pub surge: (u32, u32),
+    pub slow: f64,
+    pub serious: bool,
+    /// Notifications and sounds off: until a time, or (`Some(None)`) until resumed.
+    pub muted: Option<Option<Instant>>,
     last_notice: Option<Instant>,
     pending: Vec<Pending>,
     /// The tab and line a click on the last notification opens.
@@ -104,6 +138,10 @@ impl Default for AlertsUi {
             background_only: false,
             recent: Vec::new(),
             error: None,
+            surge: (20, 5),
+            slow: 2.0,
+            serious: true,
+            muted: None,
             last_notice: None,
             pending: Vec::new(),
             target: Arc::default(),
@@ -153,11 +191,71 @@ impl AlertsUi {
         }
     }
 
+    /// The smart alerts' numbers as one line (`surge=20/5;new=1;slow=2`).
+    pub fn rules_line(&self) -> String {
+        Rules {
+            surge: Some(self.surge),
+            new_patterns: Some(self.serious),
+            slow: Some(self.slow),
+        }
+        .line()
+    }
+
+    pub fn set_rules_line(&mut self, s: &str) {
+        let r = Rules::parse(s);
+        if let Some(x) = r.surge {
+            self.surge = x;
+        }
+        if let Some(x) = r.new_patterns {
+            self.serious = x;
+        }
+        if let Some(x) = r.slow {
+            self.slow = x;
+        }
+    }
+
+    /// Notifications are muted now (a mute whose time is over ends).
+    fn is_muted(&mut self) -> bool {
+        if let Some(Some(t)) = self.muted {
+            if Instant::now() >= t {
+                self.muted = None;
+            }
+        }
+        self.muted.is_some()
+    }
+
     fn remember(&mut self, q: &Query) {
         self.recent.retain(|r| r != q);
         self.recent.insert(0, q.clone());
         self.recent.truncate(RECENT_MAX);
     }
+}
+
+/// Lays out `text` with a widget from `field` in place of each `{key}`, in the order the
+/// language puts them; whether one of them changed.
+fn with_fields(
+    ui: &mut egui::Ui,
+    text: &str,
+    mut field: impl FnMut(&mut egui::Ui, &str) -> egui::Response,
+) -> bool {
+    let mut changed = false;
+    let mut rest = text;
+    while let Some(i) = rest.find('{') {
+        let Some(j) = rest[i..].find('}').map(|j| i + j) else {
+            break;
+        };
+        let before = rest[..i].trim();
+        if !before.is_empty() {
+            ui.label(before);
+        }
+        changed |= field(ui, &rest[i + 1..j]).changed();
+        rest = &rest[j + 1..];
+    }
+    let rest = rest.trim();
+    if !rest.is_empty() {
+        ui.label(rest);
+    }
+    changed
 }
 
 /// A pattern as the list shows it: `/regex/`, `"text"`, with `Aa` when case matters.
@@ -215,6 +313,13 @@ impl BigTextApp {
             );
         }
         self.alerts.remember(&q);
+        self.alert_clicks();
+        self.persist_state();
+        Ok(())
+    }
+
+    /// A click on a notification opens its line.
+    fn alert_clicks(&mut self) {
         if !self.alerts.click_set {
             self.alerts.click_set = true;
             let (tx, waker) = (self.tx.clone(), self.waker.clone());
@@ -222,6 +327,27 @@ impl BigTextApp {
                 let _ = tx.send(Msg::AlertClicked);
                 waker();
             }));
+        }
+    }
+
+    /// The smart alerts of the active tab, from the lines added from now on.
+    pub(crate) fn set_alert_rules(&mut self, rules: Rules) -> Result<(), String> {
+        let Some(d) = self.docs.get_mut(self.active).filter(|d| d.is_ready()) else {
+            return Err(tr("Open a log first.").into());
+        };
+        let len = d.buf.len();
+        let a = d.alerts.get_or_insert_with(|| Alerts::new(len));
+        if a.rules == rules {
+            return Ok(());
+        }
+        a.rules = rules;
+        a.watcher = rules
+            .any()
+            .then(|| Arc::new(Mutex::new(Watcher::new(rules, a.scanned))));
+        if a.is_empty() {
+            d.alerts = None;
+        } else if rules.any() {
+            self.alert_clicks();
         }
         self.persist_state();
         Ok(())
@@ -243,7 +369,7 @@ impl BigTextApp {
                     .collect(),
             );
         }
-        if a.patterns.is_empty() {
+        if a.is_empty() {
             d.alerts = None;
         }
     }
@@ -261,15 +387,30 @@ impl BigTextApp {
             if let Some((slot, _)) = &a.job {
                 let done = slot.lock().unwrap().take();
                 match done {
-                    Some(Some(scan)) => {
+                    Some(Some((mut scan, signals))) => {
                         a.job = None;
                         a.scanned = scan.next;
+                        if !signals.is_empty() {
+                            scan.count += signals.len() as u64;
+                            scan.hits.extend(signals.iter().map(|s| Hit {
+                                offset: s.offset,
+                                text: signal_text(s),
+                                pattern: usize::MAX,
+                            }));
+                            scan.hits.sort_by_key(|h| h.offset);
+                        }
                         if scan.count > 0 {
                             a.total += scan.count;
                             if !(focused && active == Some(d.id)) {
                                 a.unseen += scan.count;
                             }
-                            let first = scan.hits.first().cloned();
+                            // A signal before a line that only matched.
+                            let first = scan
+                                .hits
+                                .iter()
+                                .find(|h| h.pattern == usize::MAX)
+                                .or(scan.hits.first())
+                                .cloned();
                             for h in scan.hits {
                                 a.hits.push_back(h);
                             }
@@ -294,7 +435,11 @@ impl BigTextApp {
             if focused && active == Some(d.id) {
                 a.unseen = 0;
             }
-            if a.job.is_some() || !ready || modified || a.matchers.is_empty() {
+            if a.job.is_some()
+                || !ready
+                || modified
+                || (a.matchers.is_empty() && a.watcher.is_none())
+            {
                 continue;
             }
             let len = d.buf.len();
@@ -308,9 +453,33 @@ impl BigTextApp {
             let slot = Arc::new(Mutex::new(None));
             let cancel = CancelToken::new();
             let (snap, matchers, from) = (d.buf.snapshot(), a.matchers.clone(), a.scanned);
+            let watcher = a.watcher.clone();
             let (s2, c2, waker) = (slot.clone(), cancel.clone(), self.waker.clone());
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |t| t.as_millis() as i64);
             jobs::spawn("alerts", move || {
-                let r = watch::scan(&snap, &matchers, from, HITS_KEPT, &c2);
+                let scan = if matchers.is_empty() {
+                    Some(Scan {
+                        next: from,
+                        ..Default::default()
+                    })
+                } else {
+                    watch::scan(&snap, &matchers, from, HITS_KEPT, &c2)
+                };
+                let r = match (scan, watcher) {
+                    (Some(s), None) => Some((s, Vec::new())),
+                    (Some(mut s), Some(w)) => {
+                        w.lock()
+                            .unwrap()
+                            .scan(&snap, from, now, &c2)
+                            .map(|(next, signals)| {
+                                s.next = s.next.max(next);
+                                (s, signals)
+                            })
+                    }
+                    (None, _) => None,
+                };
                 *s2.lock().unwrap() = Some(r);
                 waker();
             });
@@ -318,6 +487,15 @@ impl BigTextApp {
         }
         if !any {
             notify::hide();
+        }
+        let muted = self.alerts.is_muted();
+        if let Some(Some(t)) = self.alerts.muted {
+            ctx.request_repaint_after(t.saturating_duration_since(Instant::now()));
+        }
+        if muted {
+            // Listed and counted, not announced.
+            self.alerts.pending.clear();
+            return;
         }
         if !found.is_empty() && !focused {
             ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
@@ -397,6 +575,7 @@ impl BigTextApp {
         let mut open = true;
         let (mut add, mut remove, mut goto, mut clear, mut follow) =
             (None, None, None, false, false);
+        let (mut set_rules, mut mute) = (None, None);
         let ui_state = &mut self.alerts;
         let d = self.docs.get(self.active);
         egui::Window::new(tr("Alerts on new lines")).open(&mut open).default_size([640.0, 440.0]).resizable(true).collapsible(false).show(ctx, |ui| {
@@ -457,6 +636,86 @@ impl BigTextApp {
                 ui.checkbox(&mut ui_state.sound, tr("Sound"));
                 ui.checkbox(&mut ui_state.background_only, tr("Only when BigText is in the background"));
             });
+            ui.add_space(4.0);
+            ui.strong(tr("Smart alerts"));
+            let rules = a.map(|a| a.rules).unwrap_or_default();
+            // The numbers of the rules that are on.
+            if let Some(x) = rules.surge {
+                ui_state.surge = x;
+            }
+            if let Some(x) = rules.new_patterns {
+                ui_state.serious = x;
+            }
+            if let Some(x) = rules.slow {
+                ui_state.slow = x;
+            }
+            let mut r = rules;
+            ui.horizontal(|ui| {
+                let mut on = r.surge.is_some();
+                ui.checkbox(&mut on, "").on_hover_text(tr("ERROR, FATAL and CRITICAL lines, and the 5xx responses of a web server log, by the times of the lines. Once more only after they fell to half."));
+                let (n, m) = (&mut ui_state.surge.0, &mut ui_state.surge.1);
+                let changed = with_fields(ui, tr("More than {n} error lines in {m} minutes"), |ui, key| match key {
+                    "n" => ui.add(egui::DragValue::new(&mut *n).range(1..=1_000_000)),
+                    _ => ui.add(egui::DragValue::new(&mut *m).range(1..=1440)),
+                });
+                if on && changed || on != r.surge.is_some() {
+                    r.surge = on.then_some(ui_state.surge);
+                }
+            });
+            ui.horizontal(|ui| {
+                let mut on = r.new_patterns.is_some();
+                ui.checkbox(&mut on, tr("A message pattern the log has not had before")).on_hover_text(tr("Compared with the message patterns of the last 32 MB before the alerts started; numbers, IDs and times do not make a pattern new."));
+                let s = ui.checkbox(&mut ui_state.serious, tr("only on warning and error lines"));
+                if on && s.changed() || on != r.new_patterns.is_some() {
+                    r.new_patterns = on.then_some(ui_state.serious);
+                }
+            });
+            ui.horizontal(|ui| {
+                let mut on = r.slow.is_some();
+                ui.checkbox(&mut on, "");
+                let slow = &mut ui_state.slow;
+                let changed = with_fields(ui, tr("A request that takes longer than {s} seconds"), |ui, _| ui.add(egui::DragValue::new(&mut *slow).range(0.001..=3600.0).speed(0.1)));
+                if on && changed || on != r.slow.is_some() {
+                    r.slow = on.then_some(ui_state.slow);
+                }
+                let durations = a.and_then(|a| a.watcher.as_ref()).and_then(|w| w.try_lock().ok().and_then(|w| w.has_durations()));
+                if r.slow.is_some() && durations == Some(false) {
+                    ui.colored_label(super::theme::warn_text(ui), tr("This log has no request times."));
+                }
+            });
+            if r != rules {
+                set_rules = Some(r);
+            }
+            ui.horizontal(|ui| {
+                match ui_state.muted {
+                    None => {
+                        ui.label(tr("Mute:"));
+                        let now = Instant::now();
+                        if ui.small_button(tr("15 minutes")).clicked() {
+                            mute = Some(Some(Some(now + Duration::from_secs(15 * 60))));
+                        }
+                        if ui.small_button(tr("1 hour")).clicked() {
+                            mute = Some(Some(Some(now + Duration::from_secs(3600))));
+                        }
+                        if ui.small_button(tr("Until I resume")).clicked() {
+                            mute = Some(Some(None));
+                        }
+                    }
+                    Some(until) => {
+                        let text = match until {
+                            Some(t) => {
+                                let mins = t.saturating_duration_since(Instant::now()).as_secs().div_ceil(60);
+                                trf("Muted for {n} more minutes: the lines are listed, not announced.", &[("n", &mins.to_string())])
+                            }
+                            None => tr("Muted: the lines are listed, not announced.").to_string(),
+                        };
+                        ui.colored_label(super::theme::warn_text(ui), text);
+                        if ui.small_button(tr("Resume")).clicked() {
+                            mute = Some(None);
+                        }
+                    }
+                }
+            });
             ui.separator();
             let Some(a) = a else { return };
             ui.horizontal(|ui| {
@@ -493,6 +752,14 @@ impl BigTextApp {
         }
         if let Some(i) = remove {
             self.remove_alert(i);
+        }
+        if let Some(m) = mute {
+            self.alerts.muted = m;
+        }
+        if let Some(r) = set_rules {
+            if let Err(e) = self.set_alert_rules(r) {
+                self.alerts.error = Some(e);
+            }
         }
         let Some(d) = self.docs.get_mut(self.active) else {
             return;

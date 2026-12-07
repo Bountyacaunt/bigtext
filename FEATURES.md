@@ -184,6 +184,14 @@ keyboard shortcuts.
   background. Notifications can be kept to when BigText is in the background. Works for every
   kind of following: growing files, pipes, `tail -F` over SSH and container logs. Only the added
   bytes are read; the lines already there and a line still being written do not alert.
+  **Smart alerts** in the same window say what no pattern can: **more than N error lines in M
+  minutes** (ERROR, FATAL and CRITICAL lines and a web log's 5xx responses, by the lines' own
+  times; once, and again only after the errors fell to half), **a message pattern the log has
+  not had before** (compared with the patterns of the last 32 MB before the alerts started, so
+  numbers, IDs and times make nothing new; by default only warning and error lines), and **a
+  request that takes longer than N seconds** (web logs with request times). **Mute** for 15
+  minutes, an hour or until resumed: the lines are still listed and counted, not announced.
+  A day of an ordinary log with random errors gives no false signal (a test checks it).
 - **Selecting lines with the mouse**: a click on a line number selects the line, a drag over the
   line numbers (or on into the text) selects whole lines, and Shift+click selects from the
   anchor's line to that one. A press in the narrow gap before the text puts the caret at the

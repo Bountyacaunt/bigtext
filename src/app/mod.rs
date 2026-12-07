@@ -1050,6 +1050,9 @@ impl BigTextApp {
             if let Some(o) = &state.alert_options {
                 app.alerts.set_options_line(o);
             }
+            if let Some(r) = &state.alert_rules {
+                app.alerts.set_rules_line(r);
+            }
             app.alerts.recent = state
                 .alert_recent
                 .iter()

@@ -120,6 +120,8 @@ pub struct Persisted {
     pub alert_options: Option<String>,
     /// Alerts on new lines: the recent patterns (`flags|pattern`).
     pub alert_recent: Vec<String>,
+    /// Smart alerts: their numbers (`surge=20/5;new=1;slow=2`).
+    pub alert_rules: Option<String>,
     /// Edit → External tools.
     pub tools: Vec<super::run_command::Tool>,
     /// Edit → Run command's history, newest first.
@@ -514,6 +516,7 @@ pub(super) fn parse(text: &str) -> Persisted {
             "log_sources" => p.log_sources = Some(v.to_string()),
             "alert_options" => p.alert_options = Some(v.to_string()),
             "alert" => p.alert_recent.push(v.to_string()),
+            "alert_rules" => p.alert_rules = Some(v.to_string()),
             "tool" => p.tools.extend(
                 v.split_once('|')
                     .filter(|(n, c)| !n.is_empty() && !c.is_empty())
@@ -622,6 +625,9 @@ pub(super) fn serialize(p: &Persisted) -> String {
     }
     for a in p.alert_recent.iter().filter(|a| !a.contains(['\n', '\r'])) {
         s.push_str(&format!("alert={a}\n"));
+    }
+    if let Some(r) = &p.alert_rules {
+        s.push_str(&format!("alert_rules={r}\n"));
     }
     for t in p.tools.iter().filter(|t| !t.command.contains(['\n', '\r'])) {
         s.push_str(&format!(
@@ -1248,6 +1254,7 @@ impl BigTextApp {
                 .iter()
                 .map(super::alerts::query_line)
                 .collect(),
+            alert_rules: Some(self.alerts.rules_line()),
             tools: self.settings.tools.clone(),
             commands: self.run_cmd.history.clone(),
             shell: Some(self.run_cmd.shell.id().to_string()),
@@ -2333,6 +2340,7 @@ mod tests {
             log_sources: Some("deploy@web1|journal|docker|all|10000|60|1|0".into()),
             alert_options: Some("011".into()),
             alert_recent: vec!["rc|ERROR|FATAL".into(), "|timeout".into()],
+            alert_rules: Some("surge=50/10;new=0;slow=1.5".into()),
             tools: vec![super::super::run_command::Tool {
                 name: "Open in VS Code".into(),
                 command: "code -g \"{file}:{line}\"".into(),
@@ -2437,6 +2445,10 @@ mod tests {
         assert_eq!(
             q0.log_sources.as_deref(),
             Some("deploy@web1|journal|docker|all|10000|60|1|0")
+        );
+        assert_eq!(
+            q0.alert_rules.as_deref(),
+            Some("surge=50/10;new=0;slow=1.5")
         );
         assert_eq!(
             (q0.alert_options.as_deref(), q0.alert_recent.clone()),

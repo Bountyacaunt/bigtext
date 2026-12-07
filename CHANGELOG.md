@@ -27,6 +27,13 @@ All notable changes to BigText. Each release on
   or only the patterns new in B or gone from A. N/A where a side has no data. A click on a
   pattern shows its first line, and the report copies or saves as Markdown.
   `bigtext-cli compare-logs BEFORE AFTER` (or one log with `--a-to` and `--b-from`) prints it.
+- **Smart alerts** in View → Alerts on new lines…: **more than N error lines in M minutes**
+  (ERROR / FATAL / CRITICAL lines and a web log's 5xx responses, by the lines' times; once, and
+  again only after they fell to half), **a message pattern the log has not had before** (against
+  the last 32 MB before the alerts started; only warning and error lines unless unchecked), and
+  **a request that takes longer than N seconds** (web logs with request times). **Mute** for 15
+  minutes, an hour or until resumed; the lines are still listed and counted. The numbers are
+  kept with the settings.
 - **A SQL dump table's rows as a grid, CSV or JSON Lines**: right-click a table in File → SQL
   dump tables… for **Show its rows** (the first 100 in a grid under the list), **Open its rows
   as a table**, and **Save its rows as CSV… / JSON Lines…**. The INSERT values (several rows per

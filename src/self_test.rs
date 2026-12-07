@@ -7420,6 +7420,60 @@ r-2
             }),
         );
         s(
+            "smart alerts: muted, a surge of error lines and a new message pattern are listed, not announced",
+            Box::new(|app, c| {
+                let real = std::env::var_os("BIGTEXT_SELFTEST_NOTIFY").is_some();
+                if c.first() {
+                    use std::io::Write;
+                    app.alerts.muted = Some(None);
+                    let rules = bigtext::smart_alerts::Rules {
+                        surge: Some((2, 1)),
+                        new_patterns: Some(true),
+                        slow: None,
+                    };
+                    if let Err(e) = app.set_alert_rules(rules) {
+                        return Step::Fail(e);
+                    }
+                    let r = std::fs::OpenOptions::new()
+                        .append(true)
+                        .open(c.file("alerts.log"))
+                        .and_then(|mut f| f.write_all(b"ERROR boom\nERROR boom\nERROR disk full\n"));
+                    if let Err(e) = r {
+                        return Step::Fail(e.to_string());
+                    }
+                    return Step::Wait;
+                }
+                let Some(a) = doc(app).alerts.as_ref() else {
+                    return Step::Fail("no alerts".into());
+                };
+                if a.total < 7 {
+                    return if c.waited() > Duration::from_secs(10) {
+                        Step::Fail(format!("total {}", a.total))
+                    } else {
+                        Step::Wait
+                    };
+                }
+                if c.waited() < Duration::from_millis(600) {
+                    return Step::Wait;
+                }
+                let hits: Vec<String> = a.hits.iter().skip(2).map(|h| h.text.clone()).collect();
+                let sent = crate::app::notify::captured().len();
+                check(
+                    a.total == 7
+                        && hits
+                            == [
+                                "ERROR boom",
+                                "ERROR boom",
+                                "ERROR disk full",
+                                "3 error lines in 1 minutes: ERROR disk full",
+                                "New message pattern: ERROR disk full",
+                            ]
+                        && (real || sent == 1),
+                    format!("total {}, hits {hits:?}, sent {sent}", a.total),
+                )
+            }),
+        );
+        s(
             "screenshot: alerts on new lines",
             shot_step("selftest-alerts.png"),
         );
@@ -7431,9 +7485,14 @@ r-2
             check(shown, "the system did not take the notification")
         }));
         s(
-            "alerts: removing the last pattern ends the alerts",
+            "alerts: removing the last pattern and the smart alerts ends the alerts",
             Box::new(|app, _c| {
                 app.remove_alert(0);
+                if doc(app).alerts.is_none() {
+                    return Step::Fail("the smart alerts went with the pattern".into());
+                }
+                let _ = app.set_alert_rules(bigtext::smart_alerts::Rules::default());
+                app.alerts.muted = None;
                 app.alerts.open = false;
                 let gone = doc(app).alerts.is_none();
                 doc(app).follow = false;

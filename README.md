@@ -48,7 +48,8 @@ OS cache; how they were measured is under [Measured performance](#measured-perfo
   operations on files of any size. Saves write a temporary file and replace the original
   atomically, and a recovery journal brings unsaved edits back after a crash.
 - **Made for logs.** Follow mode like `tail -F` — with alerts: a system notification and a sound
-  when a line like `ERROR|FATAL` arrives — go to a time, a level bar, a time histogram, logs
+  when a line like `ERROR|FATAL` arrives, an error surge, a message pattern never seen before or
+  a slow request (mutable for a while) — go to a time, a level bar, a time histogram, logs
   merged by time, message patterns that group lines by template, and a before / after
   comparison of two logs or two time ranges (new and gone patterns, 5xx rate, p95).
 - **Web server logs, summed up.** nginx and Apache access logs, AWS load balancer logs, IIS logs,

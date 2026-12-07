@@ -57,6 +57,7 @@ pub mod save;
 pub mod search;
 pub mod setdiff;
 pub mod settings_file;
+pub mod smart_alerts;
 mod spill;
 pub mod split;
 pub mod sqldump;
