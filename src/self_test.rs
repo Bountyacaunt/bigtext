@@ -8557,6 +8557,84 @@ r-2
                 }
             }),
         );
+        s(
+            "a note on a line: Ctrl+Shift+F2 bookmarks it and the note is typed in Bookmarks",
+            Box::new(|app, c| {
+                if c.first() {
+                    if doc(app).title != "shop.log" {
+                        return Step::Fail(format!("active tab {:?}", doc(app).title));
+                    }
+                    let ls = text(app).find('\n').map_or(0, |i| i as u64 + 1);
+                    let active = app.active;
+                    app.docs[active].clear_bookmarks();
+                    app.docs[active].set_caret(ls + 5, false);
+                    c.key(Key::F2, CTRL_SHIFT);
+                    return Step::Wait;
+                }
+                let ls = text(app).find('\n').map_or(0, |i| i as u64 + 1);
+                if c.mark == 0 {
+                    if !app.bookmarks.open || doc(app).bookmarks != [ls] {
+                        return if c.waited() > Duration::from_secs(3) {
+                            let open = app.bookmarks.open;
+                            Step::Fail(format!("open {open}, bookmarks {:?}", doc(app).bookmarks))
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    // The note has the keyboard: typing goes into it.
+                    c.typed("Slow provider");
+                    c.mark = 1;
+                    return Step::Wait;
+                }
+                match doc(app).bookmark_notes.get(&ls).map(String::as_str) {
+                    Some("Slow provider") => {
+                        c.mark = 0;
+                        Step::Next
+                    }
+                    _ if c.waited() < Duration::from_secs(3) => Step::Wait,
+                    n => Step::Fail(format!("note {n:?}")),
+                }
+            }),
+        );
+        s("screenshot: bookmarks", shot_step("selftest-bookmarks.png"));
+        s(
+            "a bookmark note moves with its line, goes into the Markdown and the session",
+            Box::new(|app, _c| {
+                let ls = text(app).find('\n').map_or(0, |i| i as u64 + 1);
+                let active = app.active;
+                let d = &mut app.docs[active];
+                d.set_caret(0, false);
+                d.insert_text("# shop\n");
+                let at = ls + 7;
+                if d.bookmarks != [at]
+                    || d.bookmark_notes.get(&at).map(String::as_str) != Some("Slow provider")
+                {
+                    return Step::Fail(format!("{:?} {:?}", d.bookmarks, d.bookmark_notes));
+                }
+                let md = app.bookmarks_markdown().map(|m| m.1).unwrap_or_default();
+                let want = "## Line 3: Slow provider\n\n```text\n\
+                            2024-05-01 10:00:01.456 [http-1] WARN  com.shop.Pay - Slow response 1200 ms\n```\n";
+                if !md.starts_with("# Bookmarks in shop.log\n") || !md.ends_with(want) {
+                    return Step::Fail(format!("markdown {md:?}"));
+                }
+                let st = app.test_state_round_trip();
+                let notes = st
+                    .tabs
+                    .iter()
+                    .find(|t| t.path.ends_with("shop.log"))
+                    .map(|t| t.notes.clone())
+                    .unwrap_or_default();
+                let d = &mut app.docs[active];
+                d.undo();
+                let back = (d.bookmarks.clone(), d.is_modified());
+                d.clear_bookmarks();
+                app.bookmarks.open = false;
+                check(
+                    notes == [(at, "Slow provider".to_string())] && back == (vec![ls], false),
+                    format!("session notes {notes:?}, after undo {back:?}"),
+                )
+            }),
+        );
         s("open access.log", open_step("access.log"));
         s(
             "filter a web server log by its columns with a field query",

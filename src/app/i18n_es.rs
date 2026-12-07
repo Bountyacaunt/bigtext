@@ -1594,4 +1594,18 @@ pub static ES: &[(&str, &str)] = &[
     ("The regular expression is empty.", "La expresión regular está vacía."),
     ("The group name “{name}” is used twice.", "El nombre de grupo «{name}» se usa dos veces."),
     ("No named groups: name each column, as in", "No hay grupos con nombre: nombre cada columna, por ejemplo"),
+    // Bookmarks: notes and the Markdown.
+    ("A click on a line number goes there. The notes go along with the session and into the Markdown.", "Un clic en un número de línea lleva a ella. Las notas se guardan con la sesión y van al Markdown."),
+    ("Add a note", "Añadir una nota"),
+    ("Bookmarks", "Marcadores"),
+    ("Bookmarks copied as Markdown.", "Marcadores copiados como Markdown."),
+    ("Bookmarks in {name}", "Marcadores en {name}"),
+    ("Bookmarks saved to {file}.", "Marcadores guardados en {file}."),
+    ("Bookmarks…", "Marcadores…"),
+    ("No bookmarks yet. Ctrl+F2 bookmarks the caret's line; Ctrl+Shift+F2 puts a note on it.", "Aún no hay marcadores. Ctrl+F2 marca la línea del cursor; Ctrl+Mayús+F2 le añade una nota."),
+    ("Note on this line…", "Nota en esta línea…"),
+    ("Remove this bookmark", "Quitar este marcador"),
+    ("Save as Markdown…", "Guardar como Markdown…"),
+    ("Save bookmarks as Markdown", "Guardar marcadores como Markdown"),
+    ("Save bookmarks as Markdown…", "Guardar marcadores como Markdown…"),
 ];

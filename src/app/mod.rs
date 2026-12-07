@@ -5,6 +5,7 @@ pub mod ai_regex;
 pub mod ai_settings;
 pub mod alerts;
 pub mod archive;
+pub mod bookmarks;
 pub mod clipboard;
 pub mod column_chart;
 pub mod column_editor;
@@ -488,6 +489,8 @@ pub struct BigTextApp {
     pub alerts: alerts::AlertsUi,
     /// File → Log formats.
     pub log_formats: log_formats::LogFormatsUi,
+    /// Edit → Bookmarks.
+    pub bookmarks: bookmarks::BookmarksUi,
     pub sql_dump: sql_dump::DumpUi,
     pub share: share::ShareUi,
     pub nav: nav::NavHistory,
@@ -950,6 +953,7 @@ impl BigTextApp {
             log_sources: log_sources::SourcesUi::default(),
             alerts: alerts::AlertsUi::default(),
             log_formats: log_formats::LogFormatsUi::default(),
+            bookmarks: bookmarks::BookmarksUi::default(),
             sql_dump: sql_dump::DumpUi::default(),
             share: share::ShareUi::default(),
             nav: nav::NavHistory::default(),
@@ -1546,8 +1550,10 @@ impl BigTextApp {
                                     d.pending_filter = r.filter.take();
                                     let len = d.buf.len();
                                     d.view.wrap = r.wrap;
-                                    d.bookmarks =
-                                        r.bookmarks.into_iter().filter(|&b| b <= len).collect();
+                                    d.set_bookmarks(
+                                        std::mem::take(&mut r.bookmarks),
+                                        std::mem::take(&mut r.notes),
+                                    );
                                     match r.line {
                                         _ if r.select.is_some() => {
                                             let (s, e) = r.select.unwrap_or_default();
@@ -3173,6 +3179,7 @@ impl eframe::App for BigTextApp {
         self.log_sources_window(&ctx);
         self.alerts_window(&ctx);
         self.log_formats_window(&ctx);
+        self.bookmarks_window(&ctx);
         self.sql_dump_window(&ctx);
         self.share_window(&ctx);
         self.symbols_window(&ctx);

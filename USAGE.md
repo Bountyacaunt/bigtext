@@ -168,6 +168,7 @@ Network and removable drives (and, on Linux, spinning disks) always use one thre
 | Ctrl+wheel, Ctrl+= / Ctrl+- / Ctrl+0 | Zoom |
 | Alt+Z | Toggle word wrap |
 | Ctrl+F2 / F2 / Shift+F2 | Toggle / next / previous bookmark |
+| Ctrl+Shift+F2 | Note on this line (bookmarks it; Edit → Bookmarks… lists them) |
 | Ctrl+\\ | Split view |
 | Double / triple click | Select word / line |
 | Alt+drag, Shift+Alt+arrows | Column (block) selection |

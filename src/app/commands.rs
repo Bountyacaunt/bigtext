@@ -70,6 +70,9 @@ pub enum Cmd {
     NextBookmark,
     PrevBookmark,
     ClearBookmarks,
+    NoteOnLine,
+    Bookmarks,
+    ExportBookmarks,
     ReadOnly,
     Find,
     Replace,
@@ -193,7 +196,7 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 impl Cmd {
-    pub const ALL: [Cmd; 138] = [
+    pub const ALL: [Cmd; 141] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenFolder,
@@ -247,6 +250,9 @@ impl Cmd {
         Cmd::NextBookmark,
         Cmd::PrevBookmark,
         Cmd::ClearBookmarks,
+        Cmd::NoteOnLine,
+        Cmd::Bookmarks,
+        Cmd::ExportBookmarks,
         Cmd::ReadOnly,
         Cmd::Find,
         Cmd::Replace,
@@ -430,6 +436,9 @@ impl Cmd {
             Cmd::NextBookmark => "Next bookmark",
             Cmd::PrevBookmark => "Previous bookmark",
             Cmd::ClearBookmarks => "Clear bookmarks",
+            Cmd::NoteOnLine => "Note on this line…",
+            Cmd::Bookmarks => "Bookmarks…",
+            Cmd::ExportBookmarks => "Save bookmarks as Markdown…",
             Cmd::ReadOnly => "Read-only",
             Cmd::Find => "Find…",
             Cmd::Replace => "Replace…",
@@ -579,6 +588,9 @@ impl Cmd {
             | Cmd::NextBookmark
             | Cmd::PrevBookmark
             | Cmd::ClearBookmarks
+            | Cmd::NoteOnLine
+            | Cmd::Bookmarks
+            | Cmd::ExportBookmarks
             | Cmd::ColumnEditor
             | Cmd::PasteHistory
             | Cmd::CopyMarkdown
@@ -656,6 +668,7 @@ impl Cmd {
             Cmd::ToggleBookmark => key(CTRL, Key::F2),
             Cmd::NextBookmark => key(Modifiers::NONE, Key::F2),
             Cmd::PrevBookmark => key(Modifiers::SHIFT, Key::F2),
+            Cmd::NoteOnLine => key(CTRL_SHIFT, Key::F2),
             Cmd::Find => key(CTRL, Key::F),
             Cmd::Replace => key(CTRL, Key::H),
             Cmd::FindNext => key(Modifiers::NONE, Key::F3),
@@ -967,7 +980,10 @@ impl BigTextApp {
             Cmd::ToggleBookmark => doc(self).into_iter().for_each(|d| d.toggle_bookmark()),
             Cmd::NextBookmark => doc(self).into_iter().for_each(|d| d.goto_bookmark(true)),
             Cmd::PrevBookmark => doc(self).into_iter().for_each(|d| d.goto_bookmark(false)),
-            Cmd::ClearBookmarks => doc(self).into_iter().for_each(|d| d.bookmarks.clear()),
+            Cmd::ClearBookmarks => doc(self).into_iter().for_each(|d| d.clear_bookmarks()),
+            Cmd::NoteOnLine => self.note_on_line(),
+            Cmd::Bookmarks => self.bookmarks.open = true,
+            Cmd::ExportBookmarks => self.save_bookmarks_markdown(),
             Cmd::ReadOnly => {
                 doc(self)
                     .into_iter()
@@ -1353,7 +1369,10 @@ impl BigTextApp {
             Cmd::CheckRows => d.is_some_and(|d| d.table),
             Cmd::NavForward => !self.nav.forward.is_empty(),
             Cmd::Redo => d.is_some_and(|d| !d.redo.is_empty()),
-            Cmd::ClearBookmarks => d.is_some_and(|d| !d.bookmarks.is_empty()),
+            Cmd::ClearBookmarks | Cmd::ExportBookmarks => {
+                d.is_some_and(|d| !d.bookmarks.is_empty())
+            }
+            Cmd::NoteOnLine => d.is_some_and(|d| d.is_ready()),
             Cmd::Text(_) | Cmd::ToggleComment => d.is_some_and(|d| d.editable()),
             _ => true,
         }
@@ -1567,7 +1586,7 @@ impl BigTextApp {
                 run = run.or(self.item(ui, Cmd::ColumnEditor));
                 run = run.or(self.item(ui, Cmd::PasteHistory));
                 ui.separator();
-                for c in [Cmd::ToggleBookmark, Cmd::NextBookmark, Cmd::PrevBookmark, Cmd::ClearBookmarks] {
+                for c in [Cmd::ToggleBookmark, Cmd::NoteOnLine, Cmd::NextBookmark, Cmd::PrevBookmark, Cmd::Bookmarks, Cmd::ExportBookmarks, Cmd::ClearBookmarks] {
                     run = run.or(self.item(ui, c));
                 }
                 ui.separator();

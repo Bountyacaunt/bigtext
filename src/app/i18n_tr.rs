@@ -1594,4 +1594,18 @@ pub static TR: &[(&str, &str)] = &[
     ("The regular expression is empty.", "Düzenli ifade boş."),
     ("The group name “{name}” is used twice.", "“{name}” grup adı iki kez kullanılmış."),
     ("No named groups: name each column, as in", "Adlandırılmış grup yok: her sütunu adlandırın, örneğin"),
+    // Bookmarks: notes and the Markdown.
+    ("A click on a line number goes there. The notes go along with the session and into the Markdown.", "Bir satır numarasına tıklamak oraya gider. Notlar oturumla birlikte saklanır ve Markdown'a girer."),
+    ("Add a note", "Not ekle"),
+    ("Bookmarks", "Yer imleri"),
+    ("Bookmarks copied as Markdown.", "Yer imleri Markdown olarak kopyalandı."),
+    ("Bookmarks in {name}", "{name} içindeki yer imleri"),
+    ("Bookmarks saved to {file}.", "Yer imleri {file} dosyasına kaydedildi."),
+    ("Bookmarks…", "Yer imleri…"),
+    ("No bookmarks yet. Ctrl+F2 bookmarks the caret's line; Ctrl+Shift+F2 puts a note on it.", "Henüz yer imi yok. Ctrl+F2 imlecin satırına yer imi koyar; Ctrl+Shift+F2 ona not ekler."),
+    ("Note on this line…", "Bu satıra not…"),
+    ("Remove this bookmark", "Bu yer imini kaldır"),
+    ("Save as Markdown…", "Markdown olarak kaydet…"),
+    ("Save bookmarks as Markdown", "Yer imlerini Markdown olarak kaydet"),
+    ("Save bookmarks as Markdown…", "Yer imlerini Markdown olarak kaydet…"),
 ];

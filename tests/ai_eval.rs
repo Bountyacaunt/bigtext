@@ -638,6 +638,7 @@ fn ask(p: &Provider, cfg: &Config, dir: &Path, case: &Case) -> Score {
                 name: case.file,
                 selection: None,
                 bookmarks: &[],
+                notes: &[],
                 redact: &mut id,
             },
             c,

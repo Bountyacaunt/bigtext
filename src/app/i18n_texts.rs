@@ -1767,4 +1767,18 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["The regular expression is empty.", "Регулярное выражение пустое.", "Muntazam ifoda bo'sh."],
     ["The group name “{name}” is used twice.", "Имя группы «{name}» используется дважды.", "“{name}” guruh nomi ikki marta ishlatilgan."],
     ["No named groups: name each column, as in", "Нет именованных групп: назовите каждый столбец, например", "Nomlangan guruhlar yo'q: har bir ustunni nomlang, masalan"],
+    // Bookmarks: notes and the Markdown.
+    ["A click on a line number goes there. The notes go along with the session and into the Markdown.", "Щелчок по номеру строки переходит к ней. Заметки сохраняются вместе с сеансом и попадают в Markdown.", "Satr raqamini bosish o'sha satrga o'tadi. Izohlar seans bilan saqlanadi va Markdown'ga tushadi."],
+    ["Add a note", "Добавить заметку", "Izoh qo'shish"],
+    ["Bookmarks", "Закладки", "Xatcho'plar"],
+    ["Bookmarks copied as Markdown.", "Закладки скопированы как Markdown.", "Xatcho'plar Markdown sifatida nusxalandi."],
+    ["Bookmarks in {name}", "Закладки в {name}", "{name} dagi xatcho'plar"],
+    ["Bookmarks saved to {file}.", "Закладки сохранены в {file}.", "Xatcho'plar {file} ga saqlandi."],
+    ["Bookmarks…", "Закладки…", "Xatcho'plar…"],
+    ["No bookmarks yet. Ctrl+F2 bookmarks the caret's line; Ctrl+Shift+F2 puts a note on it.", "Закладок пока нет. Ctrl+F2 ставит закладку на строку курсора; Ctrl+Shift+F2 добавляет к ней заметку.", "Hozircha xatcho'p yo'q. Ctrl+F2 kursor turgan satrga xatcho'p qo'yadi; Ctrl+Shift+F2 unga izoh qo'shadi."],
+    ["Note on this line…", "Заметка к этой строке…", "Shu satrga izoh…"],
+    ["Remove this bookmark", "Удалить эту закладку", "Bu xatcho'pni olib tashlash"],
+    ["Save as Markdown…", "Сохранить как Markdown…", "Markdown sifatida saqlash…"],
+    ["Save bookmarks as Markdown", "Сохранить закладки как Markdown", "Xatcho'plarni Markdown sifatida saqlash"],
+    ["Save bookmarks as Markdown…", "Сохранить закладки как Markdown…", "Xatcho'plarni Markdown sifatida saqlash…"],
 ];

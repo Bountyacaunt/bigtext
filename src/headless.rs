@@ -1924,6 +1924,7 @@ fn cmd_ask(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res<i32
                 name: &name,
                 selection: None,
                 bookmarks: &[],
+                notes: &[],
                 redact: &mut redact,
             },
             c,

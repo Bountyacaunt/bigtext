@@ -695,6 +695,7 @@ impl BigTextApp {
             let (snap, name, version) = (d.buf.snapshot(), d.title.clone(), d.version);
             let selection = d.has_selection().then(|| d.selection());
             let bookmarks = d.bookmarks.clone();
+            let notes = d.notes_list();
             let privacy = self.ai.privacy();
             self.ai.cards[i].state = State::Running;
             self.ai.cards[i].version = version;
@@ -708,6 +709,7 @@ impl BigTextApp {
                         name: &name,
                         selection,
                         bookmarks: &bookmarks,
+                        notes: &notes,
                         redact: &mut f,
                     },
                     &call,

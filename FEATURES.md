@@ -239,7 +239,14 @@ keyboard shortcuts.
   operations) and press Enter. **Help → Keyboard shortcuts** lists every command with its key;
   click a key and press a new one to change it (a key taken from another command is moved,
   with a note). Changes are kept across sessions.
-- **Bookmarks** (Ctrl+F2, F2 / Shift+F2) that stay on their lines while you edit.
+- **Bookmarks** (Ctrl+F2, F2 / Shift+F2) that stay on their lines while you edit, undo and redo.
+  **Edit → Note on this line…** (Ctrl+Shift+F2) bookmarks the line and puts a note on it; the
+  note shows over the line numbers (a bookmark with a note has a flag). **Edit → Bookmarks…**
+  lists the bookmarked lines with their notes and text: a click goes to a line, the notes are
+  edited in place, and **Copy as Markdown** / **Save as Markdown…** hand the findings on — a
+  heading per bookmark with its line number and note, and the line in a code block. The notes
+  are kept with the session (and named sessions), and **AI → Incident report from bookmarks**
+  reads them too.
 - **Split view** (Ctrl+\\): two panes over one document with independent scrolling.
 - **Syntax highlighting** for logs, JSON (with `//` and `/* */` comments too), XML/HTML, CSV/TSV, SQL, INI/TOML, YAML (keys, anchors,
   tags, block scalars), CSS/SCSS/Less, Markdown (headings, emphasis, links, fenced code),

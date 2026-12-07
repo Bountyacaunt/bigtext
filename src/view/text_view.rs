@@ -496,6 +496,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             handle_wheel(ui, doc, &resp, m, wrap, env);
             handle_mouse(ui, doc, &resp, text_rect, m, wrap, &rows, active_pane);
             epoch_tooltip(ui, doc, &resp, text_rect, m, &rows);
+            note_tooltip(doc, &resp, gutter_rect, text_rect, m, &rows);
             if focused {
                 handle_keys(ui, doc, wrap, env);
             }
@@ -1199,7 +1200,20 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
                 pos2(gutter_rect.left() + 3.0, y + m.rh * 0.2),
                 egui::vec2(5.0, m.rh * 0.6),
             );
-            painter.rect_filled(r, 2.0, visuals.selection.stroke.color);
+            let color = visuals.selection.stroke.color;
+            painter.rect_filled(r, 2.0, color);
+            // A bookmark with a note has a flag: the note shows over the line numbers.
+            if doc.bookmark_notes.contains_key(&row.start) {
+                painter.add(egui::Shape::convex_polygon(
+                    vec![
+                        pos2(r.right(), r.top()),
+                        pos2(r.right() + 5.0, r.top() + r.height() * 0.3),
+                        pos2(r.right(), r.top() + r.height() * 0.6),
+                    ],
+                    color,
+                    egui::Stroke::NONE,
+                ));
+            }
         }
     }
     doc.view.max_cells = max_w;
@@ -1832,6 +1846,32 @@ fn hit_cell(
 }
 
 /// Under the mouse, a Unix time (`1714573925`, `1714573925123`) shows as a date and time.
+/// The note of the bookmark whose line numbers the pointer is over.
+fn note_tooltip(
+    doc: &Document,
+    resp: &egui::Response,
+    gutter_rect: Rect,
+    text_rect: Rect,
+    m: Metrics,
+    rows: &[Row],
+) {
+    if doc.bookmark_notes.is_empty() {
+        return;
+    }
+    let Some(pos) = resp.hover_pos().filter(|p| {
+        p.x >= gutter_rect.left() && p.x < gutter_rect.right() && p.y >= text_rect.top()
+    }) else {
+        return;
+    };
+    let ri = ((pos.y - text_rect.top()) / m.rh).floor() as usize;
+    if let Some(note) = rows
+        .get(ri)
+        .and_then(|row| doc.bookmark_notes.get(&row.start))
+    {
+        resp.clone().on_hover_text_at_pointer(note);
+    }
+}
+
 fn epoch_tooltip(
     ui: &Ui,
     doc: &Document,

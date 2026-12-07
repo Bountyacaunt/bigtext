@@ -29,6 +29,8 @@ pub struct TabState {
     pub top: u64,
     pub wrap: bool,
     pub bookmarks: Vec<u64>,
+    /// Notes on the bookmarks: line start and text (`note=` lines after the tab's).
+    pub notes: Vec<(u64, String)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -363,6 +365,7 @@ pub(super) fn parse_tab(v: &str) -> Option<TabState> {
         bookmarks: parts[3].split(',').filter_map(|x| x.parse().ok()).collect(),
         path: PathBuf::from(path),
         member,
+        notes: Vec::new(),
     })
 }
 
@@ -478,6 +481,13 @@ pub(super) fn parse(text: &str) -> Persisted {
                     .map(|(a, b)| (a.to_string(), b.to_string())),
             ),
             "tab" => p.tabs.extend(parse_tab(v)),
+            "note" => {
+                if let Some((i, n)) = parse_note(v) {
+                    if let Some(t) = p.tabs.get_mut(i) {
+                        t.notes.push(n);
+                    }
+                }
+            }
             "fileopt" => p.file_opts.extend(parse_file_opts(v)),
             "status" => p.status = Some(super::status_bar::StatusFields::from_line(v)),
             "gutter" => p.gutter = Some(v == "1"),
@@ -712,11 +722,29 @@ pub(super) fn serialize(p: &Persisted) -> String {
     for o in &p.file_opts {
         s.push_str(&format!("fileopt={}\n", file_opts_line(o)));
     }
-    for t in &p.tabs {
+    for (i, t) in p.tabs.iter().enumerate() {
         s.push_str(&format!("tab={}\n", tab_line(t)));
+        s.push_str(&note_lines(i, t));
     }
     s.push_str(&format!("active={}\n", p.active));
     s
+}
+
+/// The `note=` lines of tab `i`: "tab|line start|note", the note escaped as copies are.
+pub(super) fn note_lines(i: usize, t: &TabState) -> String {
+    t.notes
+        .iter()
+        .map(|(b, n)| format!("note={i}|{b}|{}\n", super::clipboard::escape(n)))
+        .collect()
+}
+
+/// A `note=` line's value: the tab's number, and the note on its bookmark.
+pub(super) fn parse_note(v: &str) -> Option<(usize, (u64, String))> {
+    let mut it = v.splitn(3, '|');
+    let i = it.next()?.parse().ok()?;
+    let b = it.next()?.parse().ok()?;
+    let n = super::clipboard::unescape(it.next()?);
+    Some((i, (b, n)))
 }
 
 /// Writes the state on a worker thread (never blocks the UI).
@@ -1171,6 +1199,7 @@ impl BigTextApp {
                         top: d.view.top,
                         wrap: d.view.wrap,
                         bookmarks: d.bookmarks.clone(),
+                        notes: d.notes_list(),
                     })
                 })
                 .collect(),
@@ -1361,6 +1390,7 @@ impl BigTextApp {
                     top: t.top,
                     wrap: t.wrap,
                     bookmarks: t.bookmarks,
+                    notes: t.notes,
                     ..Default::default()
                 });
             }
@@ -2237,6 +2267,7 @@ mod tests {
                     top: 100,
                     wrap: true,
                     bookmarks: vec![0, 55, 1 << 40],
+                    notes: vec![(55, "db | timeout\nsee TICKET-12 \\ again".into())],
                 },
                 TabState {
                     path: PathBuf::from(r"D:\logs|old.zip"),
@@ -2245,6 +2276,7 @@ mod tests {
                     top: 0,
                     wrap: false,
                     bookmarks: vec![],
+                    notes: vec![],
                 },
             ],
             active: 0,
@@ -2454,6 +2486,8 @@ mod tests {
             (PathBuf::from(r"D:\logs|old.zip"), Some("logs/app.log.gz"))
         );
         assert_eq!(q.tabs[0].member, None);
+        assert_eq!(q.tabs[0].notes, p.tabs[0].notes);
+        assert!(q.tabs[1].notes.is_empty());
         let t = &q.tabs[0];
         assert_eq!(
             (t.caret, t.top, t.wrap, t.bookmarks.clone(), t.path.clone()),

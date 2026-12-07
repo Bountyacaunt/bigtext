@@ -1591,4 +1591,18 @@ pub static ZH: &[(&str, &str)] = &[
     ("The regular expression is empty.", "正则表达式为空。"),
     ("The group name “{name}” is used twice.", "分组名“{name}”用了两次。"),
     ("No named groups: name each column, as in", "没有命名分组：为每列命名，例如"),
+    // Bookmarks: notes and the Markdown.
+    ("A click on a line number goes there. The notes go along with the session and into the Markdown.", "单击行号即可跳转到该行。注释随会话保存，并写入 Markdown。"),
+    ("Add a note", "添加注释"),
+    ("Bookmarks", "书签"),
+    ("Bookmarks copied as Markdown.", "书签已复制为 Markdown。"),
+    ("Bookmarks in {name}", "{name} 中的书签"),
+    ("Bookmarks saved to {file}.", "书签已保存到 {file}。"),
+    ("Bookmarks…", "书签…"),
+    ("No bookmarks yet. Ctrl+F2 bookmarks the caret's line; Ctrl+Shift+F2 puts a note on it.", "还没有书签。Ctrl+F2 为光标所在行添加书签；Ctrl+Shift+F2 为它添加注释。"),
+    ("Note on this line…", "为此行添加注释…"),
+    ("Remove this bookmark", "移除此书签"),
+    ("Save as Markdown…", "另存为 Markdown…"),
+    ("Save bookmarks as Markdown", "将书签另存为 Markdown"),
+    ("Save bookmarks as Markdown…", "将书签另存为 Markdown…"),
 ];

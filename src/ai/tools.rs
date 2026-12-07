@@ -1528,6 +1528,8 @@ pub struct Run<'a> {
     pub selection: Option<(u64, u64)>,
     /// The user's bookmarks (line starts), for `bookmarks`.
     pub bookmarks: &'a [u64],
+    /// The user's notes on bookmarks (line start, note).
+    pub notes: &'a [(u64, String)],
     /// Hides secrets in the text the model sees (see `privacy`).
     pub redact: &'a mut dyn FnMut(&str) -> String,
 }
@@ -2113,7 +2115,12 @@ pub fn run(r: &mut Run, call: &Call) -> Result<Output, String> {
                     .collect();
                 bytes += around.iter().map(|x| x.to_string().len()).sum::<usize>();
                 lines.push(n);
-                out.push(json!({"bookmark": n, "lines": around}));
+                match r.notes.iter().find(|x| x.0 == off) {
+                    Some((_, note)) => {
+                        out.push(json!({"bookmark": n, "note": (r.redact)(note), "lines": around}))
+                    }
+                    None => out.push(json!({"bookmark": n, "lines": around})),
+                }
                 if bytes > RESULT_TEXT_MAX * 3 {
                     break;
                 }
@@ -2709,6 +2716,7 @@ mod tests {
             name: "app.log",
             selection: Some((0, 10)),
             bookmarks: &[0, 137],
+            notes: &[(137, "the second timeout".to_string())],
             redact: &mut id,
         };
         run(&mut r, &call)
@@ -2866,6 +2874,9 @@ mod tests {
             o.for_model["shown"][1]["lines"].as_array().unwrap().len(),
             5
         );
+        // The user's note goes along with its bookmark.
+        assert_eq!(o.for_model["shown"][1]["note"], "the second timeout");
+        assert!(o.for_model["shown"][0].get("note").is_none());
         let o = go(LOG, "selection", json!({})).unwrap();
         assert_eq!(o.for_model["text"], "2024-05-01");
     }

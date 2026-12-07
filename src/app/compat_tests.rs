@@ -75,6 +75,7 @@ fn tab(caret: u64, top: u64, wrap: bool, bookmarks: &[u64], path: &str) -> TabSt
         top,
         wrap,
         bookmarks: bookmarks.to_vec(),
+        notes: Vec::new(),
     }
 }
 

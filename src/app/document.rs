@@ -1,5 +1,6 @@
 //! An open document: text buffer, undo history, view state and its background jobs.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -36,6 +37,9 @@ pub struct UndoGroup {
     /// Content state ids before and after this group (see `Document::is_modified`).
     pub state_before: u64,
     pub state_after: u64,
+    /// The group's edits in bytes (start, removed, inserted), so undo and redo move bookmarks
+    /// back and forth; none for a batch edit (its bookmarks only stay inside the text).
+    pub edits: Vec<(u64, u64, u64)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -226,6 +230,8 @@ pub struct Document {
     pub banner_after_reload: Option<Banner>,
     /// Bookmarked line starts (sorted byte offsets).
     pub bookmarks: Vec<u64>,
+    /// Notes on bookmarks, by their line starts (only bookmarked lines have one).
+    pub bookmark_notes: BTreeMap<u64, String>,
     /// Offsets of the differences found by File → Compare (marked on the scrollbar).
     pub diff_marks: Vec<u64>,
     /// The compressed file this document is an unpacked copy of (`path` is the temporary copy).
@@ -302,6 +308,8 @@ pub struct Restore {
     pub top: u64,
     pub wrap: bool,
     pub bookmarks: Vec<u64>,
+    /// Notes on the bookmarks: line start and text.
+    pub notes: Vec<(u64, String)>,
     pub line: Option<u64>,
     /// Go to the end (follow mode from the command line).
     pub end: bool,
@@ -436,6 +444,7 @@ impl Document {
             rotations: 0,
             banner_after_reload: None,
             bookmarks: Vec::new(),
+            bookmark_notes: BTreeMap::new(),
             diff_marks: Vec::new(),
             unpacked_from: None,
             member: None,
@@ -757,6 +766,7 @@ impl Document {
             at: now,
             state_before,
             state_after: self.content_state,
+            edits: Vec::new(),
         });
         if self.undo.len() > 10_000 {
             self.undo.remove(0);
@@ -778,6 +788,10 @@ impl Document {
         self.view.desired_cell = None;
         self.view.scroll_to_caret = true;
         self.push_undo(vec![swap], sel_before, (caret, caret), kind);
+        if let Some(g) = self.undo.last_mut() {
+            g.edits
+                .push((range.start, range.end - range.start, bytes.len() as u64));
+        }
     }
 
     /// Records an externally built swap (batch replace, duplicate line) as one undo step.
@@ -885,20 +899,86 @@ impl Document {
             return;
         }
         let removed = range.end - range.start;
-        for b in &mut self.bookmarks {
-            if *b >= range.end && (*b > range.start || removed > 0) {
-                *b = *b - removed + inserted;
-            } else if *b > range.start {
-                *b = range.start;
+        let shift = |b: u64| {
+            if b >= range.end && (b > range.start || removed > 0) {
+                b - removed + inserted
+            } else if b > range.start {
+                range.start
+            } else {
+                b
             }
+        };
+        for b in &mut self.bookmarks {
+            *b = shift(*b);
         }
         self.bookmarks.dedup();
+        if !self.bookmark_notes.is_empty() {
+            // Two notes whose lines became one are both kept.
+            let mut notes = BTreeMap::new();
+            for (b, n) in std::mem::take(&mut self.bookmark_notes) {
+                notes
+                    .entry(shift(b))
+                    .and_modify(|x: &mut String| {
+                        x.push_str("; ");
+                        x.push_str(&n);
+                    })
+                    .or_insert(n);
+            }
+            self.bookmark_notes = notes;
+        }
     }
 
     /// Drops bookmarks that no longer fit (after batch edits or undo/redo).
     fn clamp_bookmarks(&mut self) {
         let len = self.buf.len();
         self.bookmarks.retain(|&b| b <= len);
+        self.bookmark_notes.retain(|&b, _| b <= len);
+    }
+
+    /// Bookmarks and their notes, as restored from a session (those past the end are dropped).
+    pub fn set_bookmarks(&mut self, bookmarks: Vec<u64>, notes: Vec<(u64, String)>) {
+        let len = self.buf.len();
+        self.bookmarks = bookmarks.into_iter().filter(|&b| b <= len).collect();
+        self.bookmarks.sort_unstable();
+        self.bookmarks.dedup();
+        self.bookmark_notes = notes
+            .into_iter()
+            .filter(|(b, n)| !n.is_empty() && self.bookmarks.binary_search(b).is_ok())
+            .collect();
+    }
+
+    /// The notes on bookmarks, in line order.
+    pub fn notes_list(&self) -> Vec<(u64, String)> {
+        self.bookmark_notes
+            .iter()
+            .map(|(b, n)| (*b, n.clone()))
+            .collect()
+    }
+
+    /// Removes all bookmarks and their notes.
+    pub fn clear_bookmarks(&mut self) {
+        self.bookmarks.clear();
+        self.bookmark_notes.clear();
+    }
+
+    /// Puts a note on the bookmark at line start `ls`, bookmarking the line when it is not; an
+    /// empty note takes the note away and keeps the bookmark.
+    pub fn set_bookmark_note(&mut self, ls: u64, note: &str) {
+        if let Err(i) = self.bookmarks.binary_search(&ls) {
+            self.bookmarks.insert(i, ls);
+        }
+        // Kept as typed (a space typed last stays); a note of only spaces is none.
+        if note.trim().is_empty() {
+            self.bookmark_notes.remove(&ls);
+        } else {
+            self.bookmark_notes.insert(ls, note.to_string());
+        }
+    }
+
+    /// The start of the caret's line (for a note on it).
+    pub fn caret_line_start(&self) -> Option<u64> {
+        self.line_bounds(self.view.caret, LINE_CMD_LIMIT)
+            .map(|b| b.0)
     }
 
     /// Toggles a bookmark on the line containing the caret.
@@ -909,6 +989,7 @@ impl Document {
         match self.bookmarks.binary_search(&ls) {
             Ok(i) => {
                 self.bookmarks.remove(i);
+                self.bookmark_notes.remove(&ls);
             }
             Err(i) => self.bookmarks.insert(i, ls),
         }
@@ -976,6 +1057,9 @@ impl Document {
             for s in g.swaps.iter().rev() {
                 self.buf.apply(s, false);
             }
+            for &(at, removed, inserted) in g.edits.iter().rev() {
+                self.shift_bookmarks(at..at + inserted, removed);
+            }
             self.version += 1;
             self.view.anchor = self.fit_caret(g.sel_before.0);
             self.view.caret = self.fit_caret(g.sel_before.1);
@@ -993,6 +1077,9 @@ impl Document {
         if let Some(g) = self.redo.pop() {
             for s in &g.swaps {
                 self.buf.apply(s, true);
+            }
+            for &(at, removed, inserted) in &g.edits {
+                self.shift_bookmarks(at..at + removed, inserted);
             }
             self.version += 1;
             self.view.anchor = self.fit_caret(g.sel_after.0);
@@ -1392,6 +1479,47 @@ mod tests {
 
     fn bytes(d: &Document) -> Vec<u8> {
         d.buf.read(0..d.buf.len()).unwrap().to_vec()
+    }
+
+    /// Notes stay on their bookmarks' lines through edits, undo and redo; two lines joined keep
+    /// both notes.
+    #[test]
+    fn bookmark_notes_follow_their_lines() {
+        let (_t, mut d) = doc(b"one\ntwo\nthree\n");
+        let notes = |d: &Document| (d.bookmarks.clone(), d.notes_list());
+        let start = (vec![4, 8], vec![(4, "b".to_string()), (8, "c".to_string())]);
+        d.set_bookmarks(
+            vec![8, 4, 99],
+            vec![(4, "b".into()), (8, "c".into()), (0, "x".into())],
+        );
+        assert_eq!(
+            notes(&d),
+            start,
+            "past the end and unbookmarked notes are dropped"
+        );
+        d.set_caret(0, false);
+        d.insert_text("zero\n");
+        assert_eq!(d.bookmarks, [9, 13]);
+        assert_eq!(d.bookmark_notes.get(&13).map(String::as_str), Some("c"));
+        d.undo();
+        assert_eq!(notes(&d), start);
+        d.redo();
+        assert_eq!(d.bookmarks, [9, 13]);
+        // Deleting "two\n" puts both bookmarks on one line.
+        d.select(9, 13);
+        d.insert_text("");
+        assert_eq!(notes(&d), (vec![9], vec![(9, "b; c".to_string())]));
+        d.set_bookmark_note(9, "  ");
+        assert!(d.bookmark_notes.is_empty() && d.bookmarks == [9]);
+        d.set_bookmark_note(0, "start ");
+        assert_eq!(notes(&d), (vec![0, 9], vec![(0, "start ".to_string())]));
+        d.set_caret(2, false);
+        d.toggle_bookmark();
+        assert_eq!(
+            notes(&d),
+            (vec![9], vec![]),
+            "a removed bookmark takes its note"
+        );
     }
 
     /// A delimiter chosen on the CSV toolbar while the file loads waits for the dialect to be

@@ -15,6 +15,17 @@ All notable changes to BigText. Each release on
   queries use its columns (`.level = ERROR and .logger = com.shop.Pay`), and `bigtext-cli
   convert` and `query` read it too. The known formats come first. The formats are kept with the
   settings and go along with Help → Export settings.
+- **Notes on bookmarks**: Edit → Note on this line… (Ctrl+Shift+F2) bookmarks the line and puts
+  a note on it, shown over the line numbers. **Edit → Bookmarks…** lists the bookmarked lines
+  with their notes, goes to one with a click, and copies or saves them as Markdown (a heading
+  per bookmark with its line number and note, and the line in a code block). The notes are kept
+  with the session and named sessions, and AI → Incident report from bookmarks reads them.
+
+### Fixed
+
+- **Undo and redo move bookmarks back** with the text: after undoing a typed line above a
+  bookmark, the bookmark used to stay at its new offset, in the middle of another line, and
+  disappear from the line numbers.
 
 ## 0.21.0 — 2026-12-07
 

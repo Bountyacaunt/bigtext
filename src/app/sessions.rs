@@ -96,6 +96,7 @@ pub fn serialize(s: &Session) -> String {
     let mut out = String::from("# BigText session\n");
     for (i, (t, pinned, filter)) in s.tabs.iter().enumerate() {
         out.push_str(&format!("tab={}\n", extras::tab_line(t)));
+        out.push_str(&extras::note_lines(i, t));
         if *pinned {
             out.push_str(&format!("pinned={i}\n"));
         }
@@ -144,6 +145,13 @@ pub fn parse(text: &str) -> Session {
             "tab" => s
                 .tabs
                 .extend(extras::parse_tab(v).map(|t| (t, false, None))),
+            "note" => {
+                if let Some((i, n)) = extras::parse_note(v) {
+                    if let Some(t) = s.tabs.get_mut(i) {
+                        t.0.notes.push(n);
+                    }
+                }
+            }
             "pinned" => {
                 if let Some(t) = v.parse::<usize>().ok().and_then(|i| s.tabs.get_mut(i)) {
                     t.1 = true;
@@ -218,6 +226,7 @@ impl BigTextApp {
                 top: d.view.top,
                 wrap: d.view.wrap,
                 bookmarks: d.bookmarks.clone(),
+                notes: d.notes_list(),
             };
             let filter = d.filter.as_ref().map(|f| SavedFilter {
                 query: f.query.clone(),
@@ -286,7 +295,7 @@ impl BigTextApp {
                 d.set_caret(t.caret.min(len), false);
                 d.view.top = t.top.min(len);
                 d.view.wrap = t.wrap;
-                d.bookmarks = t.bookmarks.into_iter().filter(|&b| b <= len).collect();
+                d.set_bookmarks(t.bookmarks, t.notes);
                 d.pending_filter = filter;
             } else {
                 d.restore = Some(Restore {
@@ -294,6 +303,7 @@ impl BigTextApp {
                     top: t.top,
                     wrap: t.wrap,
                     bookmarks: t.bookmarks,
+                    notes: t.notes,
                     filter,
                     ..Default::default()
                 });
@@ -460,6 +470,7 @@ mod tests {
                         top: 5,
                         wrap: true,
                         bookmarks: vec![1, 2],
+                        notes: vec![(2, "slow = cause?".into())],
                     },
                     true,
                     Some(SavedFilter {
@@ -501,6 +512,7 @@ mod tests {
                         top: 0,
                         wrap: false,
                         bookmarks: vec![],
+                        notes: vec![],
                     },
                     false,
                     Some(SavedFilter {
@@ -533,6 +545,8 @@ mod tests {
         assert_eq!(back.tabs[0].0.path, s.tabs[0].0.path);
         assert_eq!((back.tabs[0].1, back.tabs[1].1), (true, false));
         assert_eq!(back.tabs[0].2, s.tabs[0].2);
+        assert_eq!(back.tabs[0].0.notes, s.tabs[0].0.notes);
+        assert!(back.tabs[1].0.notes.is_empty());
         assert_eq!(
             back.tabs[1].2.as_ref().and_then(|f| f.levels),
             Some(Levels::only(Level::Error).toggled(Level::Warn))
