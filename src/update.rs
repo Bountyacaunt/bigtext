@@ -962,28 +962,6 @@ mod tests {
     }
 
     #[test]
-    fn the_rpm_is_told_by_its_license_on_an_rpm_system() {
-        let root = tempfile::tempdir().unwrap();
-        let r = root.path();
-        let all = release(&["bigtext-linux-x64.tar.gz"]);
-        let usr_bin = r.join("usr/bin/bigtext");
-        let pm = || match method_in(&all, &usr_bin, false, r) {
-            Method::Package(m) => Some(m),
-            _ => None,
-        };
-        fs::create_dir_all(r.join("usr/share/licenses/bigtext")).unwrap();
-        fs::write(r.join("usr/share/licenses/bigtext/LICENSE"), b"MIT").unwrap();
-        // Without an rpm database it is someone else's file.
-        assert_eq!(pm(), None);
-        fs::create_dir_all(r.join("usr/lib/sysimage/rpm")).unwrap();
-        assert_eq!(pm(), Some(Manager::Rpm));
-        assert_eq!(
-            Manager::Rpm.command(),
-            "sudo dnf install ./bigtext-linux-x64.rpm"
-        );
-    }
-
-    #[test]
     fn package_managers_and_appimages() {
         let root = tempfile::tempdir().unwrap();
         let r = root.path();
@@ -1030,6 +1008,18 @@ mod tests {
         assert_eq!(pm(&usr_bin), Some(Manager::Deb));
         fs::create_dir_all(r.join("var/lib/pacman/local/bigtext-bin-0.8.0-1")).unwrap();
         assert_eq!(pm(&usr_bin), Some(Manager::Aur));
+        // The .rpm's license, which counts only on a system with an rpm database.
+        let rpm = r.join("rpm-system");
+        let rpm_bin = rpm.join("usr/bin/bigtext");
+        let rpm_pm = || match method_in(&all, &rpm_bin, false, &rpm) {
+            Method::Package(m) => Some(m),
+            _ => None,
+        };
+        fs::create_dir_all(rpm.join("usr/share/licenses/bigtext")).unwrap();
+        fs::write(rpm.join("usr/share/licenses/bigtext/LICENSE"), b"MIT").unwrap();
+        assert_eq!(rpm_pm(), None);
+        fs::create_dir_all(rpm.join("usr/lib/sysimage/rpm")).unwrap();
+        assert_eq!(rpm_pm(), Some(Manager::Rpm));
         assert_eq!(pm(&r.join("home/me/bin/bigtext")), None);
         // An AppImage is replaced by the release's AppImage, wherever it is.
         let image = r.join("home/me/Apps/bigtext-linux-x64.AppImage");

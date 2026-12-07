@@ -23,12 +23,9 @@ bash "$here/metainfo.sh" "$stage/usr/share/metainfo/io.github.erkinbek.bigtext.m
 # so rpm refuses a system the binaries cannot start on. The window libraries are loaded at run
 # time, not linked, so they are listed by hand, the same as the .deb's; by soname, which Fedora,
 # RHEL and openSUSE all provide under their own package names.
-requires=""
-for lib in libGL.so.1 libEGL.so.1 libX11.so.6 libX11-xcb.so.1 libXcursor.so.1 libXi.so.6 \
-  libxkbcommon.so.0 libxkbcommon-x11.so.0 libwayland-client.so.0 libwayland-egl.so.1; do
-  requires="${requires}Requires: ${lib}()(64bit)
-"
-done
+requires="$(printf 'Requires: %s()(64bit)\n' libGL.so.1 libEGL.so.1 libX11.so.6 libX11-xcb.so.1 \
+  libXcursor.so.1 libXi.so.6 libxkbcommon.so.0 libxkbcommon-x11.so.0 libwayland-client.so.0 \
+  libwayland-egl.so.1)"
 
 mkdir -p "$top/SPECS"
 cat > "$top/SPECS/bigtext.spec" <<EOF
