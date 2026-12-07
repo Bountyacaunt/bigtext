@@ -3,6 +3,29 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Added (contributed by Bountyacaunt)
+
+- **View → Toolbar**: icon buttons under the menu for new, open, save, cut, copy, paste, undo,
+  redo, find, replace, go to line, find in files, filter, word wrap, font, line numbers, the
+  column ruler, spaces and tabs, line breaks, the table, hex and split views, read-only, follow
+  and the command palette. Toggles show pressed while on, and the buttons that do not fit the
+  window go into a » menu. Off by default. Edit → Cut, Copy and Paste are in the menu too.
+- **A CSV toolbar under the tab bar** takes the place of the table's own bar: Text, Comma,
+  Semicolon, Tab, Pipe and Custom (a character of your own) split the document into columns,
+  Columns ▾ has the selected column's commands, and the rest checks rows, sorts, removes or
+  counts duplicate lines, joins tables, exports and opens the Header menu. It is always there
+  over a table; View → CSV toolbar shows it over text too.
+
+### Changed (contributed by Bountyacaunt)
+
+- **The result of a save goes to the status bar** and fades, like exports and copies, instead of
+  a banner over the text that pushed it down and stayed until dismissed. The same goes for
+  replace, sort, deleting columns and the other writes to disk. A save that took under a second
+  no longer says how long it took. A save in another encoding that had to write some characters
+  as `?` or `�` still shows a banner, since that is a loss.
+
 ## 0.20.0 — 2026-12-06
 
 ### Added
