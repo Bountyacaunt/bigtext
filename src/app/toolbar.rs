@@ -155,10 +155,11 @@ impl BigTextApp {
         }
     }
 
-    /// While any tab is a table, so switching tabs does not move the tabs under it.
+    /// Over a table, and over text with View → CSV toolbar; not in hex view.
     pub(super) fn csv_bar_visible(&self) -> bool {
-        self.docs.get(self.active).is_some()
-            && (self.settings.csv_bar || self.docs.iter().any(|d| d.table))
+        self.docs
+            .get(self.active)
+            .is_some_and(|d| !d.hex && (d.table || self.settings.csv_bar))
     }
 
     /// View → CSV toolbar: how the document splits into columns, and the table's tools; what
@@ -168,8 +169,7 @@ impl BigTextApp {
             return;
         };
         let st = &d.table_state;
-        // Hex view goes before the table: the bar stays, all of it off.
-        let hex = d.hex;
+        // Not shown in hex view (csv_bar_visible), which goes before the table.
         let s = CsvState {
             table: d.table,
             delim: st.dialect.map(|x| x.delim),
@@ -183,9 +183,6 @@ impl BigTextApp {
         };
         let mut out = CsvOut::default();
         ui.horizontal(|ui| {
-            if hex {
-                ui.disable();
-            }
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.visuals_mut().button_frame = false;
             let widths: Vec<f32> = CSV.iter().map(|&e| self.csv_width(ui, e, &s)).collect();

@@ -9743,13 +9743,12 @@ r-2
             }),
         );
         s(
-            "toolbars: View → Toolbar shows the bar, Semicolon on the CSV toolbar splits there, a narrow window puts the rest into », the tabs stay put while a table is open",
+            "toolbars: View → Toolbar shows the bar, Semicolon on the CSV toolbar splits there, a narrow window puts the rest into », the CSV toolbar is under the tabs and goes with the table",
             Box::new({
                 let mut size = egui::Vec2::ZERO;
                 let mut wide = 0usize;
                 let mut table = 0u64;
                 let mut tabs_top = 0.0f32;
-                let mut others: Vec<u64> = Vec::new();
                 move |app, c| {
                     use crate::app::commands::Cmd;
                     let Some(ctx) = app.test_ctx() else {
@@ -9762,9 +9761,8 @@ r-2
                             Step::Wait
                         }
                     };
-                    let top = |ctx: &egui::Context| {
-                        egui::PanelState::load(ctx, egui::Id::new("tabs"))
-                            .map_or(0.0, |p| p.outer_rect.top())
+                    let panel = |ctx: &egui::Context, id: &str| {
+                        egui::PanelState::load(ctx, egui::Id::new(id)).map(|p| p.outer_rect)
                     };
                     let next = |c: &mut Ctx, mark: u64| {
                         c.mark = mark;
@@ -9834,39 +9832,42 @@ r-2
                                     break 'step late(c, what);
                                 }
                                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
-                                tabs_top = top(&ctx);
-                                app.open_path(c.file("ws.txt"));
                                 next(c, 5)
                             }
                             5 => {
-                                // A text tab beside the table: the CSV toolbar stays above the
-                                // tabs, so they do not move.
+                                // The CSV toolbar is under the tab bar.
+                                if c.mark_time.elapsed() < Duration::from_millis(300) {
+                                    break 'step Step::Wait;
+                                }
+                                let (Some(tabs), Some(bar)) =
+                                    (panel(&ctx, "tabs"), panel(&ctx, "csvbar"))
+                                else {
+                                    break 'step late(c, "no tab bar or CSV toolbar".into());
+                                };
+                                if bar.top() < tabs.bottom() - 0.5 {
+                                    let (b, t) = (bar.top(), tabs.bottom());
+                                    let what = format!("CSV toolbar at {b}, the tab bar ends at {t}");
+                                    break 'step late(c, what);
+                                }
+                                tabs_top = tabs.top();
+                                app.open_path(c.file("ws.txt"));
+                                next(c, 6)
+                            }
+                            _ => {
+                                // A text tab beside the table: the bar goes with the table, and
+                                // the tabs stay where they were.
                                 if !wait_ready(app) || doc(app).table {
                                     break 'step late(c, "ws.txt not opened as text".into());
                                 }
                                 if c.mark_time.elapsed() < Duration::from_millis(300) {
                                     break 'step Step::Wait;
                                 }
-                                let now = top(&ctx);
-                                if (now - tabs_top).abs() > 0.5 {
-                                    let what = format!("tabs moved from {tabs_top} to {now}");
-                                    break 'step late(c, what);
-                                }
-                                app.test_close(table);
-                                // Earlier steps leave other tables open: shown as text for now.
-                                for d in app.docs.iter_mut().filter(|d| d.table) {
-                                    d.table = false;
-                                    others.push(d.id);
-                                }
-                                next(c, 6)
-                            }
-                            _ => {
-                                // No table open any more: the bar goes and the tabs move up.
-                                let now = top(&ctx);
-                                if now >= tabs_top - 0.5 {
-                                    let bar = app.settings.csv_bar;
-                                    let what =
-                                        format!("tabs still at {now}, View → CSV toolbar {bar}");
+                                let now = panel(&ctx, "tabs").map_or(0.0, |r| r.top());
+                                let over = bar_buttons(&ctx, "csvbar").len();
+                                if (now - tabs_top).abs() > 0.5 || (!app.settings.csv_bar && over > 0) {
+                                    let what = format!(
+                                        "tabs moved from {tabs_top} to {now}, {over} CSV toolbar buttons over text"
+                                    );
                                     break 'step late(c, what);
                                 }
                                 Step::Next
@@ -9886,10 +9887,6 @@ r-2
                                 app.test_close(id);
                             }
                         }
-                        for d in app.docs.iter_mut().filter(|d| others.contains(&d.id)) {
-                            d.table = true;
-                        }
-                        others.clear();
                         app.file_opts.clear();
                         c.mark = 0;
                     }
