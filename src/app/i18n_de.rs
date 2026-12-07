@@ -394,6 +394,7 @@ pub static DE: &[(&str, &str)] = &[
     ("This copy was installed with {manager}. To update it, run:", "Diese Kopie wurde mit {manager} installiert. Führen Sie zum Aktualisieren aus:"),
     ("This copy was installed from the AUR. Update it with your AUR helper, for example:", "Diese Kopie wurde aus dem AUR installiert. Aktualisieren Sie sie mit Ihrem AUR-Helfer, zum Beispiel:"),
     ("This copy was installed from the .deb package. Download the new package, then install it with:", "Diese Kopie wurde aus dem .deb-Paket installiert. Laden Sie das neue Paket herunter und installieren Sie es mit:"),
+    ("This copy was installed from the .rpm package. Download the new package, then install it with:", "Diese Kopie wurde aus dem .rpm-Paket installiert. Laden Sie das neue Paket herunter und installieren Sie es mit:"),
     ("This release has no download for your platform.", "Diese Version hat keinen Download für Ihre Plattform."),
     ("Update now", "Jetzt aktualisieren"),
     ("Open download page", "Downloadseite öffnen"),

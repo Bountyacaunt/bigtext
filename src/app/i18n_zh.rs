@@ -391,6 +391,7 @@ pub static ZH: &[(&str, &str)] = &[
     ("This copy was installed with {manager}. To update it, run:", "此副本通过 {manager} 安装。要更新，请运行："),
     ("This copy was installed from the AUR. Update it with your AUR helper, for example:", "此副本从 AUR 安装。请用您的 AUR 助手更新，例如："),
     ("This copy was installed from the .deb package. Download the new package, then install it with:", "此副本通过 .deb 软件包安装。请下载新的软件包，然后用以下命令安装："),
+    ("This copy was installed from the .rpm package. Download the new package, then install it with:", "此副本通过 .rpm 软件包安装。请下载新的软件包，然后用以下命令安装："),
     ("This release has no download for your platform.", "此版本没有适用于您平台的下载。"),
     ("Update now", "立即更新"),
     ("Open download page", "打开下载页面"),

@@ -221,6 +221,8 @@ pub enum Manager {
     Aur,
     /// The `.deb` package from the release.
     Deb,
+    /// The `.rpm` package from the release.
+    Rpm,
 }
 
 impl Manager {
@@ -232,6 +234,7 @@ impl Manager {
             Manager::Homebrew | Manager::HomebrewCask => "Homebrew",
             Manager::Aur => "the AUR",
             Manager::Deb => "the .deb package",
+            Manager::Rpm => "the .rpm package",
         }
     }
 
@@ -244,6 +247,7 @@ impl Manager {
             Manager::HomebrewCask => "brew upgrade --cask bigtext-app",
             Manager::Aur => "yay -S bigtext-bin",
             Manager::Deb => "sudo apt install ./bigtext-linux-x64.deb",
+            Manager::Rpm => "sudo dnf install ./bigtext-linux-x64.rpm",
         }
     }
 }
@@ -356,6 +360,14 @@ fn package_manager(exe: &Path, root: &Path) -> Option<Manager> {
         }
         if root.join("var/lib/dpkg/info/bigtext.list").is_file() {
             return Some(Manager::Deb);
+        }
+        // The .rpm puts the license where rpm-based systems keep them (the .deb does not), on a
+        // system with an rpm database.
+        let rpmdb = ["usr/lib/sysimage/rpm", "var/lib/rpm"]
+            .iter()
+            .any(|d| root.join(d).is_dir());
+        if rpmdb && root.join("usr/share/licenses/bigtext/LICENSE").is_file() {
+            return Some(Manager::Rpm);
         }
     }
     None
@@ -950,6 +962,28 @@ mod tests {
     }
 
     #[test]
+    fn the_rpm_is_told_by_its_license_on_an_rpm_system() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        let all = release(&["bigtext-linux-x64.tar.gz"]);
+        let usr_bin = r.join("usr/bin/bigtext");
+        let pm = || match method_in(&all, &usr_bin, false, r) {
+            Method::Package(m) => Some(m),
+            _ => None,
+        };
+        fs::create_dir_all(r.join("usr/share/licenses/bigtext")).unwrap();
+        fs::write(r.join("usr/share/licenses/bigtext/LICENSE"), b"MIT").unwrap();
+        // Without an rpm database it is someone else's file.
+        assert_eq!(pm(), None);
+        fs::create_dir_all(r.join("usr/lib/sysimage/rpm")).unwrap();
+        assert_eq!(pm(), Some(Manager::Rpm));
+        assert_eq!(
+            Manager::Rpm.command(),
+            "sudo dnf install ./bigtext-linux-x64.rpm"
+        );
+    }
+
+    #[test]
     fn package_managers_and_appimages() {
         let root = tempfile::tempdir().unwrap();
         let r = root.path();
@@ -1013,6 +1047,7 @@ mod tests {
             Manager::HomebrewCask,
             Manager::Aur,
             Manager::Deb,
+            Manager::Rpm,
         ] {
             assert!(m.command().contains("bigtext") && !m.name().is_empty());
         }
