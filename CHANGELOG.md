@@ -57,6 +57,8 @@ All notable changes to BigText. Each release on
   disappear from the line numbers.
 - **`bigtext-cli` reads a time without seconds** in `--from` and `--to` (`filter`, `count`,
   `levels`, `slice`), as the help shows it: `--from 14:30` used to stop with "not a time".
+- **serde_json 1.0.157** for two advisories (RUSTSEC-2026-0649 and -0650): a reply from an AI
+  provider nested deeply enough could overflow the stack.
 
 ## 0.21.0 — 2026-12-07
 
