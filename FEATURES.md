@@ -591,7 +591,8 @@ keyboard shortcuts.
   version. A copy a package manager installed shows its command instead, so the manager keeps
   knowing the version: `cargo install bigtext`, `scoop update bigtext`, `brew upgrade bigtext`
   (or `brew upgrade --cask bigtext-app`), an AUR helper for `bigtext-bin`, and for the `.deb`
-  `sudo apt install` with the download page.
+  and the `.rpm` `sudo apt install`, `sudo dnf install` or (on openSUSE) `sudo zypper install`
+  with the download page.
 - **Proxies**: the update check and download and files opened from `https://` or `s3://` go
   through `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` (with `NO_PROXY`) when one is set, and
   otherwise through the system's proxy, which VPN and proxy programs set: on Windows

@@ -1285,6 +1285,10 @@ impl SelfTest {
                 offer_step(Method::Package(Manager::Deb), "selftest-update-deb.png"),
             );
             s(
+                "update offer: an .rpm copy gets the command and the download page",
+                offer_step(Method::Package(Manager::Rpm), "selftest-update-rpm.png"),
+            );
+            s(
                 "update offer: an AppImage updates itself",
                 offer_step(
                     Method::Replace {

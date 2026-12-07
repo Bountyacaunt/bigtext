@@ -151,7 +151,7 @@ fn package_hint(m: Manager) -> (String, &'static str) {
     let text = match m {
         Manager::Aur => tr("This copy was installed from the AUR. Update it with your AUR helper, for example:").to_owned(),
         Manager::Deb => tr("This copy was installed from the .deb package. Download the new package, then install it with:").to_owned(),
-        Manager::Rpm => tr("This copy was installed from the .rpm package. Download the new package, then install it with:").to_owned(),
+        Manager::Rpm | Manager::RpmZypper => tr("This copy was installed from the .rpm package. Download the new package, then install it with:").to_owned(),
         _ => trf("This copy was installed with {manager}. To update it, run:", &[("manager", m.name())]),
     };
     (text, m.command())
@@ -161,7 +161,9 @@ fn package_hint(m: Manager) -> (String, &'static str) {
 fn offer_buttons(method: &Method) -> (bool, bool) {
     match method {
         Method::Replace { .. } | Method::Installer { .. } => (true, false),
-        Method::Manual | Method::Package(Manager::Deb | Manager::Rpm) => (false, true),
+        Method::Manual | Method::Package(Manager::Deb | Manager::Rpm | Manager::RpmZypper) => {
+            (false, true)
+        }
         Method::Package(_) => (false, false),
     }
 }
@@ -696,6 +698,8 @@ mod tests {
             .0
             .contains("Download the new package"));
         assert!(package_hint(Manager::Rpm).0.contains(".rpm package"));
+        let (suse, cmd) = package_hint(Manager::RpmZypper);
+        assert!(suse.contains(".rpm package") && cmd.starts_with("sudo zypper install"));
         assert!(package_hint(Manager::Aur).0.contains("AUR helper"));
         // Only a copy BigText can replace gets "Update now"; the .deb gets the download page.
         let asset = update::Asset {
@@ -718,6 +722,10 @@ mod tests {
         );
         assert_eq!(offer_buttons(&Method::Package(Manager::Deb)), (false, true));
         assert_eq!(offer_buttons(&Method::Package(Manager::Rpm)), (false, true));
+        assert_eq!(
+            offer_buttons(&Method::Package(Manager::RpmZypper)),
+            (false, true)
+        );
         assert_eq!(offer_buttons(&Method::Manual), (false, true));
     }
 }

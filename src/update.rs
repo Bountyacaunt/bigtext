@@ -221,8 +221,10 @@ pub enum Manager {
     Aur,
     /// The `.deb` package from the release.
     Deb,
-    /// The `.rpm` package from the release.
+    /// The `.rpm` package from the release, installed with dnf (Fedora, RHEL and its rebuilds).
     Rpm,
+    /// The `.rpm` package from the release on openSUSE, which installs it with zypper.
+    RpmZypper,
 }
 
 impl Manager {
@@ -234,7 +236,7 @@ impl Manager {
             Manager::Homebrew | Manager::HomebrewCask => "Homebrew",
             Manager::Aur => "the AUR",
             Manager::Deb => "the .deb package",
-            Manager::Rpm => "the .rpm package",
+            Manager::Rpm | Manager::RpmZypper => "the .rpm package",
         }
     }
 
@@ -248,6 +250,9 @@ impl Manager {
             Manager::Aur => "yay -S bigtext-bin",
             Manager::Deb => "sudo apt install ./bigtext-linux-x64.deb",
             Manager::Rpm => "sudo dnf install ./bigtext-linux-x64.rpm",
+            Manager::RpmZypper => {
+                "sudo zypper install --allow-unsigned-rpm ./bigtext-linux-x64.rpm"
+            }
         }
     }
 }
@@ -367,6 +372,11 @@ fn package_manager(exe: &Path, root: &Path) -> Option<Manager> {
             .iter()
             .any(|d| root.join(d).is_dir());
         if rpmdb && root.join("usr/share/licenses/bigtext/LICENSE").is_file() {
+            // openSUSE has zypper instead of dnf. The package is not signed, so zypper has to
+            // be told that it may install it.
+            if root.join("usr/bin/zypper").is_file() {
+                return Some(Manager::RpmZypper);
+            }
             return Some(Manager::Rpm);
         }
     }
@@ -1020,6 +1030,10 @@ mod tests {
         assert_eq!(rpm_pm(), None);
         fs::create_dir_all(rpm.join("usr/lib/sysimage/rpm")).unwrap();
         assert_eq!(rpm_pm(), Some(Manager::Rpm));
+        // openSUSE: the same package, installed with zypper.
+        fs::create_dir_all(rpm.join("usr/bin")).unwrap();
+        fs::write(rpm.join("usr/bin/zypper"), b"").unwrap();
+        assert_eq!(rpm_pm(), Some(Manager::RpmZypper));
         assert_eq!(pm(&r.join("home/me/bin/bigtext")), None);
         // An AppImage is replaced by the release's AppImage, wherever it is.
         let image = r.join("home/me/Apps/bigtext-linux-x64.AppImage");
@@ -1038,6 +1052,7 @@ mod tests {
             Manager::Aur,
             Manager::Deb,
             Manager::Rpm,
+            Manager::RpmZypper,
         ] {
             assert!(m.command().contains("bigtext") && !m.name().is_empty());
         }
