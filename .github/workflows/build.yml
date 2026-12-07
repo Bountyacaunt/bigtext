@@ -43,7 +43,8 @@ jobs:
     steps:
       # The container is a bare ubuntu:22.04 running as root (no sudo), so besides the libraries
       # it needs the compiler, git for checkout, curl for rustup and appimagetool, zstd for the
-      # cache; patchelf and libxkbcommon-x11-0 are for the AppImage, which carries that library.
+      # cache; patchelf and libxkbcommon-x11-0 are for the AppImage, which carries that library,
+      # and rpm (rpmbuild) for the .rpm.
       # The Ubuntu archive is sometimes unreachable from the runner for a few minutes, and
       # "apt-get update" only warns then, so the whole step is retried with growing pauses.
       - name: Install Linux dependencies
@@ -53,7 +54,7 @@ jobs:
         run: |
           for attempt in 1 2 3 4 5; do
             if apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config \
-              git curl ca-certificates file zstd patchelf libxkbcommon-x11-0 libxkbcommon-dev \
+              git curl ca-certificates file zstd patchelf rpm libxkbcommon-x11-0 libxkbcommon-dev \
               libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libgl1-mesa-dev \
               libegl1-mesa-dev; then break; fi
             [ "$attempt" = 5 ] && exit 1
@@ -131,6 +132,12 @@ jobs:
           version="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
           bash packaging/linux/build-deb.sh "$version" target/${{ matrix.target }}/release "dist/bigtext-${{ matrix.name }}.deb"
 
+      - name: Package .rpm (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          version="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          bash packaging/linux/build-rpm.sh "$version" target/${{ matrix.target }}/release "dist/bigtext-${{ matrix.name }}.rpm"
+
       - name: Package AppImage (Linux, optional)
         if: runner.os == 'Linux'
         continue-on-error: true
@@ -149,6 +156,7 @@ jobs:
             dist/bigtext-${{ matrix.name }}
             dist/*.tar.gz
             dist/*.deb
+            dist/*.rpm
             dist/*.AppImage
             dist/*.AppImage.zsync
             dist/*.app.zip
@@ -270,7 +278,7 @@ jobs:
           cp dist/bigtext-windows-x64/*setup*.exe out/bigtext-setup-windows-x64.exe
           (cd dist/bigtext-windows-x64 && zip -qr ../../out/bigtext-windows-x64.zip bigtext-windows-x64)
           cp dist/bigtext-*/bigtext-*.tar.gz out/
-          find dist -maxdepth 2 \( -name '*.deb' -o -name '*.AppImage' -o -name '*.AppImage.zsync' -o -name '*.app.zip' -o -name '*.vsix' \) -exec cp {} out/ \;
+          find dist -maxdepth 2 \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.AppImage.zsync' -o -name '*.app.zip' -o -name '*.vsix' \) -exec cp {} out/ \;
           (cd out && sha256sum * > SHA256SUMS.txt)
           ls -l out
           # The opening lines of the notes; "What's new" is written by hand afterwards
