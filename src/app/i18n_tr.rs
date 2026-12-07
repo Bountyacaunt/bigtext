@@ -394,6 +394,7 @@ pub static TR: &[(&str, &str)] = &[
     ("This copy was installed with {manager}. To update it, run:", "Bu kopya {manager} ile kuruldu. Güncellemek için şunu çalıştırın:"),
     ("This copy was installed from the AUR. Update it with your AUR helper, for example:", "Bu kopya AUR'dan kuruldu. AUR yardımcınızla güncelleyin, örneğin:"),
     ("This copy was installed from the .deb package. Download the new package, then install it with:", "Bu kopya .deb paketinden kuruldu. Yeni paketi indirin, ardından şununla kurun:"),
+    ("This copy was installed from the .rpm package. Download the new package, then install it with:", "Bu kopya .rpm paketinden kuruldu. Yeni paketi indirin, ardından şununla kurun:"),
     ("This release has no download for your platform.", "Bu sürümde platformunuz için indirme yok."),
     ("Update now", "Şimdi güncelle"),
     ("Open download page", "İndirme sayfasını aç"),
