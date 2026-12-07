@@ -204,6 +204,7 @@ fn main() -> eframe::Result {
             files: user.files.clone(),
             find: user.find.clone(),
             follow: user.follow,
+            hex: user.hex,
             stdin: None,
         };
         if instance::lock_path().is_some_and(|lock| instance::try_send(&lock, &start)) {
@@ -240,6 +241,7 @@ fn main() -> eframe::Result {
         files: user.files,
         find: user.find,
         follow: user.follow,
+        hex: user.hex,
         stdin,
     };
     if !tools {

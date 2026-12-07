@@ -1845,4 +1845,12 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Muted for {n} more minutes: the lines are listed, not announced.", "Без звука ещё {n} мин: строки показываются, но не объявляются.", "Yana {n} daqiqa ovozsiz: satrlar ro'yxatga tushadi, lekin e'lon qilinmaydi."],
     ["Muted: the lines are listed, not announced.", "Без звука: строки показываются, но не объявляются.", "Ovozsiz: satrlar ro'yxatga tushadi, lekin e'lon qilinmaydi."],
     ["Resume", "Возобновить", "Qayta yoqish"],
+    // Hex view: open, select, copy.
+    ["Open in hex view…", "Открыть в шестнадцатеричном виде…", "Hex ko'rinishda ochish…"],
+    ["Copy as hex", "Копировать как hex", "Hex sifatida nusxalash"],
+    ["Copy the offset", "Копировать смещение", "Siljishni nusxalash"],
+    ["Select 1 MB or less to copy from the hex view.", "Выделите не больше 1 МБ, чтобы скопировать из шестнадцатеричного вида.", "Hex ko'rinishdan nusxalash uchun 1 MB yoki undan kamini tanlang."],
+    ["The bytes are still loading; try again in a moment.", "Байты ещё загружаются; попробуйте через мгновение.", "Baytlar hali yuklanmoqda; birozdan keyin qayta urinib ko'ring."],
+    // Hex view: the selection in the status bar.
+    ["Sel: {bytes} bytes", "Выделено: байт {bytes}", "Belgilangan: {bytes} bayt"],
 ];

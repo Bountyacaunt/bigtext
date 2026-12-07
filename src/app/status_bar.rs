@@ -282,7 +282,14 @@ impl BigTextApp {
                         ui.separator();
                         crumb(ui, c, c.version != d.version || c.caret != d.view.caret || c.error, &mut acts);
                     }
-                    if let Some((lines, exact, chars, bytes)) = d.selection_stats().filter(|_| fields.sel) {
+                    if d.hex {
+                        // The hex view selects from the anchor's byte to the caret's, both included.
+                        let (lo, hi) = crate::view::hex_view::selected(d);
+                        if fields.sel && lo != hi {
+                            ui.separator();
+                            ui.label(trf("Sel: {bytes} bytes", &[("bytes", &filter_panel::fmt_count(hi - lo + 1))]));
+                        }
+                    } else if let Some((lines, exact, chars, bytes)) = d.selection_stats().filter(|_| fields.sel) {
                         ui.separator();
                         let n = |x: u64| filter_panel::fmt_count(x);
                         let lines = format!("{}{}", if exact { "" } else { "~" }, n(lines));

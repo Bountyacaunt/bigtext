@@ -17,6 +17,7 @@ use super::{toggle_split, BigTextApp, GotoDialog, GotoMode};
 pub enum Cmd {
     New,
     Open,
+    OpenHex,
     OpenFolder,
     OpenRemote,
     OpenLogSource,
@@ -197,9 +198,10 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 impl Cmd {
-    pub const ALL: [Cmd; 142] = [
+    pub const ALL: [Cmd; 143] = [
         Cmd::New,
         Cmd::Open,
+        Cmd::OpenHex,
         Cmd::OpenFolder,
         Cmd::OpenRemote,
         Cmd::OpenLogSource,
@@ -383,6 +385,7 @@ impl Cmd {
         match self {
             Cmd::New => "New",
             Cmd::Open => "Open…",
+            Cmd::OpenHex => "Open in hex view…",
             Cmd::OpenFolder => "Open folder…",
             Cmd::OpenRemote => "Open remote file or URL…",
             Cmd::OpenLogSource => "Open container or service log…",
@@ -544,6 +547,7 @@ impl Cmd {
         match self {
             Cmd::New
             | Cmd::Open
+            | Cmd::OpenHex
             | Cmd::OpenFolder
             | Cmd::OpenRemote
             | Cmd::OpenLogSource
@@ -889,6 +893,7 @@ impl BigTextApp {
         match cmd {
             Cmd::New => self.new_doc(),
             Cmd::Open => self.open_dialog(),
+            Cmd::OpenHex => self.open_hex_dialog(),
             Cmd::OpenFolder => self.open_folder_dialog(),
             Cmd::OpenRemote => self.open_remote_dialog(),
             Cmd::OpenLogSource => self.open_log_sources(),
@@ -1447,7 +1452,7 @@ impl BigTextApp {
         let mut run = None;
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button(tr("File"), |ui| {
-                for c in [Cmd::New, Cmd::Open, Cmd::OpenFolder, Cmd::OpenRemote, Cmd::OpenLogSource, Cmd::CloseFolder, Cmd::Save, Cmd::SaveAs] {
+                for c in [Cmd::New, Cmd::Open, Cmd::OpenHex, Cmd::OpenFolder, Cmd::OpenRemote, Cmd::OpenLogSource, Cmd::CloseFolder, Cmd::Save, Cmd::SaveAs] {
                     run = run.or(self.item(ui, c));
                 }
                 ui.checkbox(&mut self.settings.backup_on_save, tr("Keep backup (.bak) on save"));

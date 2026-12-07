@@ -22,6 +22,7 @@ Usage: bigtext [OPTIONS] [FILE[:LINE] ...]
   --find TEXT      search for TEXT (from the start, or from --line)
   --regex RE       search for a regular expression
   -f, --follow     follow the files as they grow and are rotated, like tail -F
+  --hex            open the files in the hex view
   --new-window     open a window of its own (files otherwise open in the
                    BigText already running)
   -h, --help       show this help
@@ -37,6 +38,8 @@ pub struct UserArgs {
     pub files: Vec<(PathBuf, Option<u64>)>,
     pub find: Option<Query>,
     pub follow: bool,
+    /// `--hex`: open the files in the hex view.
+    pub hex: bool,
     pub stdin: bool,
     pub help: bool,
     /// `--version`: print it and exit.
@@ -80,6 +83,7 @@ pub fn take(
         "-V" | "--version" => args.version = true,
         "-" => args.stdin = true,
         "-f" | "--follow" => args.follow = true,
+        "--hex" => args.hex = true,
         "--new-window" => args.new_window = true,
         "-n" | "--line" | "--goto" => {
             let v = next().ok_or_else(|| format!("{arg} needs a line number"))?;
@@ -161,7 +165,8 @@ mod tests {
     #[test]
     fn options() {
         let a = parse(&["-", "--follow", "--regex", "ERROR \\d+"], &[]).unwrap();
-        assert!(a.stdin && a.follow);
+        assert!(a.stdin && a.follow && !a.hex);
+        assert!(parse(&["x.bin", "--hex"], &["x.bin"]).unwrap().hex);
         let q = a.find.unwrap();
         assert!(q.regex && q.pattern == "ERROR \\d+");
         assert!(parse(&["--line", "5"], &[]).is_err());

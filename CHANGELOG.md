@@ -41,6 +41,12 @@ All notable changes to BigText. Each release on
   are split into columns named by the CREATE TABLE or the column list; NULL stays NULL, and
   numbers of number columns (and PostgreSQL's `t` / `f` of boolean ones) are numbers and
   booleans in JSON. `bigtext-cli sqldump FILE rows TABLE [--format jsonl] [--limit N]`.
+- **File → Open in hex view…** opens files straight in the hex view, and `bigtext --hex FILE`
+  does it from the command line (also into the BigText already running). The hex view selects:
+  Shift+arrows, Shift+click, dragging (past the edge it scrolls) and Ctrl+A; Home and End go to
+  the start and end of the row. **Ctrl+C** copies the selected bytes as hex pairs, 16 to a line
+  (up to 1 MB of bytes), and the right-click menu has Copy as hex, Copy the offset and Select
+  all. The status bar counts the selected bytes.
 
 ### Changed
 

@@ -1672,4 +1672,12 @@ pub static TR: &[(&str, &str)] = &[
     ("Muted for {n} more minutes: the lines are listed, not announced.", "{n} dakika daha sessiz: satırlar listelenir, duyurulmaz."),
     ("Muted: the lines are listed, not announced.", "Sessiz: satırlar listelenir, duyurulmaz."),
     ("Resume", "Devam et"),
+    // Hex view: open, select, copy.
+    ("Open in hex view…", "Hex görünümünde aç…"),
+    ("Copy as hex", "Hex olarak kopyala"),
+    ("Copy the offset", "Konumu kopyala"),
+    ("Select 1 MB or less to copy from the hex view.", "Hex görünümünden kopyalamak için en fazla 1 MB seçin."),
+    ("The bytes are still loading; try again in a moment.", "Baytlar hâlâ yükleniyor; biraz sonra yeniden deneyin."),
+    // Hex view: the selection in the status bar.
+    ("Sel: {bytes} bytes", "Seçim: {bytes} bayt"),
 ];

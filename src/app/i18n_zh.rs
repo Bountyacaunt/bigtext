@@ -1669,4 +1669,12 @@ pub static ZH: &[(&str, &str)] = &[
     ("Muted for {n} more minutes: the lines are listed, not announced.", "还将静音 {n} 分钟：这些行会列出，但不会提醒。"),
     ("Muted: the lines are listed, not announced.", "已静音：这些行会列出，但不会提醒。"),
     ("Resume", "恢复"),
+    // Hex view: open, select, copy.
+    ("Open in hex view…", "以十六进制视图打开…"),
+    ("Copy as hex", "复制为十六进制"),
+    ("Copy the offset", "复制偏移量"),
+    ("Select 1 MB or less to copy from the hex view.", "从十六进制视图复制时，请选择不超过 1 MB 的内容。"),
+    ("The bytes are still loading; try again in a moment.", "字节仍在加载；请稍后再试。"),
+    // Hex view: the selection in the status bar.
+    ("Sel: {bytes} bytes", "选中：{bytes} 字节"),
 ];

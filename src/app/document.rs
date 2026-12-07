@@ -374,6 +374,16 @@ pub fn table_by_default(path: &std::path::Path) -> bool {
 }
 
 impl Document {
+    /// Shows the file in the hex view, now or once it has opened (over what was remembered for
+    /// it).
+    pub fn show_hex(&mut self) {
+        self.hex = true;
+        if let Some(o) = self.pending_opts.as_mut() {
+            o.hex = true;
+        }
+        self.view.scroll_to_caret = true;
+    }
+
     /// Puts back what was remembered for the file, once it has opened.
     pub fn apply_opts(&mut self, o: super::extras::FileOpts) {
         self.forced_enc = o.enc;

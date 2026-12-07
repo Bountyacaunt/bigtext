@@ -20,6 +20,7 @@ bigtext [OPTIONS] [FILE[:LINE] ...]
   --find TEXT      search for TEXT (from the start, or from --line)
   --regex RE       search for a regular expression
   -f, --follow     follow the files as they grow and are rotated, like tail -F
+  --hex            open the files in the hex view
   --new-window     open a window of its own (files otherwise open in the
                    BigText already running)
   -h, --help       show this help
@@ -175,6 +176,7 @@ Network and removable drives (and, on Linux, spinning disks) always use one thre
 | Alt+drag, Shift+Alt+arrows | Column (block) selection |
 | F12 | Performance overlay (frame time, private memory, index size) |
 
-View → Hex view, View → Follow (tail), View → Syntax highlighting, File → Open recent,
+View → Hex view (File → Open in hex view… opens a file in it; there Shift+arrows or a drag
+select bytes and Ctrl+C copies them as hex), View → Follow (tail), View → Syntax highlighting, File → Open recent,
 File → Compare with…, File → Reopen with encoding, File → Line endings on save,
 File → Keep backup (.bak) on save, Edit → Read-only, Help → About.

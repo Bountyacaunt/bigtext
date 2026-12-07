@@ -25,7 +25,7 @@ pub fn lock_path() -> Option<PathBuf> {
     Some(crate::app::extras::state_file()?.with_file_name("instance.lock"))
 }
 
-/// The request's lines: files with their lines, the search, follow.
+/// The request's lines: files with their lines, the search, follow, hex.
 pub fn encode(start: &StartOptions, token: &str) -> String {
     let mut s = format!("{MAGIC} {token}\n");
     for (p, line) in &start.files {
@@ -57,6 +57,9 @@ pub fn encode(start: &StartOptions, token: &str) -> String {
     if start.follow {
         s.push_str("follow\n");
     }
+    if start.hex {
+        s.push_str("hex\n");
+    }
     s.push_str(".\n");
     s
 }
@@ -71,6 +74,7 @@ pub fn decode(lines: &[String], token: &str) -> Option<StartOptions> {
         files: Vec::new(),
         find: None,
         follow: false,
+        hex: false,
         stdin: None,
     };
     for l in rest {
@@ -93,6 +97,7 @@ pub fn decode(lines: &[String], token: &str) -> Option<StartOptions> {
                 });
             }
             "follow" => start.follow = true,
+            "hex" => start.hex = true,
             "." => break,
             _ => return None,
         }
@@ -256,6 +261,7 @@ mod tests {
                 ..Default::default()
             }),
             follow: true,
+            hex: true,
             stdin: None,
         };
         assert!(try_send(&lock, &start));
@@ -269,7 +275,7 @@ mod tests {
                 .map(|q| (q.pattern.as_str(), q.regex, q.case_sensitive)),
             Some(("time\tout", true, true))
         );
-        assert!(got.follow);
+        assert!(got.follow && got.hex);
         // A wrong token is refused.
         let text = std::fs::read_to_string(&lock).unwrap();
         let port = text.split_whitespace().next().unwrap();
@@ -300,6 +306,7 @@ mod tests {
             files: vec![(PathBuf::from("/logs/a.log"), None)],
             find: None,
             follow: false,
+            hex: false,
             stdin: None,
         };
         assert!(try_send(&lock, &start));

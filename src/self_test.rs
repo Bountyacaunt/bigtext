@@ -428,6 +428,9 @@ fn setup_files(dir: &Path) -> std::io::Result<()> {
     nul.extend_from_slice(&[0; 40]);
     nul.extend_from_slice(b"\n\xFF\xFE invalid \xC3\x28\n");
     std::fs::write(dir.join("nul.bin"), nul)?;
+    let mut hex = b"MZ".to_vec();
+    hex.extend(0u8..=255);
+    std::fs::write(dir.join("hex.bin"), hex)?;
     let utf16: Vec<u8> = [0xFF, 0xFE]
         .into_iter()
         .chain(
@@ -10922,6 +10925,80 @@ r-2
                     "binary not detected",
                 )
             }),
+        );
+        s(
+            "hex view: --hex opens a file in it, Shift+arrows select, Ctrl+C copies hex, Ctrl+A all",
+            Box::new(|app, c| {
+                if c.first() {
+                    app.apply_start(crate::app::StartOptions {
+                        files: vec![(c.file("hex.bin"), None)],
+                        hex: true,
+                        ..Default::default()
+                    });
+                    return Step::Wait;
+                }
+                if c.mark == 0 {
+                    // Not wait_ready: the hex view paints no text rows.
+                    if !doc(app).is_ready() {
+                        return Step::Wait;
+                    }
+                    if !doc(app).hex {
+                        return Step::Fail("not in the hex view".into());
+                    }
+                    c.mark = 1;
+                    c.copied.clear();
+                    c.push(vec![], NONE);
+                    for _ in 0..3 {
+                        c.key(Key::ArrowRight, SHIFT);
+                    }
+                    c.event(Event::Copy, CTRL);
+                    return Step::Wait;
+                }
+                let Some(got) = c.copied.last().cloned() else {
+                    return if c.waited() > Duration::from_secs(3) {
+                        Step::Fail(format!("nothing copied (mark {})", c.mark))
+                    } else {
+                        Step::Wait
+                    };
+                };
+                if c.mark == 1 {
+                    let d = doc(app);
+                    if got != "4D 5A 00 01" || (d.view.anchor, d.view.caret) != (0, 3) {
+                        return Step::Fail(format!(
+                            "copied {got:?}, selection {}..={}",
+                            d.view.anchor, d.view.caret
+                        ));
+                    }
+                    c.mark = 2;
+                    c.copied.clear();
+                    c.key(Key::A, CTRL);
+                    c.event(Event::Copy, CTRL);
+                    return Step::Wait;
+                }
+                let lines: Vec<&str> = got.lines().collect();
+                check(
+                    lines.len() == 17
+                        && lines[0] == "4D 5A 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D"
+                        && lines[16] == "FE FF",
+                    format!("{} lines, first {:?}", lines.len(), lines.first()),
+                )
+            }),
+        );
+        s(
+            "hex view: a selection of a few bytes",
+            Box::new(|app, c| {
+                if c.first() {
+                    let d = doc(app);
+                    d.view.anchor = 0x12;
+                    d.view.caret = 0x2B;
+                    return Step::Wait;
+                }
+                Step::Next
+            }),
+        );
+        s(
+            "screenshot: hex selection",
+            shot_step("selftest-hex-select.png"),
         );
         s(
             "large copy (6 MB) runs on a worker",

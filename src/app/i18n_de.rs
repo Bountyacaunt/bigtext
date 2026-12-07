@@ -1672,4 +1672,12 @@ pub static DE: &[(&str, &str)] = &[
     ("Muted for {n} more minutes: the lines are listed, not announced.", "Noch {n} Minuten stumm: die Zeilen werden aufgelistet, nicht gemeldet."),
     ("Muted: the lines are listed, not announced.", "Stumm: die Zeilen werden aufgelistet, nicht gemeldet."),
     ("Resume", "Fortsetzen"),
+    // Hex view: open, select, copy.
+    ("Open in hex view…", "In der Hex-Ansicht öffnen…"),
+    ("Copy as hex", "Als Hex kopieren"),
+    ("Copy the offset", "Offset kopieren"),
+    ("Select 1 MB or less to copy from the hex view.", "Wählen Sie höchstens 1 MB aus, um aus der Hex-Ansicht zu kopieren."),
+    ("The bytes are still loading; try again in a moment.", "Die Bytes werden noch geladen; versuchen Sie es gleich noch einmal."),
+    // Hex view: the selection in the status bar.
+    ("Sel: {bytes} bytes", "Ausw.: {bytes} Bytes"),
 ];

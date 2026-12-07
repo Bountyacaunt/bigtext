@@ -38,7 +38,9 @@ keyboard shortcuts.
   UTF-8 (with or without BOM), UTF-16 LE/BE, Windows-1251/1252 or ISO-8859-1, streaming
   (with the line-ending conversion if one is chosen); characters the target cannot represent
   become `?` and are counted in the message. Binary-looking files open as text with a one-click
-  **hex view**.
+  **hex view**; **File → Open in hex view…** (or `bigtext --hex FILE`) opens a file straight in
+  it. The hex view selects bytes (Shift+arrows, Shift+click, drag, Ctrl+A) and copies them as hex
+  pairs with Ctrl+C (up to 1 MB), or the caret's offset from the right-click menu.
 - **Line endings**: LF / CRLF / CR / Mixed detection in the status bar, optional conversion on
   save. In a file of LF line breaks a lone CR (a progress bar's "back to the start of the
   line") is not a line break, as in `wc -l` and `less`, and conversions keep it; **Lone CR

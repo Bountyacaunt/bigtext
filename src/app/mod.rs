@@ -116,6 +116,8 @@ pub struct StartOptions {
     pub files: Vec<(PathBuf, Option<u64>)>,
     pub find: Option<bigtext::search::Query>,
     pub follow: bool,
+    /// `--hex`: the files open in the hex view.
+    pub hex: bool,
     /// Temporary file that standard input is copied into.
     pub stdin: Option<PathBuf>,
 }
@@ -1131,13 +1133,16 @@ impl BigTextApp {
 
     /// Opens the files from the command line (at their lines, followed, searched).
     pub(crate) fn apply_start(&mut self, start: StartOptions) {
-        let follow = start.follow;
+        let (follow, hex) = (start.follow, start.hex);
         let opened = |app: &mut BigTextApp, path: PathBuf, line: Option<u64>, end: bool| {
             app.open_path_at(path, line);
             let Some(d) = app.docs.get_mut(app.active) else {
                 return;
             };
             d.follow |= follow;
+            if hex {
+                d.show_hex();
+            }
             match (line, d.is_ready()) {
                 (None, true) if end => d.set_caret(d.buf.len(), false),
                 (None, false) if end => {
@@ -1158,8 +1163,14 @@ impl BigTextApp {
                 } else {
                     remote::How::InPlace
                 };
-                if let Err(e) = self.open_remote(&addr, how) {
-                    self.error = Some(e);
+                match self.open_remote(&addr, how) {
+                    Err(e) => self.error = Some(e),
+                    Ok(_) if hex => {
+                        if let Some(d) = self.docs.get_mut(self.active) {
+                            d.show_hex();
+                        }
+                    }
+                    Ok(_) => {}
                 }
                 continue;
             }
@@ -1876,6 +1887,26 @@ impl BigTextApp {
             for f in files {
                 self.open_path(f);
             }
+        }
+    }
+
+    /// File → Open in hex view…
+    fn open_hex_dialog(&mut self) {
+        if let Some(files) = crate::app::native_dialog::file()
+            .set_title(i18n::tr("Open in hex view…").trim_end_matches('…'))
+            .pick_files()
+        {
+            for f in files {
+                self.open_path_hex(f);
+            }
+        }
+    }
+
+    /// Opens `path` in the hex view, or turns its open tab to it.
+    pub(crate) fn open_path_hex(&mut self, path: PathBuf) {
+        self.open_path(path);
+        if let Some(d) = self.docs.get_mut(self.active) {
+            d.show_hex();
         }
     }
 
@@ -2949,6 +2980,7 @@ impl eframe::App for BigTextApp {
             self.settings.wrap_column.map(usize::from),
             self.settings.ruler.map(usize::from),
         );
+        let mut hex_notice = None;
         egui::CentralPanel::no_frame().show(ui, |ui| {
             // Two linked logs side by side; the right one follows and takes no keys.
             if let Some(pi) = link_partner {
@@ -2990,7 +3022,7 @@ impl eframe::App for BigTextApp {
             }
             if let Some(d) = self.docs.get_mut(self.active) {
                 if d.hex && d.is_ready() {
-                    hex_view::show(ui, d, *font_size, !modal_open);
+                    hex_notice = hex_view::show(ui, d, *font_size, !modal_open);
                 } else if d.table && d.is_ready() {
                     let mut env = table_view::TableEnv {
                         font_size,
@@ -3106,6 +3138,9 @@ impl eframe::App for BigTextApp {
                 }
             }
         });
+        if let Some(n) = hex_notice {
+            self.notify(n, None);
+        }
         for a in table_actions {
             self.on_table_action(a);
         }
