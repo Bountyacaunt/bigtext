@@ -54,7 +54,7 @@
  "description": "列出数 GB SQL 转储中的表，并把需要的那个保存为能单独恢复的文件，无需把转储载入内存。免费，支持 Windows、Linux 和 macOS。",
  "inLanguage": "zh",
  "url": "https://erkinbek.github.io/bigtext/zh/guides/extract-table-from-mysqldump/",
- "dateModified": "2026-12-07",
+ "dateModified": "2026-12-08",
  "author": {
   "@type": "Person",
   "name": "Erkin Pardayev",
@@ -92,7 +92,7 @@
     <h2>操作步骤</h2>
     <ol class="steps"><li><h3>打开转储</h3><p>通过“文件 → 打开”或把 .sql 文件拖到窗口上打开。.sql.gz 转储也可以直接打开。</p></li><li><h3>列出所有表</h3><p>“文件 → SQL 转储中的表…”只读取一遍转储，速度约每秒 1 GB，并列出所有表及其行数和大小，可按转储顺序或从大到小排列。要在数百个表中找到某个表，在筛选框中输入名称的一部分即可。</p></li><li><h3>查看表</h3><p>单击一个表即可跳到它的 CREATE TABLE 语句，查看其列。</p></li><li><h3>保存为文件</h3><p>右键单击该表，选择“将此表另存为…”。文件中包含该表的 DROP 和 CREATE 语句、数据行、键、索引和触发器，以及转储开头和结尾的设置，因此可以单独恢复：<code>mysql shop &lt; orders.sql</code>。</p></li></ol>
     <h2>小贴士</h2>
-    <ul class="tips"><li>多个表：在列表中勾选它们，然后点击“将勾选的表保存为一个文件…”。“在新标签页中打开此表”可以不保存就查看一个表。</li><li>“按表拆分为多个文件…”为每个表写一个文件，另有一个文件存放表之前的内容，一个存放之后的视图、例程和外键。按文件名顺序执行即可恢复整个转储：<code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>。</li><li>纯文本格式的 pg_dump 文件和 SQLite 的 <code>.dump</code> 文件用法相同。在脚本中：<code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>。</li></ul>
+    <ul class="tips"><li>多个表：在列表中勾选它们，然后点击“将勾选的表保存为一个文件…”。“在新标签页中打开此表”可以不保存就查看一个表。</li><li>“按表拆分为多个文件…”为每个表写一个文件，另有一个文件存放表之前的内容，一个存放之后的视图、例程和外键。按文件名顺序执行即可恢复整个转储：<code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>。</li><li>纯文本格式的 pg_dump 文件和 SQLite 的 <code>.dump</code> 文件用法相同。在脚本中：<code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>。</li><li>要查看表中的数据，右键单击该表并选择“显示其行”。“将其行另存为 CSV…”（或另存为 JSON Lines…）只写出数据行和列名，便于电子表格或脚本使用：<code>bigtext-cli sqldump shop.sql rows orders -o orders.csv</code>。</li></ul>
     <p class="cta"><a class="btn primary" href="../../../zh/#download">免费下载 BigText</a></p>
     <h2>更多指南</h2>
     <ul class="more"><li><a href="../open-csv-larger-than-excel/">打开超过 Excel 1,048,576 行上限的 CSV 文件</a></li><li><a href="../open-large-log-file/">打开 10 GB 的日志文件而不卡顿</a></li></ul>
@@ -101,7 +101,7 @@
 <footer class="foot">
   <div class="wrap">
     <p>作者 <strong>Erkin Pardayev</strong> · <a href="https://github.com/Erkinbek">GitHub</a> · <a href="https://t.me/ErkinPardayev">Telegram</a> · <a href="mailto:erkin.pardayev@gmail.com">E-mail</a></p>
-    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">MIT 许可证</a> · <a href="../../../zh/#privacy">隐私</a> · v0.21.0</p>
+    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">MIT 许可证</a> · <a href="../../../zh/#privacy">隐私</a> · v0.22.0</p>
     <p class="langs-foot"><a href="../../../guides/extract-table-from-mysqldump/" hreflang="en" lang="en">English</a> · <a href="../../../ru/guides/extract-table-from-mysqldump/" hreflang="ru" lang="ru">Русский</a> · <a href="../../../uz/guides/extract-table-from-mysqldump/" hreflang="uz" lang="uz">O'zbekcha</a> · <a href="../../../zh/guides/extract-table-from-mysqldump/" hreflang="zh" lang="zh">简体中文</a> · <a href="../../../es/guides/extract-table-from-mysqldump/" hreflang="es" lang="es">Español</a> · <a href="../../../pt/guides/extract-table-from-mysqldump/" hreflang="pt" lang="pt">Português</a> · <a href="../../../de/guides/extract-table-from-mysqldump/" hreflang="de" lang="de">Deutsch</a> · <a href="../../../tr/guides/extract-table-from-mysqldump/" hreflang="tr" lang="tr">Türkçe</a></p>
   </div>
 </footer>

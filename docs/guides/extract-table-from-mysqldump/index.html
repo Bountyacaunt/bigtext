@@ -54,7 +54,7 @@
  "description": "List the tables of a multi-gigabyte SQL dump and save the one you need as a file that restores on its own, without loading the dump into memory. Free, for Windows, Linux and macOS.",
  "inLanguage": "en",
  "url": "https://erkinbek.github.io/bigtext/guides/extract-table-from-mysqldump/",
- "dateModified": "2026-12-07",
+ "dateModified": "2026-12-08",
  "author": {
   "@type": "Person",
   "name": "Erkin Pardayev",
@@ -92,7 +92,7 @@
     <h2>Step by step</h2>
     <ol class="steps"><li><h3>Open the dump</h3><p>Open the .sql file with File → Open or by dragging it onto the window. A .sql.gz dump opens directly too.</p></li><li><h3>List the tables</h3><p>File → SQL dump tables… reads the dump once, about a gigabyte a second, and lists its tables with their rows and sizes, in the dump&#x27;s order or largest first. Type part of a name in the filter to find a table among hundreds.</p></li><li><h3>Check the table</h3><p>Click a table to go to its CREATE TABLE statement and see its columns.</p></li><li><h3>Save it to a file</h3><p>Right-click the table and choose Save this table as… The file gets the table&#x27;s DROP and CREATE statements, its rows, keys, indexes and triggers, and the dump&#x27;s opening and closing settings, so it restores on its own: <code>mysql shop &lt; orders.sql</code>.</p></li></ol>
     <h2>Good to know</h2>
-    <ul class="tips"><li>Several tables: check them in the list and press Save the checked tables as one file… To look at a table without saving it, use Open this table in a new tab.</li><li>Split into a file per table… writes a file for each table, one for what comes before the tables and one for the views, routines and foreign keys after them. In the order of their names they restore the whole dump: <code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>.</li><li>pg_dump files in plain format and SQLite <code>.dump</code> files work the same way. In scripts: <code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>.</li></ul>
+    <ul class="tips"><li>Several tables: check them in the list and press Save the checked tables as one file… To look at a table without saving it, use Open this table in a new tab.</li><li>Split into a file per table… writes a file for each table, one for what comes before the tables and one for the views, routines and foreign keys after them. In the order of their names they restore the whole dump: <code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>.</li><li>pg_dump files in plain format and SQLite <code>.dump</code> files work the same way. In scripts: <code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>.</li><li>To see a table&#x27;s data, right-click it and choose Show its rows. Save its rows as CSV… (or as JSON Lines…) writes only the rows, with the column names, for a spreadsheet or a script: <code>bigtext-cli sqldump shop.sql rows orders -o orders.csv</code>.</li></ul>
     <p class="cta"><a class="btn primary" href="../../#download">Download BigText free</a></p>
     <h2>More guides</h2>
     <ul class="more"><li><a href="../open-csv-larger-than-excel/">Open a CSV file bigger than Excel&#x27;s 1,048,576 rows</a></li><li><a href="../open-large-log-file/">Open a 10 GB log file without freezing</a></li></ul>
@@ -101,7 +101,7 @@
 <footer class="foot">
   <div class="wrap">
     <p>Made by <strong>Erkin Pardayev</strong> · <a href="https://github.com/Erkinbek">GitHub</a> · <a href="https://t.me/ErkinPardayev">Telegram</a> · <a href="mailto:erkin.pardayev@gmail.com">E-mail</a></p>
-    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">MIT license</a> · <a href="../../#privacy">Privacy</a> · v0.21.0</p>
+    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">MIT license</a> · <a href="../../#privacy">Privacy</a> · v0.22.0</p>
     <p class="langs-foot"><a href="../../guides/extract-table-from-mysqldump/" hreflang="en" lang="en">English</a> · <a href="../../ru/guides/extract-table-from-mysqldump/" hreflang="ru" lang="ru">Русский</a> · <a href="../../uz/guides/extract-table-from-mysqldump/" hreflang="uz" lang="uz">O'zbekcha</a> · <a href="../../zh/guides/extract-table-from-mysqldump/" hreflang="zh" lang="zh">简体中文</a> · <a href="../../es/guides/extract-table-from-mysqldump/" hreflang="es" lang="es">Español</a> · <a href="../../pt/guides/extract-table-from-mysqldump/" hreflang="pt" lang="pt">Português</a> · <a href="../../de/guides/extract-table-from-mysqldump/" hreflang="de" lang="de">Deutsch</a> · <a href="../../tr/guides/extract-table-from-mysqldump/" hreflang="tr" lang="tr">Türkçe</a></p>
   </div>
 </footer>

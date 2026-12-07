@@ -46,9 +46,9 @@ T = {
         ("防崩溃保存", "保存时先写入临时文件并刷入磁盘，再原子地替换原文件。崩溃或断电都不会留下写了一半的文件。"
          "可选 .bak 备份。"),
         ("编码与十六进制视图", "自动识别 UTF-8、UTF-16 LE/BE、Windows-1251、Windows-1252 和 ISO-8859-1；LF、CRLF 和 CR "
-         "换行符可保留或转换。二进制文件以十六进制视图打开。"),
+         "换行符可保留或转换。二进制文件以十六进制视图打开。文件 → 以十六进制视图打开… 可直接以该视图打开任意文件；可选中字节并复制为十六进制。"),
         ("日志工具", "跟踪模式（类似 tail -f）用于不断增长的日志，支持日志、JSON、XML、CSV、SQL 和 INI 的语法高亮，"
-         "还有书签和同一文件的拆分视图。"),
+         "还有书签和同一文件的拆分视图。书签可附带注释，编辑 → 书签… 会列出它们并保存为 Markdown。"),
         ("比较超大文件", "以流式方式逐行比较两个数 GB 的文件：1 GB 对 1 GB 仅需 0.6 秒，内存约 2 MB。"
          "点击某处差异即可跳转。"),
         ("筛选与高亮", "只显示匹配的行或只显示不匹配的行，就像对整个文件运行 grep，并可保存到新文件。用不同颜色标出 "
@@ -63,7 +63,7 @@ T = {
         ("随你所好", "命令面板（Ctrl+Shift+P）、可自定义的快捷键、任意等宽字体，以及英语、俄语、乌兹别克语、中文、"
          "西班牙语、葡萄牙语、德语或土耳其语界面。"),
         ("日志分析", "带 ERROR、WARN、INFO 和 DEBUG 筛选的级别栏，F8 跳到下一个错误，时间直方图、日志字段、消息模式、"
-         "高频值、时间空档，以及每个匹配周围或带有相同请求 ID 的行。"),
+         "高频值、时间空档，以及每个匹配周围或带有相同请求 ID 的行。搜索 → 比较日志（之前 / 之后）… 将两个日志或同一日志的两个时间段并排比较：新出现和消失的消息模式、错误率和请求耗时。"),
         ("按时间并排查看日志", "把多个日志按时间戳合并为一个带颜色的视图，或对齐已打开的日志并按时间同步滚动，"
          "时钟偏差可调。跟踪模式能挺过日志轮转。"),
         ("JSON 与 XML", "结构面板、状态栏中显示光标处的 JSON 路径、折叠、以表格查看 JSON Lines、能指出错误位置的"
@@ -83,10 +83,10 @@ T = {
          "Ctrl+R 列出文件中的函数和类，Ctrl+/ 注释行，括号自动闭合。只给屏幕上的行着色，所以超大文件依旧飞快。"),
         ("服务器上的日志", "用你的密钥通过 SSH 打开 user@server:/var/log/app.log，或打开 https:// 和公开的 s3:// 文件，无需下载："
          "只传输屏幕上的部分，通过 SSH 时搜索在服务器上运行。也可以像 tail -F 一样跟踪日志的最后几 MB。"),
-        ("Web 服务器日志", "nginx 和 Apache 访问日志、AWS 负载均衡器和 IIS 日志以及 syslog 都能以表格打开，每个字段一列。Web 日志报告一次遍历即可给出热门 URL、每分钟的 5xx 错误和最慢的请求：1 GB 日志不到 2 秒。"),
+        ("Web 服务器日志", "nginx 和 Apache 访问日志、AWS 负载均衡器和 IIS 日志以及 syslog 都能以表格打开，每个字段一列。Web 日志报告一次遍历即可给出热门 URL、每分钟的 5xx 错误和最慢的请求：1 GB 日志不到 2 秒。自定义格式的日志也能这样打开：在 文件 → 日志格式… 中填写每列一个命名分组的正则表达式。"),
         ("容器和服务日志", "从列表中选择 Docker 或 Podman 容器、Kubernetes Pod 或 systemd 服务，可以在本机，也可以通过 SSH 在服务器上，然后打开它的日志：最后若干行或最近若干分钟，并随增长持续跟踪。Pod 会显示重启次数，还能打开它上次重启前的运行日志，崩溃的错误就在那里。"),
-        ("新行提醒", "为正在跟踪的日志设置几个模式，例如 ERROR 或正则表达式：每一条匹配的新行都会在标签页上计数，并以系统通知和提示音告知，最多每十秒一次。在 Windows 上点击通知即可跳到该行。"),
-        ("SQL 转储中的表", "列出 mysqldump、pg_dump 或 SQLite 转储中的表及其行数和大小：1 GB 的转储约一秒列完。可以把一个表保存为能单独恢复的文件，或把转储按表拆分为多个文件，按文件名顺序执行即可恢复整个数据库。"),
+        ("新行提醒", "为正在跟踪的日志设置几个模式，例如 ERROR 或正则表达式：每一条匹配的新行都会在标签页上计数，并以系统通知和提示音告知，最多每十秒一次。在 Windows 上点击通知即可跳到该行。智能提醒会在 M 分钟内错误超过 N 条、出现日志中从未有过的消息模式或请求过慢时提醒，并可静音。"),
+        ("SQL 转储中的表", "列出 mysqldump、pg_dump 或 SQLite 转储中的表及其行数和大小：1 GB 的转储约一秒列完。可以把一个表保存为能单独恢复的文件，或把转储按表拆分为多个文件，按文件名顺序执行即可恢复整个数据库。表的行可以预览、作为表格打开，或保存为 CSV 或 JSON Lines。"),
         ("安全分享", "“文件 → 安全分享…”会在你把选中内容或整个文件粘贴到 issue 之前，隐藏其中的令牌（包括前面没有名称的 GitHub、AWS、Slack、Stripe 和 Google 密钥）、密码、API 密钥、Cookie、URL 中的密钥和电子邮件地址（按需也可隐藏 IP 地址或你自己的模式）。每个值都会变成 <email-3f9a2c> 这样的标签，预览会准确显示将要写入的内容。这些规则能找出常见的密钥，但不是全部，所以分享前请先检查。bigtext-cli redact 在脚本中做同样的事。"),
         ("一个查询，适用于各种日志", "把搜索栏切换到 {} 模式，筛选视图就只保留符合查询的行，例如 nginx 日志中的 .status >= 500 and .method = POST。字段查询可读取 JSON Lines、logfmt 以及 Web 服务器和 syslog 日志的各列，支持 or、not、括号、in (a, b) 以及 .time >= 10:00 这样的时间。bigtext-cli query 在脚本中做同样的事。"),
         ("询问 BigText（可选的 AI）", "按 Ctrl+K，用自己的话提问，比如“找出所有错误”或“超时是从什么时候开始的？”。AI 从不读取文件：它把请求变成 BigText 自己的步骤（级别筛选、用它写的正则表达式“查找全部”、字段查询、时间直方图、表格条件），这些步骤在你的电脑上运行，模型只拿回计数和几行内容，所以 50 GB 的文件和小文件花费一样少。回答会链接到它提到的行，对文件的修改要等你点“应用”才会执行。搜索栏里的 AI 按钮能根据描述或示例行写出匹配模式。在你选择提供商之前一直关闭：可以是云端 API（Anthropic、OpenAI、Gemini、Mistral、DeepSeek、OpenRouter 等），也可以是通过 Ollama、LM Studio 或 llama.cpp 在你自己电脑上运行的模型。bigtext-cli ask 在脚本中做同样的事。"),
@@ -126,8 +126,8 @@ T = {
         ("Windows 10 / 11", "安装版带“打开方式”和资源管理器右键菜单，另有便携版。程序未签名：如果 SmartScreen 弹出提示，"
          "请选择“更多信息”→“仍要运行”。",
          [("安装程序 (.exe)", "bigtext-setup-windows-x64.exe"), ("便携版 (.zip)", "bigtext-windows-x64.zip")]),
-        ("Linux x64", "可在大多数发行版上运行的 AppImage、适用于 Debian 和 Ubuntu 的 .deb 包，或便携的 .tar.gz。",
-         [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
+        ("Linux x64", "可在大多数发行版上运行的 AppImage、适用于 Debian 和 Ubuntu 的 .deb 包、适用于 Fedora、RHEL 10 和 openSUSE Tumbleweed 的 .rpm 包，或便携的 .tar.gz。",
+         [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".rpm", "bigtext-linux-x64.rpm"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
         ("macOS", "适用于 Apple Silicon 和 Intel 的 BigText.app。应用未经 Apple 公证：首次启动时请打开“系统设置 → "
          "隐私与安全性”，点击“仍要打开”（或运行 xattr -dr com.apple.quarantine /Applications/BigText.app）。",
          [("Apple Silicon", "bigtext-macos-arm64.app.zip"), ("Intel", "bigtext-macos-x64.app.zip")]),
@@ -275,6 +275,7 @@ GUIDES = [
             "shop < \"$f\"; done}}。",
             "纯文本格式的 pg_dump 文件和 SQLite 的 {{.dump}} 文件用法相同。在脚本中：{{bigtext-cli sqldump shop.sql extract orders -o "
             "orders.sql}}。",
+            "要查看表中的数据，右键单击该表并选择“显示其行”。“将其行另存为 CSV…”（或另存为 JSON Lines…）只写出数据行和列名，便于电子表格或脚本使用：{{bigtext-cli sqldump shop.sql rows orders -o orders.csv}}。",
         ],
     },
 ]

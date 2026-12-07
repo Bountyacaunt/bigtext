@@ -52,9 +52,9 @@ T = {
          "Auf Wunsch mit .bak-Sicherungen."),
         ("Kodierungen und Hex-Ansicht", "UTF-8, UTF-16 LE/BE, Windows-1251, Windows-1252 und ISO-8859-1 werden "
          "automatisch erkannt; LF-, CRLF- und CR-Zeilenenden bleiben erhalten oder werden umgewandelt. Binärdateien "
-         "öffnen sich in einer Hex-Ansicht."),
+         "öffnen sich in einer Hex-Ansicht. Datei → In der Hex-Ansicht öffnen… öffnet jede Datei darin; Bytes lassen sich markieren und als Hex kopieren."),
         ("Werkzeuge für Logs", "Verfolgen-Modus (wie tail -f) für wachsende Logs, Syntaxhervorhebung für Logs, JSON, "
-         "XML, CSV, SQL und INI, Lesezeichen und eine geteilte Ansicht einer Datei."),
+         "XML, CSV, SQL und INI, Lesezeichen und eine geteilte Ansicht einer Datei. Lesezeichen können eine Notiz tragen, und Bearbeiten → Lesezeichen… listet sie auf und speichert sie als Markdown."),
         ("Riesige Dateien vergleichen", "Ein streamender Zeilenvergleich zweier Dateien mit mehreren Gigabyte: 1 GB "
          "gegen 1 GB in 0,6 s mit etwa 2 MB Speicher. Ein Klick auf einen Unterschied springt dorthin."),
         ("Filtern und hervorheben", "Nur die passenden Zeilen zeigen oder nur die nicht passenden, wie grep über die "
@@ -73,7 +73,7 @@ T = {
          "Deutsch oder Türkisch."),
         ("Log-Analyse", "Eine Level-Leiste mit Filtern für ERROR, WARN, INFO und DEBUG und F8 zum nächsten Fehler, ein "
          "Zeit-Histogramm, Log-Felder, Nachrichtenmuster, häufigste Werte, Zeitlücken und die Zeilen um jeden Treffer "
-         "oder mit derselben Request-ID."),
+         "oder mit derselben Request-ID. Suchen → Logs vergleichen (vorher / nachher)… stellt zwei Logs oder zwei Zeiträume eines Logs nebeneinander: neue und verschwundene Nachrichtenmuster, Fehlerquoten und Antwortzeiten."),
         ("Logs zeitlich nebeneinander", "Mehrere Logs nach Zeitstempel zu einer farbigen Ansicht zusammenführen oder "
          "die offenen Logs ausrichten und gemeinsam nach Zeit scrollen, mit einstellbarer Uhrabweichung. Das Verfolgen "
          "übersteht die Log-Rotation."),
@@ -103,10 +103,10 @@ T = {
         ("Logs auf Servern", "user@server:/var/log/app.log über SSH mit Ihren Schlüsseln öffnen, oder eine Datei unter https:// oder "
          "öffentlichem s3://, ohne sie herunterzuladen: Nur das Angezeigte wird übertragen, und über SSH laufen Suchen "
          "auf dem Server. Oder die letzten Megabytes eines Logs wie tail -F verfolgen."),
-        ("Webserver-Logs", "Zugriffslogs von nginx und Apache, Logs von AWS Load Balancern und IIS sowie syslog öffnen sich als Tabelle mit einer Spalte je Feld. Der Web-Log-Bericht liefert in einem Durchgang die Top-URLs, die 5xx-Fehler pro Minute und die langsamsten Anfragen: ein 1-GB-Log in unter 2 Sekunden."),
+        ("Webserver-Logs", "Zugriffslogs von nginx und Apache, Logs von AWS Load Balancern und IIS sowie syslog öffnen sich als Tabelle mit einer Spalte je Feld. Der Web-Log-Bericht liefert in einem Durchgang die Top-URLs, die 5xx-Fehler pro Minute und die langsamsten Anfragen: ein 1-GB-Log in unter 2 Sekunden. Ein Log in einem eigenen Format öffnet sich genauso: Datei → Log-Formate… nimmt einen regulären Ausdruck mit einer benannten Gruppe je Spalte."),
         ("Container- und Dienst-Logs", "Einen Docker- oder Podman-Container, einen Kubernetes-Pod oder einen systemd-Dienst aus einer Liste wählen, auf diesem Rechner oder auf einem Server über SSH, und sein Log öffnen: die letzten Zeilen oder Minuten, mitverfolgt, während es wächst. Die Neustarts eines Pods werden angezeigt, und auch sein Lauf vor dem letzten Neustart lässt sich öffnen, wo der Fehler eines Absturzes steht."),
-        ("Benachrichtigung bei neuen Zeilen", "Einem verfolgten Log einige Muster geben, etwa ERROR oder einen regulären Ausdruck: Jede neue passende Zeile wird am Tab gezählt und mit einer Systembenachrichtigung und einem Ton gemeldet, höchstens einmal alle zehn Sekunden. Unter Windows führt ein Klick auf die Benachrichtigung zur Zeile."),
-        ("Tabellen des SQL-Dumps", "Die Tabellen eines mysqldump-, pg_dump- oder SQLite-Dumps mit ihren Zeilen und Größen: Ein 1-GB-Dump ist in etwa einer Sekunde aufgelistet. Eine Tabelle als Datei speichern, die sich für sich wiederherstellen lässt, oder den Dump in eine Datei je Tabelle aufteilen; in der Reihenfolge ihrer Namen stellen die Dateien die ganze Datenbank wieder her."),
+        ("Benachrichtigung bei neuen Zeilen", "Einem verfolgten Log einige Muster geben, etwa ERROR oder einen regulären Ausdruck: Jede neue passende Zeile wird am Tab gezählt und mit einer Systembenachrichtigung und einem Ton gemeldet, höchstens einmal alle zehn Sekunden. Unter Windows führt ein Klick auf die Benachrichtigung zur Zeile. Intelligente Benachrichtigungen melden mehr als N Fehler in M Minuten, ein Nachrichtenmuster, das das Log noch nicht hatte, oder eine langsame Anfrage und lassen sich stummschalten."),
+        ("Tabellen des SQL-Dumps", "Die Tabellen eines mysqldump-, pg_dump- oder SQLite-Dumps mit ihren Zeilen und Größen: Ein 1-GB-Dump ist in etwa einer Sekunde aufgelistet. Eine Tabelle als Datei speichern, die sich für sich wiederherstellen lässt, oder den Dump in eine Datei je Tabelle aufteilen; in der Reihenfolge ihrer Namen stellen die Dateien die ganze Datenbank wieder her. Die Zeilen einer Tabelle lassen sich ansehen, als Tabelle öffnen oder als CSV oder JSON Lines speichern."),
         ("Sicher teilen", "Datei → Sicher teilen… verbirgt Token (Schlüssel von GitHub, AWS, Slack, Stripe und Google auch ohne Namen davor), Passwörter, API-Schlüssel, Cookies, Geheimnisse in URLs und E-Mail-Adressen (auf Wunsch auch IP-Adressen oder eigene Muster) in einer Auswahl oder der ganzen Datei, bevor Sie sie in ein Issue einfügen. Jeder Wert wird zu einer Marke wie <email-3f9a2c>, und eine Vorschau zeigt genau, was geschrieben wird. Die Regeln finden verbreitete Geheimnisse, nicht jedes, also prüfen Sie vor dem Teilen. bigtext-cli redact macht dasselbe in Skripten."),
         ("Eine Abfrage für jedes Log", "Schalten Sie die Suchleiste auf {}, und die Filteransicht behält nur die Zeilen, die zu einer Abfrage passen, etwa .status >= 500 and .method = POST in einem nginx-Log. Feldabfragen lesen JSON Lines, logfmt und die Spalten von Webserver- und Syslog-Logs, mit or, not, Klammern, in (a, b) und Zeiten wie .time >= 10:00. bigtext-cli query macht dasselbe in Skripten."),
         ("BigText fragen (optionale KI)", "Drücken Sie Strg+K und fragen Sie in eigenen Worten, etwa „finde alle Fehler“ oder „wann haben die Timeouts angefangen?“. Die KI liest die Datei nie: Sie macht aus der Anfrage BigTexts eigene Schritte (den Level-Filter, „Alle suchen“ mit einem regulären Ausdruck, den sie schreibt, Feldabfragen, das Zeithistogramm, Tabellenbedingungen), die auf Ihrem Rechner laufen, und bekommt nur Zahlen und ein paar Zeilen zurück, sodass eine 50-GB-Datei nicht mehr kostet als eine kleine. Antworten verlinken ihre Zeilen, und eine Änderung an der Datei wartet auf Ihr „Anwenden“. Die AI-Schaltfläche in der Suchleiste schreibt ein Muster aus einer Beschreibung oder aus Beispielzeilen. Aus, bis Sie einen Anbieter wählen: eine Cloud-API (Anthropic, OpenAI, Gemini, Mistral, DeepSeek, OpenRouter und andere) oder ein Modell auf Ihrem eigenen Rechner mit Ollama, LM Studio oder llama.cpp. bigtext-cli ask macht dasselbe in Skripten."),
@@ -150,9 +150,9 @@ T = {
         ("Windows 10 / 11", "Installer mit „Öffnen mit“ und Kontextmenü im Explorer oder eine portable Version. Die "
          "Programme sind nicht signiert: Wenn SmartScreen fragt, wählen Sie „Weitere Informationen“ → „Trotzdem ausführen“.",
          [("Installer (.exe)", "bigtext-setup-windows-x64.exe"), ("Portabel (.zip)", "bigtext-windows-x64.zip")]),
-        ("Linux x64", "Ein AppImage, das auf den meisten Distributionen läuft, ein .deb-Paket für Debian und Ubuntu "
-         "oder ein portables .tar.gz.",
-         [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
+        ("Linux x64", "Ein AppImage, das auf den meisten Distributionen läuft, ein .deb-Paket für Debian und Ubuntu, "
+         "ein .rpm-Paket für Fedora, RHEL 10 und openSUSE Tumbleweed oder ein portables .tar.gz.",
+         [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".rpm", "bigtext-linux-x64.rpm"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
         ("macOS", "BigText.app für Apple Silicon und Intel. Die App ist nicht von Apple notarisiert: beim ersten Start "
          "Systemeinstellungen → Datenschutz & Sicherheit öffnen und auf „Dennoch öffnen“ klicken (oder xattr -dr com.apple.quarantine /Applications/BigText.app ausführen).",
          [("Apple Silicon", "bigtext-macos-arm64.app.zip"), ("Intel", "bigtext-macos-x64.app.zip")]),
@@ -339,6 +339,7 @@ GUIDES = [
             "Namen stellen sie den ganzen Dump wieder her: {{for f in shop.*.sql; do mysql shop < \"$f\"; done}}.",
             "pg_dump-Dateien im Textformat und {{.dump}}-Dateien von SQLite funktionieren genauso. In Skripten: "
             "{{bigtext-cli sqldump shop.sql extract orders -o orders.sql}}.",
+            "Um die Daten einer Tabelle zu sehen, klicken Sie sie mit der rechten Maustaste an und wählen „Ihre Zeilen zeigen“. „Ihre Zeilen als CSV speichern…“ (oder als JSON Lines…) schreibt nur die Zeilen mit den Spaltennamen, für eine Tabellenkalkulation oder ein Skript: {{bigtext-cli sqldump shop.sql rows orders -o orders.csv}}.",
         ],
     },
 ]

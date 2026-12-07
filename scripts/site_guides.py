@@ -138,6 +138,7 @@ GUIDES = {
                 "restore the whole dump: {{for f in shop.*.sql; do mysql shop < \"$f\"; done}}.",
                 "pg_dump files in plain format and SQLite {{.dump}} files work the same way. In scripts: "
                 "{{bigtext-cli sqldump shop.sql extract orders -o orders.sql}}.",
+                "To see a table's data, right-click it and choose Show its rows. Save its rows as CSV… (or as JSON Lines…) writes only the rows, with the column names, for a spreadsheet or a script: {{bigtext-cli sqldump shop.sql rows orders -o orders.csv}}.",
             ],
         },
     ],
@@ -248,6 +249,7 @@ GUIDES = {
                 "восстанавливают весь дамп: {{for f in shop.*.sql; do mysql shop < \"$f\"; done}}.",
                 "Так же работают дампы pg_dump в текстовом формате и файлы {{.dump}} из SQLite. В скриптах: "
                 "{{bigtext-cli sqldump shop.sql extract orders -o orders.sql}}.",
+                "Чтобы увидеть данные таблицы, щёлкните её правой кнопкой и выберите «Показать её строки». «Сохранить её строки как CSV…» (или как JSON Lines…) записывает только строки с именами столбцов — для электронной таблицы или скрипта: {{bigtext-cli sqldump shop.sql rows orders -o orders.csv}}.",
             ],
         },
     ],
@@ -364,6 +366,7 @@ GUIDES = {
                 "done}}.",
                 "Matn formatidagi pg_dump va SQLite'ning {{.dump}} fayllari ham xuddi shunday ishlaydi. "
                 "Skriptlarda: {{bigtext-cli sqldump shop.sql extract orders -o orders.sql}}.",
+                "Jadval ma'lumotlarini ko'rish uchun uni o'ng tugma bilan bosib, «Qatorlarini ko'rsatish» ni tanlang. «Qatorlarini CSV sifatida saqlash…» (yoki JSON Lines sifatida…) faqat qatorlarni ustun nomlari bilan yozadi — elektron jadval yoki skript uchun: {{bigtext-cli sqldump shop.sql rows orders -o orders.csv}}.",
             ],
         },
     ],

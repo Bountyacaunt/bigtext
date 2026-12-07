@@ -54,7 +54,7 @@
  "description": "Birkaç gigabaytlık bir SQL dökümünün tablolarını listeleyin ve ihtiyacınız olanı, dökümü belleğe yüklemeden, kendi başına geri yüklenen bir dosyaya kaydedin. Ücretsiz, Windows, Linux ve macOS için.",
  "inLanguage": "tr",
  "url": "https://erkinbek.github.io/bigtext/tr/guides/extract-table-from-mysqldump/",
- "dateModified": "2026-12-07",
+ "dateModified": "2026-12-08",
  "author": {
   "@type": "Person",
   "name": "Erkin Pardayev",
@@ -92,7 +92,7 @@
     <h2>Adım adım</h2>
     <ol class="steps"><li><h3>Dökümü açın</h3><p>.sql dosyasını Dosya → Aç ile ya da pencereye sürükleyerek açın. .sql.gz dökümü de doğrudan açılır.</p></li><li><h3>Tabloları listeleyin</h3><p>“Dosya → SQL dökümü tabloları…” dökümü bir kez, saniyede yaklaşık bir gigabayt hızla okur ve tablolarını satır sayıları ve boyutlarıyla listeler: döküm sırasıyla ya da önce en büyükler. Yüzlerce tablo arasında birini bulmak için filtreye adının bir kısmını yazın.</p></li><li><h3>Tabloyu kontrol edin</h3><p>Bir tabloya tıklayınca CREATE TABLE ifadesine gidip sütunlarını görürsünüz.</p></li><li><h3>Bir dosyaya kaydedin</h3><p>Tabloya sağ tıklayıp “Bu tabloyu farklı kaydet…” seçeneğini seçin. Dosyaya tablonun DROP ve CREATE ifadeleri, satırları, anahtarları, dizinleri ve tetikleyicileri ile dökümün başındaki ve sonundaki ayarlar yazılır; bu yüzden kendi başına geri yüklenir: <code>mysql shop &lt; orders.sql</code>.</p></li></ol>
     <h2>Bilmekte fayda var</h2>
-    <ul class="tips"><li>Birkaç tablo: listede işaretleyip “İşaretli tabloları tek dosya olarak kaydet…” düğmesine basın. “Bu tabloyu yeni sekmede aç” bir tabloyu kaydetmeden gösterir.</li><li>“Her tablo için bir dosyaya böl…” her tablo için bir dosya, tablolardan öncekiler için bir dosya ve sonraki görünümler, yordamlar ve yabancı anahtarlar için bir dosya yazar. Adlarının sırasıyla tüm dökümü geri yüklerler: <code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>.</li><li>Metin biçimindeki pg_dump dosyaları ve SQLite <code>.dump</code> dosyaları da aynı şekilde çalışır. Betiklerde: <code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>.</li></ul>
+    <ul class="tips"><li>Birkaç tablo: listede işaretleyip “İşaretli tabloları tek dosya olarak kaydet…” düğmesine basın. “Bu tabloyu yeni sekmede aç” bir tabloyu kaydetmeden gösterir.</li><li>“Her tablo için bir dosyaya böl…” her tablo için bir dosya, tablolardan öncekiler için bir dosya ve sonraki görünümler, yordamlar ve yabancı anahtarlar için bir dosya yazar. Adlarının sırasıyla tüm dökümü geri yüklerler: <code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>.</li><li>Metin biçimindeki pg_dump dosyaları ve SQLite <code>.dump</code> dosyaları da aynı şekilde çalışır. Betiklerde: <code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>.</li><li>Bir tablonun verilerini görmek için ona sağ tıklayıp “Satırlarını göster”i seçin. “Satırlarını CSV olarak kaydet…” (ya da JSON Lines olarak…) yalnızca satırları sütun adlarıyla yazar; bir elektronik tablo ya da betik için: <code>bigtext-cli sqldump shop.sql rows orders -o orders.csv</code>.</li></ul>
     <p class="cta"><a class="btn primary" href="../../../tr/#download">BigText&#x27;i ücretsiz indirin</a></p>
     <h2>Diğer rehberler</h2>
     <ul class="more"><li><a href="../open-csv-larger-than-excel/">Excel&#x27;in 1.048.576 satırından büyük bir CSV dosyasını açma</a></li><li><a href="../open-large-log-file/">10 GB&#x27;lık bir log dosyasını donmadan açma</a></li></ul>
@@ -101,7 +101,7 @@
 <footer class="foot">
   <div class="wrap">
     <p>Geliştiren: <strong>Erkin Pardayev</strong> · <a href="https://github.com/Erkinbek">GitHub</a> · <a href="https://t.me/ErkinPardayev">Telegram</a> · <a href="mailto:erkin.pardayev@gmail.com">E-mail</a></p>
-    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">MIT lisansı</a> · <a href="../../../tr/#privacy">Gizlilik</a> · v0.21.0</p>
+    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">MIT lisansı</a> · <a href="../../../tr/#privacy">Gizlilik</a> · v0.22.0</p>
     <p class="langs-foot"><a href="../../../guides/extract-table-from-mysqldump/" hreflang="en" lang="en">English</a> · <a href="../../../ru/guides/extract-table-from-mysqldump/" hreflang="ru" lang="ru">Русский</a> · <a href="../../../uz/guides/extract-table-from-mysqldump/" hreflang="uz" lang="uz">O'zbekcha</a> · <a href="../../../zh/guides/extract-table-from-mysqldump/" hreflang="zh" lang="zh">简体中文</a> · <a href="../../../es/guides/extract-table-from-mysqldump/" hreflang="es" lang="es">Español</a> · <a href="../../../pt/guides/extract-table-from-mysqldump/" hreflang="pt" lang="pt">Português</a> · <a href="../../../de/guides/extract-table-from-mysqldump/" hreflang="de" lang="de">Deutsch</a> · <a href="../../../tr/guides/extract-table-from-mysqldump/" hreflang="tr" lang="tr">Türkçe</a></p>
   </div>
 </footer>

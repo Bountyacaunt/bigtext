@@ -54,7 +54,7 @@
  "description": "Bir necha gigabaytli SQL dampdagi jadvallar ro'yxatini oling va keraklisini o'zi alohida tiklanadigan faylga saqlang, dampni xotiraga yuklamasdan. Bepul, Windows, Linux va macOS uchun.",
  "inLanguage": "uz",
  "url": "https://erkinbek.github.io/bigtext/uz/guides/extract-table-from-mysqldump/",
- "dateModified": "2026-12-07",
+ "dateModified": "2026-12-08",
  "author": {
   "@type": "Person",
   "name": "Erkin Pardayev",
@@ -92,7 +92,7 @@
     <h2>Qadamma-qadam</h2>
     <ol class="steps"><li><h3>Dampni oching</h3><p>.sql faylni «Fayl → Ochish» orqali yoki oynaga tortib oching. .sql.gz damp ham to&#x27;g&#x27;ridan-to&#x27;g&#x27;ri ochiladi.</p></li><li><h3>Jadvallar ro&#x27;yxatini oling</h3><p>«Fayl → SQL damp jadvallari…» dampni bir marta, soniyasiga taxminan bir gigabayt tezlikda o&#x27;qiydi va jadvallarini qatorlar soni hamda hajmi bilan ko&#x27;rsatadi: damp tartibida yoki avval eng kattalari. Yuzlab jadval orasidan keraklisini topish uchun filtrga nomining bir qismini yozing.</p></li><li><h3>Jadvalni tekshiring</h3><p>Jadvalni bossangiz, uning CREATE TABLE qatoriga o&#x27;tasiz va ustunlarini ko&#x27;rasiz.</p></li><li><h3>Uni faylga saqlang</h3><p>Jadvalni sichqonchaning o&#x27;ng tugmasi bilan bosing va «Bu jadvalni saqlash…» ni tanlang. Faylga jadvalning DROP va CREATE buyruqlari, qatorlari, kalitlari, indekslari va triggerlari hamda dampning boshidagi va oxiridagi sozlamalar yoziladi, shuning uchun u o&#x27;zi alohida tiklanadi: <code>mysql shop &lt; orders.sql</code>.</p></li></ol>
     <h2>Bilib qo&#x27;ying</h2>
-    <ul class="tips"><li>Bir nechta jadval: ularni ro&#x27;yxatda belgilang va «Belgilangan jadvallarni bitta faylga saqlash…» ni bosing. «Bu jadvalni yangi varaqda ochish» jadvalni saqlamasdan ko&#x27;rsatadi.</li><li>«Har jadvalni alohida faylga bo&#x27;lish…» har bir jadval uchun bitta fayl, jadvallardan oldingi qism uchun bitta va ulardan keyingi view, protsedura va tashqi kalitlar uchun bitta fayl yozadi. Nomlari tartibida ular butun dampni tiklaydi: <code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>.</li><li>Matn formatidagi pg_dump va SQLite&#x27;ning <code>.dump</code> fayllari ham xuddi shunday ishlaydi. Skriptlarda: <code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>.</li></ul>
+    <ul class="tips"><li>Bir nechta jadval: ularni ro&#x27;yxatda belgilang va «Belgilangan jadvallarni bitta faylga saqlash…» ni bosing. «Bu jadvalni yangi varaqda ochish» jadvalni saqlamasdan ko&#x27;rsatadi.</li><li>«Har jadvalni alohida faylga bo&#x27;lish…» har bir jadval uchun bitta fayl, jadvallardan oldingi qism uchun bitta va ulardan keyingi view, protsedura va tashqi kalitlar uchun bitta fayl yozadi. Nomlari tartibida ular butun dampni tiklaydi: <code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>.</li><li>Matn formatidagi pg_dump va SQLite&#x27;ning <code>.dump</code> fayllari ham xuddi shunday ishlaydi. Skriptlarda: <code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>.</li><li>Jadval ma&#x27;lumotlarini ko&#x27;rish uchun uni o&#x27;ng tugma bilan bosib, «Qatorlarini ko&#x27;rsatish» ni tanlang. «Qatorlarini CSV sifatida saqlash…» (yoki JSON Lines sifatida…) faqat qatorlarni ustun nomlari bilan yozadi — elektron jadval yoki skript uchun: <code>bigtext-cli sqldump shop.sql rows orders -o orders.csv</code>.</li></ul>
     <p class="cta"><a class="btn primary" href="../../../uz/#download">BigText&#x27;ni bepul yuklab olish</a></p>
     <h2>Boshqa qo&#x27;llanmalar</h2>
     <ul class="more"><li><a href="../open-csv-larger-than-excel/">Excel&#x27;ning 1 048 576 qatoridan katta CSV faylni ochish</a></li><li><a href="../open-large-log-file/">10 GB log faylni qotmasdan ochish</a></li></ul>
@@ -101,7 +101,7 @@
 <footer class="foot">
   <div class="wrap">
     <p>Muallif: <strong>Erkin Pardayev</strong> · <a href="https://github.com/Erkinbek">GitHub</a> · <a href="https://t.me/ErkinPardayev">Telegram</a> · <a href="mailto:erkin.pardayev@gmail.com">E-mail</a></p>
-    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">MIT litsenziyasi</a> · <a href="../../../uz/#privacy">Maxfiylik</a> · v0.21.0</p>
+    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">MIT litsenziyasi</a> · <a href="../../../uz/#privacy">Maxfiylik</a> · v0.22.0</p>
     <p class="langs-foot"><a href="../../../guides/extract-table-from-mysqldump/" hreflang="en" lang="en">English</a> · <a href="../../../ru/guides/extract-table-from-mysqldump/" hreflang="ru" lang="ru">Русский</a> · <a href="../../../uz/guides/extract-table-from-mysqldump/" hreflang="uz" lang="uz">O'zbekcha</a> · <a href="../../../zh/guides/extract-table-from-mysqldump/" hreflang="zh" lang="zh">简体中文</a> · <a href="../../../es/guides/extract-table-from-mysqldump/" hreflang="es" lang="es">Español</a> · <a href="../../../pt/guides/extract-table-from-mysqldump/" hreflang="pt" lang="pt">Português</a> · <a href="../../../de/guides/extract-table-from-mysqldump/" hreflang="de" lang="de">Deutsch</a> · <a href="../../../tr/guides/extract-table-from-mysqldump/" hreflang="tr" lang="tr">Türkçe</a></p>
   </div>
 </footer>

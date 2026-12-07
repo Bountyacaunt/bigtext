@@ -51,9 +51,9 @@ T = {
          "original de forma atómica. Un fallo o un corte de luz nunca deja un archivo a medias. Copias .bak opcionales."),
         ("Codificaciones y vista hex", "UTF-8, UTF-16 LE/BE, Windows-1251, Windows-1252 e ISO-8859-1 se detectan "
          "automáticamente; los finales de línea LF, CRLF y CR se mantienen o se convierten. Los archivos binarios se "
-         "abren en una vista hexadecimal."),
+         "abren en una vista hexadecimal. Archivo → Abrir en vista hexadecimal… abre cualquier archivo en ella; se pueden seleccionar bytes y copiarlos en hex."),
         ("Herramientas para logs", "Modo seguimiento (como tail -f) para logs que crecen, resaltado de sintaxis para "
-         "logs, JSON, XML, CSV, SQL e INI, marcadores y una vista dividida de un archivo."),
+         "logs, JSON, XML, CSV, SQL e INI, marcadores y una vista dividida de un archivo. Los marcadores pueden llevar una nota, y Edición → Marcadores… los lista y los guarda en Markdown."),
         ("Compara archivos enormes", "Una comparación de líneas en streaming de dos archivos de varios gigabytes: 1 GB "
          "contra 1 GB en 0,6 s con unos 2 MB de memoria. Haz clic en una diferencia para ir a ella."),
         ("Filtrar y resaltar", "Muestra solo las líneas que coinciden, o solo las que no, como grep sobre todo el "
@@ -70,7 +70,7 @@ T = {
          "y una interfaz en inglés, ruso, uzbeko, chino, español, portugués, alemán o turco."),
         ("Análisis de logs", "Una barra de niveles con filtros ERROR, WARN, INFO y DEBUG y F8 al siguiente error, un "
          "histograma de tiempo, campos del log, patrones de mensajes, valores más frecuentes, huecos de tiempo y las "
-         "líneas alrededor de cada coincidencia o con el mismo id de petición."),
+         "líneas alrededor de cada coincidencia o con el mismo id de petición. Buscar → Comparar logs (antes / después)… pone lado a lado dos logs, o dos intervalos de tiempo de uno: patrones de mensajes nuevos y desaparecidos, tasas de error y tiempos de respuesta."),
         ("Logs en paralelo por tiempo", "Combina varios logs por marca de tiempo en una vista coloreada, o alinea los "
          "logs abiertos y desplázalos juntos por tiempo, con un desfase de reloj ajustable. El seguimiento sobrevive a "
          "la rotación de logs."),
@@ -99,10 +99,10 @@ T = {
         ("Logs en servidores", "Abre user@server:/var/log/app.log por SSH con tus claves, o un archivo https:// o s3:// público, "
          "sin descargarlo: solo llega lo que está en pantalla, y por SSH las búsquedas se ejecutan en el servidor. "
          "O sigue los últimos megabytes de un log como tail -F."),
-        ("Logs de servidores web", "Los logs de acceso de nginx y Apache, los de los balanceadores de carga de AWS y de IIS, y syslog se abren como una tabla con una columna por campo. El informe del log web da en una pasada las URL principales, los errores 5xx por minuto y las solicitudes más lentas: un log de 1 GB en menos de 2 segundos."),
+        ("Logs de servidores web", "Los logs de acceso de nginx y Apache, los de los balanceadores de carga de AWS y de IIS, y syslog se abren como una tabla con una columna por campo. El informe del log web da en una pasada las URL principales, los errores 5xx por minuto y las solicitudes más lentas: un log de 1 GB en menos de 2 segundos. Un log con un formato propio se abre igual: Archivo → Formatos de log… acepta una expresión regular con un grupo con nombre por columna."),
         ("Logs de contenedores y servicios", "Elige de una lista un contenedor de Docker o Podman, un pod de Kubernetes o un servicio de systemd, en este equipo o en un servidor por SSH, y abre su log: las últimas líneas o minutos, siguiéndolo mientras crece. Se ven los reinicios de un pod, y también se abre su ejecución anterior al último reinicio, donde está el error de la caída."),
-        ("Alertas de líneas nuevas", "Dale a un log seguido algunos patrones, como ERROR o una expresión regular: cada línea nueva que coincide se cuenta en la pestaña y se anuncia con una notificación del sistema y un sonido, como mucho una cada diez segundos. En Windows, un clic en la notificación lleva a la línea."),
-        ("Tablas del volcado SQL", "Las tablas de un volcado de mysqldump, pg_dump o SQLite con sus filas y tamaños: un volcado de 1 GB se lista en un segundo aproximadamente. Guarda una tabla en un archivo que se restaura por sí solo, o divide el volcado en un archivo por tabla; en el orden de sus nombres, los archivos restauran toda la base de datos."),
+        ("Alertas de líneas nuevas", "Dale a un log seguido algunos patrones, como ERROR o una expresión regular: cada línea nueva que coincide se cuenta en la pestaña y se anuncia con una notificación del sistema y un sonido, como mucho una cada diez segundos. En Windows, un clic en la notificación lleva a la línea. Las alertas inteligentes avisan de más de N errores en M minutos, de un patrón de mensaje que el log no había tenido o de una solicitud lenta, y se pueden silenciar."),
+        ("Tablas del volcado SQL", "Las tablas de un volcado de mysqldump, pg_dump o SQLite con sus filas y tamaños: un volcado de 1 GB se lista en un segundo aproximadamente. Guarda una tabla en un archivo que se restaura por sí solo, o divide el volcado en un archivo por tabla; en el orden de sus nombres, los archivos restauran toda la base de datos. Las filas de una tabla se pueden ver, abrir como tabla o guardar como CSV o JSON Lines."),
         ("Compartir de forma segura", "Archivo → Compartir de forma segura… oculta tokens (claves de GitHub, AWS, Slack, Stripe y Google aunque no lleven un nombre delante), contraseñas, claves de API, cookies, secretos en URL y direcciones de correo (y, si lo pides, direcciones IP o tus propios patrones) en una selección o en todo el archivo antes de pegarlo en una issue. Cada valor se convierte en una etiqueta como <email-3f9a2c>, y una vista previa muestra exactamente lo que se escribirá. Las reglas encuentran los secretos comunes, no todos, así que revisa antes de compartir. bigtext-cli redact hace lo mismo en scripts."),
         ("Una consulta para cualquier log", "Cambia la barra de búsqueda a {} y la vista de filtro deja solo las líneas que cumplen una consulta, como .status >= 500 and .method = POST en un log de nginx. Las consultas por campo leen JSON Lines, logfmt y las columnas de los logs de servidores web y syslog, con or, not, paréntesis, in (a, b) y horas como .time >= 10:00. bigtext-cli query hace lo mismo en scripts."),
         ("Pregunta a BigText (IA opcional)", "Pulsa Ctrl+K y pregunta con tus palabras, como «encuentra todos los errores» o «¿cuándo empezaron los timeouts?». La IA nunca lee el archivo: convierte la petición en pasos propios de BigText (el filtro por niveles, «Buscar todo» con una expresión regular que ella escribe, consultas por campos, el histograma de tiempo, condiciones de tabla), que se ejecutan en tu equipo, y solo recibe recuentos y unas pocas líneas, así que un archivo de 50 GB cuesta tan poco como uno pequeño. Las respuestas enlazan a sus líneas, y un cambio en el archivo espera a que pulses «Aplicar». El botón AI de la barra de búsqueda escribe un patrón a partir de una descripción o de líneas de ejemplo. Desactivado hasta que eliges un proveedor: una API en la nube (Anthropic, OpenAI, Gemini, Mistral, DeepSeek, OpenRouter y otros) o un modelo en tu propio equipo con Ollama, LM Studio o llama.cpp. bigtext-cli ask hace lo mismo en scripts."),
@@ -146,9 +146,9 @@ T = {
         ("Windows 10 / 11", "Instalador con «Abrir con» y menú contextual del Explorador, o una versión portátil. Los "
          "programas no están firmados: si SmartScreen pregunta, elige «Más información» → «Ejecutar de todas formas».",
          [("Instalador (.exe)", "bigtext-setup-windows-x64.exe"), ("Portátil (.zip)", "bigtext-windows-x64.zip")]),
-        ("Linux x64", "Un AppImage que funciona en la mayoría de distribuciones, un paquete .deb para Debian y Ubuntu o "
-         "un .tar.gz portátil.",
-         [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
+        ("Linux x64", "Un AppImage que funciona en la mayoría de distribuciones, un paquete .deb para Debian y Ubuntu, "
+         "un paquete .rpm para Fedora, RHEL 10 y openSUSE Tumbleweed o un .tar.gz portátil.",
+         [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".rpm", "bigtext-linux-x64.rpm"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
         ("macOS", "BigText.app para Apple Silicon e Intel. La app no está notarizada por Apple: la primera vez, abre "
          "Ajustes del Sistema → Privacidad y seguridad y pulsa «Abrir igualmente» (o ejecuta xattr -dr com.apple.quarantine /Applications/BigText.app).",
          [("Apple Silicon", "bigtext-macos-arm64.app.zip"), ("Intel", "bigtext-macos-x64.app.zip")]),
@@ -328,6 +328,7 @@ GUIDES = [
             "restauran todo el volcado: {{for f in shop.*.sql; do mysql shop < \"$f\"; done}}.",
             "Los volcados de pg_dump en formato de texto y los archivos {{.dump}} de SQLite funcionan igual. En "
             "scripts: {{bigtext-cli sqldump shop.sql extract orders -o orders.sql}}.",
+            "Para ver los datos de una tabla, haz clic derecho en ella y elige «Mostrar sus filas». «Guardar sus filas como CSV…» (o como JSON Lines…) escribe solo las filas, con los nombres de las columnas, para una hoja de cálculo o un script: {{bigtext-cli sqldump shop.sql rows orders -o orders.csv}}.",
         ],
     },
 ]

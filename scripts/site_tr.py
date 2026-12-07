@@ -48,9 +48,9 @@ T = {
         ("Çökmeye dayanıklı kaydetme", "Kaydetme geçici bir dosya yazar, diske boşaltır ve orijinalin yerine atomik "
          "olarak koyar. Bir çökme veya elektrik kesintisi asla yarım yazılmış bir dosya bırakmaz. İsteğe bağlı .bak yedekleri."),
         ("Kodlamalar ve hex görünümü", "UTF-8, UTF-16 LE/BE, Windows-1251, Windows-1252 ve ISO-8859-1 otomatik algılanır; "
-         "LF, CRLF ve CR satır sonları korunur ya da dönüştürülür. İkili dosyalar hex görünümünde açılır."),
+         "LF, CRLF ve CR satır sonları korunur ya da dönüştürülür. İkili dosyalar hex görünümünde açılır. Dosya → Hex görünümünde aç… her dosyayı bu görünümde açar; baytlar seçilip hex olarak kopyalanabilir."),
         ("Loglar için araçlar", "Büyüyen loglar için izleme modu (tail -f gibi); loglar, JSON, XML, CSV, SQL ve INI için "
-         "sözdizimi vurgulama, yer imleri ve bir dosyanın bölünmüş görünümü."),
+         "sözdizimi vurgulama, yer imleri ve bir dosyanın bölünmüş görünümü. Yer imlerine not eklenebilir; Düzen → Yer imleri… onları listeler ve Markdown olarak kaydeder."),
         ("Devasa dosyaları karşılaştırın", "Çok gigabaytlık iki dosyanın akış hâlinde satır karşılaştırması: 1 GB'a karşı "
          "1 GB 0,6 s'de, yaklaşık 2 MB bellekle. Bir farka tıklayınca oraya gidilir."),
         ("Filtrele ve vurgula", "Yalnızca eşleşen satırları ya da yalnızca eşleşmeyenleri, tüm dosyada grep gibi gösterin "
@@ -67,7 +67,7 @@ T = {
          "tipi ve İngilizce, Rusça, Özbekçe, Çince, İspanyolca, Portekizce, Almanca veya Türkçe arayüz."),
         ("Log analizi", "ERROR, WARN, INFO ve DEBUG filtreli bir seviye çubuğu ve sonraki hataya F8, bir zaman histogramı, "
          "log alanları, mesaj kalıpları, en sık değerler, zaman boşlukları ve her eşleşmenin çevresindeki ya da aynı "
-         "istek kimliğini taşıyan satırlar."),
+         "istek kimliğini taşıyan satırlar. Arama → Logları karşılaştır (önce / sonra)… iki logu ya da bir logun iki zaman aralığını yan yana koyar: yeni ve kaybolan mesaj kalıpları, hata oranları ve istek süreleri."),
         ("Zamana göre yan yana loglar", "Birkaç logu zaman damgasına göre tek bir renkli görünümde birleştirin ya da açık "
          "logları hizalayıp zamana göre birlikte kaydırın; saat kayması ayarlanabilir. İzleme, log döndürmeyi atlatır."),
         ("JSON ve XML", "Bir yapı paneli, imlecin JSON yolu durum çubuğunda, katlama, tablo olarak JSON Lines, hatayı "
@@ -94,10 +94,10 @@ T = {
         ("Sunuculardaki loglar", "user@server:/var/log/app.log'u anahtarlarınızla SSH üzerinden ya da bir https:// veya herkese açık s3:// "
          "dosyasını indirmeden açın: yalnızca ekrandaki kısım gelir, SSH üzerinden aramalar sunucuda çalışır. "
          "Ya da bir logun son megabaytlarını tail -F gibi izleyin."),
-        ("Web sunucusu logları", "nginx ve Apache erişim logları, AWS yük dengeleyici ve IIS logları ile syslog, her alan için bir sütunu olan bir tablo olarak açılır. Web log raporu tek geçişte en çok istenen URL'leri, dakika başına 5xx hatalarını ve en yavaş istekleri verir: 1 GB'lık bir log 2 saniyeden kısa sürede."),
+        ("Web sunucusu logları", "nginx ve Apache erişim logları, AWS yük dengeleyici ve IIS logları ile syslog, her alan için bir sütunu olan bir tablo olarak açılır. Web log raporu tek geçişte en çok istenen URL'leri, dakika başına 5xx hatalarını ve en yavaş istekleri verir: 1 GB'lık bir log 2 saniyeden kısa sürede. Kendi biçiminizdeki bir log da aynı şekilde açılır: Dosya → Log biçimleri… her sütun için adlandırılmış bir grubu olan bir düzenli ifade alır."),
         ("Konteyner ve servis logları", "Bir Docker veya Podman konteynerini, bir Kubernetes pod'unu ya da bir systemd servisini, bu bilgisayarda veya SSH üzerinden bir sunucuda, listeden seçin ve logunu açın: son satırlar ya da son dakikalar, büyüdükçe izlenerek. Bir pod'un yeniden başlatmaları görünür; çökme hatasının bulunduğu, son yeniden başlatmadan önceki çalışması da açılabilir."),
-        ("Yeni satır uyarıları", "İzlenen bir loga ERROR veya bir düzenli ifade gibi birkaç desen verin: eşleşen her yeni satır sekmede sayılır ve bir sistem bildirimi ile bir sesle duyurulur, en fazla on saniyede bir. Windows'ta bildirime tıklamak o satıra götürür."),
-        ("SQL dökümü tabloları", "Bir mysqldump, pg_dump veya SQLite dökümünün tabloları, satır sayıları ve boyutlarıyla: 1 GB'lık bir döküm yaklaşık bir saniyede listelenir. Bir tabloyu kendi başına geri yüklenen bir dosyaya kaydedin ya da dökümü tablo başına birer dosyaya bölün; adlarının sırasıyla dosyalar tüm veritabanını geri yükler."),
+        ("Yeni satır uyarıları", "İzlenen bir loga ERROR veya bir düzenli ifade gibi birkaç desen verin: eşleşen her yeni satır sekmede sayılır ve bir sistem bildirimi ile bir sesle duyurulur, en fazla on saniyede bir. Windows'ta bildirime tıklamak o satıra götürür. Akıllı uyarılar M dakikada N'den fazla hatayı, logda daha önce görülmemiş bir mesaj kalıbını ya da yavaş bir isteği bildirir ve sessize alınabilir."),
+        ("SQL dökümü tabloları", "Bir mysqldump, pg_dump veya SQLite dökümünün tabloları, satır sayıları ve boyutlarıyla: 1 GB'lık bir döküm yaklaşık bir saniyede listelenir. Bir tabloyu kendi başına geri yüklenen bir dosyaya kaydedin ya da dökümü tablo başına birer dosyaya bölün; adlarının sırasıyla dosyalar tüm veritabanını geri yükler. Bir tablonun satırları görüntülenebilir, tablo olarak açılabilir ya da CSV veya JSON Lines olarak kaydedilebilir."),
         ("Güvenli paylaş", "Dosya → Güvenli paylaş… bir seçimi ya da dosyanın tamamını bir issue'ya yapıştırmadan önce içindeki token'ları (önünde adı olmasa bile GitHub, AWS, Slack, Stripe ve Google anahtarları dahil), parolaları, API anahtarlarını, çerezleri, URL'lerdeki gizli bilgileri ve e-posta adreslerini (isterseniz IP adreslerini ya da kendi kalıplarınızı da) gizler. Her değer <email-3f9a2c> gibi bir etikete dönüşür ve önizleme tam olarak neyin yazılacağını gösterir. Kurallar yaygın gizli bilgileri bulur, hepsini değil; bu yüzden paylaşmadan önce kontrol edin. bigtext-cli redact aynısını betiklerde yapar."),
         ("Her log için tek sorgu", "Arama çubuğunu {} moduna alın; filtre görünümü yalnızca bir sorguya uyan satırları bırakır, örneğin bir nginx logunda .status >= 500 and .method = POST. Alan sorguları JSON Lines, logfmt ve web sunucusu ile syslog loglarının sütunlarını okur; or, not, parantezler, in (a, b) ve .time >= 10:00 gibi saatler kullanılabilir. bigtext-cli query aynısını betiklerde yapar."),
         ("BigText'e sorun (isteğe bağlı yapay zekâ)", "Ctrl+K'ye basın ve kendi sözlerinizle sorun, örneğin “tüm hataları bul” ya da “zaman aşımları ne zaman başladı?”. Yapay zekâ dosyayı hiç okumaz: isteği BigText'in kendi adımlarına çevirir (seviye filtresi, kendi yazdığı bir düzenli ifadeyle “Tümünü bul”, alan sorguları, zaman histogramı, tablo koşulları); bu adımlar bilgisayarınızda çalışır ve modele yalnızca sayılar ve birkaç satır döner, böylece 50 GB'lık bir dosya küçük bir dosyadan pahalıya gelmez. Yanıtlar kendi satırlarına bağlantı verir, dosyadaki bir değişiklik ise siz “Uygula”ya basana kadar bekler. Arama çubuğundaki AI düğmesi bir açıklamadan ya da örnek satırlardan desen yazar. Siz bir sağlayıcı seçene kadar kapalıdır: bir bulut API'si (Anthropic, OpenAI, Gemini, Mistral, DeepSeek, OpenRouter ve diğerleri) ya da Ollama, LM Studio veya llama.cpp ile kendi bilgisayarınızdaki bir model. bigtext-cli ask aynısını betiklerde yapar."),
@@ -141,8 +141,8 @@ T = {
         ("Windows 10 / 11", "“Birlikte aç” ve Gezgin bağlam menüsü desteğiyle yükleyici ya da taşınabilir sürüm. Programlar "
          "imzalı değil: SmartScreen sorarsa “Ek bilgi” → “Yine de çalıştır”ı seçin.",
          [("Yükleyici (.exe)", "bigtext-setup-windows-x64.exe"), ("Taşınabilir (.zip)", "bigtext-windows-x64.zip")]),
-        ("Linux x64", "Çoğu dağıtımda çalışan bir AppImage, Debian ve Ubuntu için bir .deb paketi ya da taşınabilir bir .tar.gz.",
-         [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
+        ("Linux x64", "Çoğu dağıtımda çalışan bir AppImage, Debian ve Ubuntu için bir .deb paketi, Fedora, RHEL 10 ve openSUSE Tumbleweed için bir .rpm paketi ya da taşınabilir bir .tar.gz.",
+         [("AppImage", "bigtext-linux-x64.AppImage"), (".deb", "bigtext-linux-x64.deb"), (".rpm", "bigtext-linux-x64.rpm"), (".tar.gz", "bigtext-linux-x64.tar.gz")]),
         ("macOS", "Apple Silicon ve Intel için BigText.app. Uygulama Apple tarafından onaylanmadı (notarize edilmedi): "
          "ilk açılışta Sistem Ayarları → Gizlilik ve Güvenlik'i açıp “Yine de Aç”a tıklayın (ya da xattr -dr com.apple.quarantine /Applications/BigText.app komutunu çalıştırın).",
          [("Apple Silicon", "bigtext-macos-arm64.app.zip"), ("Intel", "bigtext-macos-x64.app.zip")]),
@@ -320,6 +320,7 @@ GUIDES = [
             "dökümü geri yüklerler: {{for f in shop.*.sql; do mysql shop < \"$f\"; done}}.",
             "Metin biçimindeki pg_dump dosyaları ve SQLite {{.dump}} dosyaları da aynı şekilde çalışır. "
             "Betiklerde: {{bigtext-cli sqldump shop.sql extract orders -o orders.sql}}.",
+            "Bir tablonun verilerini görmek için ona sağ tıklayıp “Satırlarını göster”i seçin. “Satırlarını CSV olarak kaydet…” (ya da JSON Lines olarak…) yalnızca satırları sütun adlarıyla yazar; bir elektronik tablo ya da betik için: {{bigtext-cli sqldump shop.sql rows orders -o orders.csv}}.",
         ],
     },
 ]

@@ -54,7 +54,7 @@
  "description": "Lista las tablas de un volcado SQL de varios gigabytes y guarda la que necesitas en un archivo que se restaura por sí solo, sin cargar el volcado en memoria. Gratis, para Windows, Linux y macOS.",
  "inLanguage": "es",
  "url": "https://erkinbek.github.io/bigtext/es/guides/extract-table-from-mysqldump/",
- "dateModified": "2026-12-07",
+ "dateModified": "2026-12-08",
  "author": {
   "@type": "Person",
   "name": "Erkin Pardayev",
@@ -92,7 +92,7 @@
     <h2>Paso a paso</h2>
     <ol class="steps"><li><h3>Abre el volcado</h3><p>Abre el archivo .sql con Archivo → Abrir o arrastrándolo a la ventana. Un volcado .sql.gz también se abre directamente.</p></li><li><h3>Lista las tablas</h3><p>«Archivo → Tablas del volcado SQL…» lee el volcado una vez, a cerca de un gigabyte por segundo, y lista sus tablas con sus filas y tamaños, en el orden del volcado o las mayores primero. Para encontrar una tabla entre cientos, escribe parte del nombre en el filtro.</p></li><li><h3>Revisa la tabla</h3><p>Haz clic en una tabla para ir a su CREATE TABLE y ver sus columnas.</p></li><li><h3>Guárdala en un archivo</h3><p>Haz clic derecho en la tabla y elige «Guardar esta tabla como…». El archivo recibe las sentencias DROP y CREATE de la tabla, sus filas, claves, índices y disparadores, y la configuración del principio y del final del volcado, así que se restaura por sí solo: <code>mysql shop &lt; orders.sql</code>.</p></li></ol>
     <h2>Conviene saber</h2>
-    <ul class="tips"><li>Varias tablas: márcalas en la lista y pulsa «Guardar las tablas marcadas en un archivo…». «Abrir esta tabla en una pestaña nueva» muestra una tabla sin guardarla.</li><li>«Dividir en un archivo por tabla…» escribe un archivo por tabla, uno para lo que va antes de las tablas y otro para las vistas, rutinas y claves foráneas que van después. En el orden de sus nombres restauran todo el volcado: <code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>.</li><li>Los volcados de pg_dump en formato de texto y los archivos <code>.dump</code> de SQLite funcionan igual. En scripts: <code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>.</li></ul>
+    <ul class="tips"><li>Varias tablas: márcalas en la lista y pulsa «Guardar las tablas marcadas en un archivo…». «Abrir esta tabla en una pestaña nueva» muestra una tabla sin guardarla.</li><li>«Dividir en un archivo por tabla…» escribe un archivo por tabla, uno para lo que va antes de las tablas y otro para las vistas, rutinas y claves foráneas que van después. En el orden de sus nombres restauran todo el volcado: <code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>.</li><li>Los volcados de pg_dump en formato de texto y los archivos <code>.dump</code> de SQLite funcionan igual. En scripts: <code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>.</li><li>Para ver los datos de una tabla, haz clic derecho en ella y elige «Mostrar sus filas». «Guardar sus filas como CSV…» (o como JSON Lines…) escribe solo las filas, con los nombres de las columnas, para una hoja de cálculo o un script: <code>bigtext-cli sqldump shop.sql rows orders -o orders.csv</code>.</li></ul>
     <p class="cta"><a class="btn primary" href="../../../es/#download">Descargar BigText gratis</a></p>
     <h2>Más guías</h2>
     <ul class="more"><li><a href="../open-csv-larger-than-excel/">Abrir un archivo CSV con más filas que las 1.048.576 de Excel</a></li><li><a href="../open-large-log-file/">Abrir un archivo de log de 10 GB sin que se congele</a></li></ul>
@@ -101,7 +101,7 @@
 <footer class="foot">
   <div class="wrap">
     <p>Hecho por <strong>Erkin Pardayev</strong> · <a href="https://github.com/Erkinbek">GitHub</a> · <a href="https://t.me/ErkinPardayev">Telegram</a> · <a href="mailto:erkin.pardayev@gmail.com">E-mail</a></p>
-    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">licencia MIT</a> · <a href="../../../es/#privacy">Privacidad</a> · v0.21.0</p>
+    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">licencia MIT</a> · <a href="../../../es/#privacy">Privacidad</a> · v0.22.0</p>
     <p class="langs-foot"><a href="../../../guides/extract-table-from-mysqldump/" hreflang="en" lang="en">English</a> · <a href="../../../ru/guides/extract-table-from-mysqldump/" hreflang="ru" lang="ru">Русский</a> · <a href="../../../uz/guides/extract-table-from-mysqldump/" hreflang="uz" lang="uz">O'zbekcha</a> · <a href="../../../zh/guides/extract-table-from-mysqldump/" hreflang="zh" lang="zh">简体中文</a> · <a href="../../../es/guides/extract-table-from-mysqldump/" hreflang="es" lang="es">Español</a> · <a href="../../../pt/guides/extract-table-from-mysqldump/" hreflang="pt" lang="pt">Português</a> · <a href="../../../de/guides/extract-table-from-mysqldump/" hreflang="de" lang="de">Deutsch</a> · <a href="../../../tr/guides/extract-table-from-mysqldump/" hreflang="tr" lang="tr">Türkçe</a></p>
   </div>
 </footer>

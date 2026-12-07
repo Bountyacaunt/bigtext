@@ -54,7 +54,7 @@
  "description": "Получите список таблиц SQL-дампа на несколько гигабайт и сохраните нужную в файл, который восстанавливается сам по себе, не загружая дамп в память. Бесплатно, для Windows, Linux и macOS.",
  "inLanguage": "ru",
  "url": "https://erkinbek.github.io/bigtext/ru/guides/extract-table-from-mysqldump/",
- "dateModified": "2026-12-07",
+ "dateModified": "2026-12-08",
  "author": {
   "@type": "Person",
   "name": "Erkin Pardayev",
@@ -92,7 +92,7 @@
     <h2>По шагам</h2>
     <ol class="steps"><li><h3>Откройте дамп</h3><p>Откройте .sql через «Файл → Открыть» или перетащите в окно. Дамп в .sql.gz тоже открывается напрямую.</p></li><li><h3>Получите список таблиц</h3><p>«Файл → Таблицы дампа SQL…» читает дамп один раз, примерно гигабайт в секунду, и выводит его таблицы с числом строк и размером — в порядке дампа или по убыванию размера. Чтобы найти таблицу среди сотен, введите часть имени в фильтр.</p></li><li><h3>Проверьте таблицу</h3><p>Щёлкните таблицу, чтобы перейти к её CREATE TABLE и увидеть столбцы.</p></li><li><h3>Сохраните её в файл</h3><p>Щёлкните таблицу правой кнопкой и выберите «Сохранить эту таблицу как…». В файл попадут DROP и CREATE таблицы, её строки, ключи, индексы и триггеры, а также начальные и конечные настройки дампа, поэтому он восстанавливается сам по себе: <code>mysql shop &lt; orders.sql</code>.</p></li></ol>
     <h2>Полезно знать</h2>
-    <ul class="tips"><li>Несколько таблиц: отметьте их в списке и нажмите «Сохранить отмеченные таблицы в один файл…». «Открыть эту таблицу в новой вкладке» показывает таблицу, не сохраняя её.</li><li>«Разбить на файл для каждой таблицы…» записывает файл на каждую таблицу, один файл для того, что идёт до таблиц, и один для представлений, процедур и внешних ключей после них. В порядке имён они восстанавливают весь дамп: <code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>.</li><li>Так же работают дампы pg_dump в текстовом формате и файлы <code>.dump</code> из SQLite. В скриптах: <code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>.</li></ul>
+    <ul class="tips"><li>Несколько таблиц: отметьте их в списке и нажмите «Сохранить отмеченные таблицы в один файл…». «Открыть эту таблицу в новой вкладке» показывает таблицу, не сохраняя её.</li><li>«Разбить на файл для каждой таблицы…» записывает файл на каждую таблицу, один файл для того, что идёт до таблиц, и один для представлений, процедур и внешних ключей после них. В порядке имён они восстанавливают весь дамп: <code>for f in shop.*.sql; do mysql shop &lt; &quot;$f&quot;; done</code>.</li><li>Так же работают дампы pg_dump в текстовом формате и файлы <code>.dump</code> из SQLite. В скриптах: <code>bigtext-cli sqldump shop.sql extract orders -o orders.sql</code>.</li><li>Чтобы увидеть данные таблицы, щёлкните её правой кнопкой и выберите «Показать её строки». «Сохранить её строки как CSV…» (или как JSON Lines…) записывает только строки с именами столбцов — для электронной таблицы или скрипта: <code>bigtext-cli sqldump shop.sql rows orders -o orders.csv</code>.</li></ul>
     <p class="cta"><a class="btn primary" href="../../../ru/#download">Скачать BigText бесплатно</a></p>
     <h2>Другие руководства</h2>
     <ul class="more"><li><a href="../open-csv-larger-than-excel/">Как открыть CSV-файл больше 1 048 576 строк Excel</a></li><li><a href="../open-large-log-file/">Как открыть лог-файл на 10 ГБ без зависаний</a></li></ul>
@@ -101,7 +101,7 @@
 <footer class="foot">
   <div class="wrap">
     <p>Автор: <strong>Erkin Pardayev</strong> · <a href="https://github.com/Erkinbek">GitHub</a> · <a href="https://t.me/ErkinPardayev">Telegram</a> · <a href="mailto:erkin.pardayev@gmail.com">E-mail</a></p>
-    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">Лицензия MIT</a> · <a href="../../../ru/#privacy">Конфиденциальность</a> · v0.21.0</p>
+    <p><a href="https://github.com/Erkinbek/bigtext">github.com/Erkinbek/bigtext</a> · <a href="https://github.com/Erkinbek/bigtext/blob/main/LICENSE">Лицензия MIT</a> · <a href="../../../ru/#privacy">Конфиденциальность</a> · v0.22.0</p>
     <p class="langs-foot"><a href="../../../guides/extract-table-from-mysqldump/" hreflang="en" lang="en">English</a> · <a href="../../../ru/guides/extract-table-from-mysqldump/" hreflang="ru" lang="ru">Русский</a> · <a href="../../../uz/guides/extract-table-from-mysqldump/" hreflang="uz" lang="uz">O'zbekcha</a> · <a href="../../../zh/guides/extract-table-from-mysqldump/" hreflang="zh" lang="zh">简体中文</a> · <a href="../../../es/guides/extract-table-from-mysqldump/" hreflang="es" lang="es">Español</a> · <a href="../../../pt/guides/extract-table-from-mysqldump/" hreflang="pt" lang="pt">Português</a> · <a href="../../../de/guides/extract-table-from-mysqldump/" hreflang="de" lang="de">Deutsch</a> · <a href="../../../tr/guides/extract-table-from-mysqldump/" hreflang="tr" lang="tr">Türkçe</a></p>
   </div>
 </footer>
