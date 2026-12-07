@@ -293,18 +293,20 @@ impl BigTextApp {
             .get(self.active)
             .is_some_and(|d| d.has_selection());
         let provider = self.ai.cfg.provider();
-        egui::Window::new(tr("Pattern from a description"))
+        super::form::dialog(tr("Pattern from a description"), ctx)
             .open(&mut open)
             .collapsible(false)
-            .default_width(460.0)
+            .default_width(540.0)
+            .min_width(420.0)
             .show(ctx, |ui| {
+                super::form::roomy(ui);
                 let Some(p) = provider else {
                     ui.label(tr("Choose a provider in the AI settings first."));
                     return;
                 };
                 ui.label(tr("Describe what to find; the AI writes the pattern and BigText checks it."));
                 let r = ui.add(
-                    egui::TextEdit::singleline(&mut self.ai_regex.text)
+                    super::form::line(&mut self.ai_regex.text)
                         .desired_width(f32::INFINITY)
                         .hint_text(tr("e.g. IPv4 addresses, durations over 2 seconds, UUIDs")),
                 );

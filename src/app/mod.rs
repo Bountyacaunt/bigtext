@@ -29,6 +29,7 @@ pub mod fold;
 pub mod folder_tree;
 pub mod follow_id;
 pub mod fonts;
+pub mod form;
 pub mod gaps_panel;
 pub mod goto;
 pub mod i18n;

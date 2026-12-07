@@ -1677,4 +1677,6 @@ pub static ZH: &[(&str, &str)] = &[
     ("The bytes are still loading; try again in a moment.", "字节仍在加载；请稍后再试。"),
     // Hex view: the selection in the status bar.
     ("Sel: {bytes} bytes", "选中：{bytes} 字节"),
+    // AI settings: the group of connection fields.
+    ("Connection", "连接"),
 ];

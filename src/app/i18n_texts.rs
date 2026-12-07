@@ -1853,4 +1853,6 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["The bytes are still loading; try again in a moment.", "Байты ещё загружаются; попробуйте через мгновение.", "Baytlar hali yuklanmoqda; birozdan keyin qayta urinib ko'ring."],
     // Hex view: the selection in the status bar.
     ["Sel: {bytes} bytes", "Выделено: байт {bytes}", "Belgilangan: {bytes} bayt"],
+    // AI settings: the group of connection fields.
+    ["Connection", "Подключение", "Ulanish"],
 ];

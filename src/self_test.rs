@@ -6277,6 +6277,45 @@ impl SelfTest {
                 })
             },
         );
+        s(
+            "AI forms: the settings window and the Ask panel open",
+            Box::new(|app, c| {
+                use bigtext::ai::keys::{KeyStore, Kind};
+                fake_ai(app, "http://127.0.0.1:9/v1");
+                // A file of this test's, not the keychain of the computer running it.
+                app.ai.store = KeyStore {
+                    kind: Kind::File(c.file("ai-keys.dat")),
+                    passphrase: None,
+                };
+                app.ai.settings.open = true;
+                Step::Next
+            }),
+        );
+        s(
+            "screenshot: AI settings",
+            shot_step("selftest-ai-settings.png"),
+        );
+        s(
+            "AI forms: the find bar's AI window opens",
+            Box::new(|app, _c| {
+                app.ai.settings.open = false;
+                app.open_ai_regex();
+                app.ai_regex.text = "IPv4 addresses".into();
+                Step::Next
+            }),
+        );
+        s("screenshot: AI pattern", shot_step("selftest-ai-regex.png"));
+        s(
+            "AI forms: closed",
+            Box::new(|app, _c| {
+                app.ai_regex.open = false;
+                app.ai.open = false;
+                app.ai.clear();
+                app.ai.cfg = crate::app::ai_settings::AiConfig::default();
+                app.ai.store = bigtext::ai::keys::KeyStore::for_this_copy();
+                check(!app.ai.settings.open, "the settings window stayed open")
+            }),
+        );
         s("open requests.log", open_step("requests.log"));
         s(
             "follow an id: chips for the caret line, Ctrl+Shift+I filters to its entries",

@@ -42,6 +42,11 @@ pub struct SettingsUi {
     reports: Arc<Mutex<Reports>>,
 }
 
+/// The AI settings form: the label column and the widths of its fields.
+const FORM_LABEL_WIDTH: f32 = 110.0;
+const FORM_FIELD_WIDTH: f32 = 400.0;
+const FORM_SHORT_WIDTH: f32 = 260.0;
+
 /// Tries the provider: a plain request, then one with a tool to call.
 fn test_provider(p: &Provider) -> Result<String, String> {
     let cancel = CancelToken::new();
@@ -161,195 +166,216 @@ impl BigTextApp {
         let mut open = true;
         let mut changed = false;
         let mut act: Option<&'static str> = None;
-        egui::Window::new(tr("AI settings"))
+        super::form::dialog(tr("AI settings"), ctx)
             .open(&mut open)
             .resizable(true)
-            .default_width(520.0)
+            .default_width(660.0)
+            .default_height(640.0)
+            .min_width(540.0)
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
+                super::form::roomy(ui);
+                egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
                     ui.label(tr("The assistant turns a request into BigText's own searches and filters, runs them on this computer and sends the model only short results, never the file."));
-                    ui.add_space(6.0);
-                    let cfg = &mut self.ai.cfg;
-                    let current = preset(&cfg.provider).map(|p| p.name).unwrap_or_else(|| tr("Off"));
-                    egui::Grid::new("ai-provider").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
-                        ui.label(tr("Provider"));
-                        egui::ComboBox::from_id_salt("ai-preset")
-                            .selected_text(current)
-                            .width(300.0)
-                            .show_ui(ui, |ui| {
-                                if ui.selectable_label(cfg.provider.is_empty(), tr("Off")).clicked() {
-                                    cfg.provider.clear();
-                                    changed = true;
-                                }
-                                for p in PRESETS {
-                                    if ui.selectable_label(cfg.provider == p.id, p.name).clicked() {
-                                        cfg.provider = p.id.into();
-                                        changed = true;
-                                    }
-                                }
-                            });
-                        ui.end_row();
-                        let Some(p) = preset(&cfg.provider) else {
-                            return;
-                        };
-                        let mut c = cfg.conf(p.id).unwrap_or_else(|| ProviderConf::from_preset(p));
-                        ui.label(tr("Address"));
-                        let r = ui.add(egui::TextEdit::singleline(&mut c.url).desired_width(300.0));
-                        changed |= r.changed();
-                        ui.end_row();
-                        ui.label(tr("Model"));
-                        ui.horizontal(|ui| {
-                            changed |= ui.add(egui::TextEdit::singleline(&mut c.model).desired_width(200.0).hint_text(tr("choose from the list"))).changed();
-                            let models = &self.ai.settings.models;
-                            if !models.is_empty() && self.ai.settings.models_for == p.id {
-                                egui::ComboBox::from_id_salt("ai-models").selected_text("▾").width(30.0).show_ui(ui, |ui| {
-                                    for m in models {
-                                        if ui.selectable_label(c.model == *m, m).clicked() {
-                                            c.model = m.clone();
+                    ui.add_space(4.0);
+                    super::form::group(ui, tr("Connection"), |ui| {
+                        let cfg = &mut self.ai.cfg;
+                        let current = preset(&cfg.provider).map(|p| p.name).unwrap_or_else(|| tr("Off"));
+                        egui::Grid::new("ai-provider")
+                            .num_columns(2)
+                            .spacing(super::form::GRID_SPACING)
+                            .min_col_width(FORM_LABEL_WIDTH)
+                            .show(ui, |ui| {
+                                ui.label(tr("Provider"));
+                                egui::ComboBox::from_id_salt("ai-preset")
+                                    .selected_text(current)
+                                    .width(FORM_FIELD_WIDTH)
+                                    .show_ui(ui, |ui| {
+                                        if ui.selectable_label(cfg.provider.is_empty(), tr("Off")).clicked() {
+                                            cfg.provider.clear();
                                             changed = true;
                                         }
+                                        for p in PRESETS {
+                                            if ui.selectable_label(cfg.provider == p.id, p.name).clicked() {
+                                                cfg.provider = p.id.into();
+                                                changed = true;
+                                            }
+                                        }
+                                    });
+                                ui.end_row();
+                                let Some(p) = preset(&cfg.provider) else {
+                                    return;
+                                };
+                                let mut c = cfg.conf(p.id).unwrap_or_else(|| ProviderConf::from_preset(p));
+                                ui.label(tr("Address"));
+                                changed |= ui.add(super::form::line(&mut c.url).desired_width(FORM_FIELD_WIDTH)).changed();
+                                ui.end_row();
+                                ui.label(tr("Model"));
+                                ui.horizontal(|ui| {
+                                    changed |= ui
+                                        .add(super::form::line(&mut c.model).desired_width(FORM_SHORT_WIDTH).hint_text(tr("choose from the list")))
+                                        .changed();
+                                    let models = &self.ai.settings.models;
+                                    if !models.is_empty() && self.ai.settings.models_for == p.id {
+                                        egui::ComboBox::from_id_salt("ai-models").selected_text("▾").width(36.0).show_ui(ui, |ui| {
+                                            for m in models {
+                                                if ui.selectable_label(c.model == *m, m).clicked() {
+                                                    c.model = m.clone();
+                                                    changed = true;
+                                                }
+                                            }
+                                        });
+                                    }
+                                    if ui.add_enabled(!self.ai.settings.busy_models, egui::Button::new(tr("Load models"))).clicked() {
+                                        act = Some("models");
                                     }
                                 });
-                            }
-                            if ui.add_enabled(!self.ai.settings.busy_models, egui::Button::new(tr("Load models"))).clicked() {
-                                act = Some("models");
-                            }
-                        });
-                        ui.end_row();
-                        if p.needs_key || p.id == "custom" {
-                            ui.label(tr("API key"));
-                            ui.horizontal(|ui| {
-                                ui.add(egui::TextEdit::singleline(&mut self.ai.settings.key_input).password(true).desired_width(200.0).hint_text(tr("paste the key")));
-                                if ui.add_enabled(!self.ai.settings.key_input.trim().is_empty(), egui::Button::new(tr("Save key"))).clicked() {
-                                    act = Some("save_key");
-                                }
-                                if ui.button(tr("Remove")).on_hover_text(tr("Remove the stored key")).clicked() {
-                                    act = Some("delete_key");
-                                }
-                            });
-                            ui.end_row();
-                            ui.label("");
-                            let status = match &self.ai.settings.key {
-                                None => tr("Looking for the key…").to_string(),
-                                Some(KeyStatus::Env(v)) => trf("From the environment variable {var}.", &[("var", v)]),
-                                Some(KeyStatus::Keychain) => tr("Stored in the system keychain.").into(),
-                                Some(KeyStatus::File(f)) => trf("Stored in the encrypted key file {file}.", &[("file", f)]),
-                                Some(KeyStatus::Missing) => tr("No key yet. Keys stay in the system keychain, never in the settings.").into(),
-                                Some(KeyStatus::Locked) => tr("The key file is locked with a passphrase.").into(),
-                                Some(KeyStatus::Failed(e)) => e.clone(),
-                                Some(KeyStatus::NotNeeded) => tr("No key needed.").into(),
-                            };
-                            ui.label(egui::RichText::new(status).weak());
-                            ui.end_row();
-                            if let Some(m) = &self.ai.settings.key_msg {
-                                ui.label("");
-                                ui.label(egui::RichText::new(m).weak());
                                 ui.end_row();
-                            }
-                        }
-                        if p.protocol == bigtext::ai::Protocol::Anthropic {
-                            ui.label(tr("Workspace ID"));
-                            changed |= ui
-                                .add(egui::TextEdit::singleline(&mut c.workspace).desired_width(300.0).hint_text(tr("only for an organization key")))
-                                .on_hover_text(tr("Needed only when the API key is not scoped to a workspace: the workspace's ID from the Console (Settings → Workspaces). Empty: ANTHROPIC_WORKSPACE_ID, if it is set."))
-                                .changed();
-                            ui.end_row();
-                        }
-                        let local = bigtext::ai::http::is_local(&c.url);
-                        ui.label("");
-                        ui.label(egui::RichText::new(if local {
-                            tr("Local: nothing leaves this computer.")
-                        } else {
-                            tr("Cloud: short results are sent to this provider.")
-                        }).weak());
-                        ui.end_row();
-                        ui.label(tr("Tool calling"));
-                        changed |= ui.checkbox(&mut c.tools, tr("The model calls tools itself (several steps)")).on_hover_text(tr("Off: the model plans one step as JSON, which small local models manage more often")).changed();
-                        ui.end_row();
-                        if p.protocol == bigtext::ai::Protocol::Anthropic {
-                            ui.label(tr("Thinking"));
-                            ui.horizontal(|ui| {
-                                for (e, label) in [(Effort::Low, tr("Fast")), (Effort::Medium, tr("Balanced")), (Effort::High, tr("Thorough"))] {
-                                    changed |= ui.radio_value(&mut cfg.effort, e, label).changed();
+                                if p.needs_key || p.id == "custom" {
+                                    ui.label(tr("API key"));
+                                    ui.horizontal(|ui| {
+                                        ui.add(
+                                            super::form::line(&mut self.ai.settings.key_input)
+                                                .password(true)
+                                                .desired_width(FORM_SHORT_WIDTH)
+                                                .hint_text(tr("paste the key")),
+                                        );
+                                        if ui.add_enabled(!self.ai.settings.key_input.trim().is_empty(), egui::Button::new(tr("Save key"))).clicked() {
+                                            act = Some("save_key");
+                                        }
+                                        if ui.button(tr("Remove")).on_hover_text(tr("Remove the stored key")).clicked() {
+                                            act = Some("delete_key");
+                                        }
+                                    });
+                                    ui.end_row();
+                                    ui.label("");
+                                    let status = match &self.ai.settings.key {
+                                        None => tr("Looking for the key…").to_string(),
+                                        Some(KeyStatus::Env(v)) => trf("From the environment variable {var}.", &[("var", v)]),
+                                        Some(KeyStatus::Keychain) => tr("Stored in the system keychain.").into(),
+                                        Some(KeyStatus::File(f)) => trf("Stored in the encrypted key file {file}.", &[("file", f)]),
+                                        Some(KeyStatus::Missing) => tr("No key yet. Keys stay in the system keychain, never in the settings.").into(),
+                                        Some(KeyStatus::Locked) => tr("The key file is locked with a passphrase.").into(),
+                                        Some(KeyStatus::Failed(e)) => e.clone(),
+                                        Some(KeyStatus::NotNeeded) => tr("No key needed.").into(),
+                                    };
+                                    ui.label(egui::RichText::new(status).weak());
+                                    ui.end_row();
+                                    if let Some(m) = &self.ai.settings.key_msg {
+                                        ui.label("");
+                                        ui.label(egui::RichText::new(m).weak());
+                                        ui.end_row();
+                                    }
+                                }
+                                if p.protocol == bigtext::ai::Protocol::Anthropic {
+                                    ui.label(tr("Workspace ID"));
+                                    changed |= ui
+                                        .add(super::form::line(&mut c.workspace).desired_width(FORM_FIELD_WIDTH).hint_text(tr("only for an organization key")))
+                                        .on_hover_text(tr("Needed only when the API key is not scoped to a workspace: the workspace's ID from the Console (Settings → Workspaces). Empty: ANTHROPIC_WORKSPACE_ID, if it is set."))
+                                        .changed();
+                                    ui.end_row();
+                                }
+                                let local = bigtext::ai::http::is_local(&c.url);
+                                ui.label("");
+                                ui.label(egui::RichText::new(if local {
+                                    tr("Local: nothing leaves this computer.")
+                                } else {
+                                    tr("Cloud: short results are sent to this provider.")
+                                }).weak());
+                                ui.end_row();
+                                ui.label(tr("Tool calling"));
+                                changed |= ui.checkbox(&mut c.tools, tr("The model calls tools itself (several steps)")).on_hover_text(tr("Off: the model plans one step as JSON, which small local models manage more often")).changed();
+                                ui.end_row();
+                                if p.protocol == bigtext::ai::Protocol::Anthropic {
+                                    ui.label(tr("Thinking"));
+                                    ui.horizontal(|ui| {
+                                        for (e, label) in [(Effort::Low, tr("Fast")), (Effort::Medium, tr("Balanced")), (Effort::High, tr("Thorough"))] {
+                                            changed |= ui.radio_value(&mut cfg.effort, e, label).changed();
+                                        }
+                                    });
+                                    ui.end_row();
+                                }
+                                if c != cfg.conf(p.id).unwrap_or_else(|| ProviderConf::from_preset(p)) {
+                                    cfg.set_conf(c);
                                 }
                             });
-                            ui.end_row();
+                        if self.ai.cfg.enabled() {
+                            ui.add_space(2.0);
+                            ui.horizontal(|ui| {
+                                if ui.add_enabled(!self.ai.settings.busy_test, egui::Button::new(tr("Test connection"))).clicked() {
+                                    act = Some("test");
+                                }
+                                if self.ai.settings.busy_test || self.ai.settings.busy_models {
+                                    ui.spinner();
+                                }
+                            });
+                            match &self.ai.settings.test {
+                                Some(Ok(m)) => {
+                                    ui.label(egui::RichText::new(m).color(super::theme::ok_text(ui)));
+                                }
+                                Some(Err(e)) => {
+                                    ui.colored_label(ui.visuals().error_fg_color, e);
+                                }
+                                None => {}
+                            }
                         }
-                        if c != cfg.conf(p.id).unwrap_or_else(|| ProviderConf::from_preset(p)) {
-                            cfg.set_conf(c);
+                        if let keys::Kind::File(path) = &self.ai.store.kind {
+                            ui.add_space(4.0);
+                            ui.label(egui::RichText::new(trf("Portable copy: keys are kept encrypted in {file}.", &[("file", &path.display().to_string())])).weak());
+                            ui.horizontal(|ui| {
+                                ui.add(
+                                    super::form::line(&mut self.ai.settings.passphrase)
+                                        .password(true)
+                                        .desired_width(FORM_SHORT_WIDTH)
+                                        .hint_text(tr("passphrase")),
+                                );
+                                if ui.button(tr("Unlock")).on_hover_text(tr("Use this passphrase to read the key file")).clicked() {
+                                    act = Some("unlock");
+                                }
+                                if ui.button(tr("Set passphrase")).on_hover_text(tr("Encrypt the key file with this passphrase instead of a key file next to it (empty: go back to the key file)")).clicked() {
+                                    act = Some("passphrase");
+                                }
+                            });
                         }
                     });
-                    if self.ai.cfg.enabled() {
+                    ui.add_space(6.0);
+                    super::form::group(ui, tr("How it works"), |ui| {
+                        let cfg = &mut self.ai.cfg;
                         ui.horizontal(|ui| {
-                            if ui.add_enabled(!self.ai.settings.busy_test, egui::Button::new(tr("Test connection"))).clicked() {
-                                act = Some("test");
-                            }
-                            if self.ai.settings.busy_test || self.ai.settings.busy_models {
-                                ui.spinner();
+                            ui.label(tr("Steps per question"));
+                            changed |= ui.add(egui::Slider::new(&mut cfg.steps, 1..=STEPS_MAX)).on_hover_text(tr("1: the model plans one step; more: it can investigate (histogram, patterns, context…)")).changed();
+                        });
+                        changed |= ui.checkbox(&mut cfg.explain, tr("Explain the results (one more request)")).changed();
+                        changed |= ui.checkbox(&mut cfg.auto_local, tr("Run steps that only read without asking (local provider)")).changed();
+                        changed |= ui.checkbox(&mut cfg.auto_cloud, tr("Run steps that only read without asking (cloud provider)")).changed();
+                        changed |= ui.checkbox(&mut cfg.writes, tr("Offer changes to the file (each one shown and confirmed first)")).changed();
+                    });
+                    ui.add_space(6.0);
+                    super::form::group(ui, tr("Privacy"), |ui| {
+                        let cfg = &mut self.ai.cfg;
+                        changed |= ui.checkbox(&mut cfg.privacy.redact, tr("Hide secrets in lines sent to a cloud provider (as Share safely does)")).changed();
+                        ui.add_enabled_ui(cfg.privacy.redact || cfg.redact_local, |ui| {
+                            changed |= ui.checkbox(&mut cfg.privacy.ips, tr("Hide IP addresses too")).changed();
+                        });
+                        changed |= ui.checkbox(&mut cfg.redact_local, tr("Hide secrets for a local provider too")).changed();
+                        ui.horizontal(|ui| {
+                            ui.label(tr("File text sent per question, at most"));
+                            let mut kb = (cfg.privacy.limit / 1024) as u32;
+                            if ui.add(egui::DragValue::new(&mut kb).range((privacy::LIMIT_MIN / 1024) as u32..=(privacy::LIMIT_MAX / 1024) as u32).suffix(" KB")).changed() {
+                                cfg.privacy.limit = kb as usize * 1024;
+                                changed = true;
                             }
                         });
-                        match &self.ai.settings.test {
-                            Some(Ok(m)) => {
-                                ui.label(egui::RichText::new(m).color(super::theme::ok_text(ui)));
-                            }
-                            Some(Err(e)) => {
-                                ui.colored_label(ui.visuals().error_fg_color, e);
-                            }
-                            None => {}
-                        }
-                    }
-                    if let keys::Kind::File(path) = &self.ai.store.kind {
-                        ui.add_space(4.0);
-                        ui.label(egui::RichText::new(trf("Portable copy: keys are kept encrypted in {file}.", &[("file", &path.display().to_string())])).weak());
                         ui.horizontal(|ui| {
-                            ui.add(egui::TextEdit::singleline(&mut self.ai.settings.passphrase).password(true).desired_width(160.0).hint_text(tr("passphrase")));
-                            if ui.button(tr("Unlock")).on_hover_text(tr("Use this passphrase to read the key file")).clicked() {
-                                act = Some("unlock");
-                            }
-                            if ui.button(tr("Set passphrase")).on_hover_text(tr("Encrypt the key file with this passphrase instead of a key file next to it (empty: go back to the key file)")).clicked() {
-                                act = Some("passphrase");
+                            changed |= ui.checkbox(&mut cfg.privacy.journal, tr("Keep a journal of what was sent, on this computer")).changed();
+                            if privacy::journal_path().is_some_and(|p| p.exists()) && ui.button(tr("Open")).clicked() {
+                                act = Some("journal");
                             }
                         });
-                    }
-                    ui.separator();
-                    ui.heading(tr("How it works"));
-                    let cfg = &mut self.ai.cfg;
-                    ui.horizontal(|ui| {
-                        ui.label(tr("Steps per question"));
-                        changed |= ui.add(egui::Slider::new(&mut cfg.steps, 1..=STEPS_MAX)).on_hover_text(tr("1: the model plans one step; more: it can investigate (histogram, patterns, context…)")).changed();
-                    });
-                    changed |= ui.checkbox(&mut cfg.explain, tr("Explain the results (one more request)")).changed();
-                    changed |= ui.checkbox(&mut cfg.auto_local, tr("Run steps that only read without asking (local provider)")).changed();
-                    changed |= ui.checkbox(&mut cfg.auto_cloud, tr("Run steps that only read without asking (cloud provider)")).changed();
-                    changed |= ui.checkbox(&mut cfg.writes, tr("Offer changes to the file (each one shown and confirmed first)")).changed();
-                    ui.separator();
-                    ui.heading(tr("Privacy"));
-                    changed |= ui.checkbox(&mut cfg.privacy.redact, tr("Hide secrets in lines sent to a cloud provider (as Share safely does)")).changed();
-                    ui.add_enabled_ui(cfg.privacy.redact || cfg.redact_local, |ui| {
-                        changed |= ui.checkbox(&mut cfg.privacy.ips, tr("Hide IP addresses too")).changed();
-                    });
-                    changed |= ui.checkbox(&mut cfg.redact_local, tr("Hide secrets for a local provider too")).changed();
-                    ui.horizontal(|ui| {
-                        ui.label(tr("File text sent per question, at most"));
-                        let mut kb = (cfg.privacy.limit / 1024) as u32;
-                        if ui.add(egui::DragValue::new(&mut kb).range((privacy::LIMIT_MIN / 1024) as u32..=(privacy::LIMIT_MAX / 1024) as u32).suffix(" KB")).changed() {
-                            cfg.privacy.limit = kb as usize * 1024;
+                        if !cfg.asked.is_empty() && ui.button(tr("Show what is sent before the first request again")).clicked() {
+                            cfg.asked.clear();
                             changed = true;
                         }
                     });
-                    ui.horizontal(|ui| {
-                        changed |= ui.checkbox(&mut cfg.privacy.journal, tr("Keep a journal of what was sent, on this computer")).changed();
-                        if let Some(p) = privacy::journal_path().filter(|p| p.exists()) {
-                            if ui.small_button(tr("Open")).clicked() {
-                                act = Some("journal");
-                                let _ = p;
-                            }
-                        }
-                    });
-                    if !cfg.asked.is_empty() && ui.button(tr("Show what is sent before the first request again")).clicked() {
-                        cfg.asked.clear();
-                        changed = true;
-                    }
                 });
             });
         if !open {

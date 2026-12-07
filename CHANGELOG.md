@@ -50,6 +50,12 @@ All notable changes to BigText. Each release on
 
 ### Changed
 
+- **The AI windows have room**: AI → AI settings… opens in the middle of the window instead of
+  its corner, wider, with its fields in three framed groups (Connection, How it works, Privacy),
+  wider fields with space between the text and their border, and rows and buttons apart. The
+  find bar's Pattern from a description window and the Ask BigText panel got the same padding;
+  the panel's question field is three lines tall with a larger Ask button on the right, and the
+  buttons under an answer are no longer squeezed.
 - **Threads read a large file on Windows through handles of their own**, so the background line
   index and whole-file searches are no longer held back by one another: Windows serializes the
   reads of a file handle opened for synchronous I/O. On a 24-core PC with a 4 GB file in the

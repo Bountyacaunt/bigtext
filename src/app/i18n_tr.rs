@@ -1680,4 +1680,6 @@ pub static TR: &[(&str, &str)] = &[
     ("The bytes are still loading; try again in a moment.", "Baytlar hâlâ yükleniyor; biraz sonra yeniden deneyin."),
     // Hex view: the selection in the status bar.
     ("Sel: {bytes} bytes", "Seçim: {bytes} bayt"),
+    // AI settings: the group of connection fields.
+    ("Connection", "Bağlantı"),
 ];

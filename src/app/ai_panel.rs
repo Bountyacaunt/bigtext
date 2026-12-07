@@ -977,6 +977,7 @@ impl BigTextApp {
             .default_width(560.0)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
+                super::form::roomy(ui);
                 ui.label(trf(
                     "This is the first request to {provider}. BigText sends it this text (secrets hidden), BigText's instructions and the list of its tools, never the file. Later requests add the steps' short results.",
                     &[("provider", name)],
@@ -993,7 +994,12 @@ impl BigTextApp {
                 );
                 egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                     let mut t = c.text.as_str();
-                    ui.add(egui::TextEdit::multiline(&mut t).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
+                    ui.add(
+                        egui::TextEdit::multiline(&mut t)
+                            .font(egui::TextStyle::Monospace)
+                            .margin(super::form::FIELD_MARGIN)
+                            .desired_width(f32::INFINITY),
+                    );
                 });
                 ui.checkbox(&mut c.dont_ask, tr("Do not ask again for this provider"));
                 ui.horizontal(|ui| {
@@ -1087,13 +1093,20 @@ impl BigTextApp {
                 }
                 ui.label(RichText::new(s).weak().small());
             }
-            ui.horizontal(|ui| {
+            // One row: with_layout alone would take the whole height left in the panel.
+            let row = egui::vec2(ui.available_width(), 28.0);
+            ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().button_padding = egui::vec2(14.0, 4.0);
+                let size = egui::vec2(0.0, 28.0);
                 if busy {
-                    if ui.button(tr("Stop")).clicked() {
+                    if ui.add(egui::Button::new(tr("Stop")).min_size(size)).clicked() {
                         stop = true;
                     }
                     ui.spinner();
-                } else if ui.add_enabled(!self.ai.input.trim().is_empty(), egui::Button::new(tr("Ask"))).clicked() {
+                } else if ui
+                    .add_enabled(!self.ai.input.trim().is_empty(), egui::Button::new(tr("Ask")).min_size(size))
+                    .clicked()
+                {
                     submit = true;
                 }
             });
@@ -1133,7 +1146,8 @@ impl BigTextApp {
             let r = ui.add(
                 egui::TextEdit::multiline(&mut self.ai.input)
                     .id(id)
-                    .desired_rows(2)
+                    .margin(super::form::FIELD_MARGIN)
+                    .desired_rows(3)
                     .desired_width(f32::INFINITY)
                     .hint_text(tr("Ask about this file: “find all errors”, “requests slower than 2 s”… (Enter sends)")),
             );
@@ -1201,8 +1215,8 @@ impl BigTextApp {
                     ui.add_space(6.0);
                     egui::Frame::new()
                         .fill(super::theme::faint_fill(ui.visuals()))
-                        .corner_radius(4.0)
-                        .inner_margin(6.0)
+                        .corner_radius(6.0)
+                        .inner_margin(egui::Margin::symmetric(10, 8))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.label(RichText::new(q).strong());
@@ -1222,20 +1236,22 @@ impl BigTextApp {
                     ui.add_space(4.0);
                     answer_ui(ui, a, &mut goto);
                     let lines: Vec<u64> = line_links(a).into_iter().map(|l| l.2).collect();
-                    ui.horizontal(|ui| {
+                    ui.add_space(2.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().button_padding = egui::vec2(8.0, 3.0);
                         if !lines.is_empty()
                             && ui
-                                .small_button(tr("Bookmark these lines"))
+                                .button(tr("Bookmark these lines"))
                                 .on_hover_text(tr("The lines this answer names, as bookmarks (F2 jumps between them)"))
                                 .clicked()
                         {
                             bookmark = Some(lines);
                         }
-                        if ui.small_button(tr("Copy")).clicked() {
+                        if ui.button(tr("Copy")).clicked() {
                             ui.ctx().copy_text(a.clone());
                         }
                         if ui
-                            .small_button(tr("Open in a new tab"))
+                            .button(tr("Open in a new tab"))
                             .on_hover_text(tr("The answer as a new document, to edit and save (a report, for example)"))
                             .clicked()
                         {
@@ -1394,7 +1410,7 @@ fn card_ui(
 ) {
     ui.add_space(3.0);
     egui::Frame::group(ui.style())
-        .inner_margin(6.0)
+        .inner_margin(egui::Margin::symmetric(10, 8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -1429,6 +1445,7 @@ fn card_ui(
                     .add(
                         egui::TextEdit::singleline(&mut t)
                             .font(egui::TextStyle::Monospace)
+                            .margin(super::form::FIELD_MARGIN)
                             .desired_width(f32::INFINITY),
                     )
                     .changed()
@@ -1539,7 +1556,7 @@ fn card_ui(
                 }
                 State::Done => {
                     if c.output.as_ref().is_some_and(|o| o.show.is_some())
-                        && ui.small_button(tr("Show again")).clicked()
+                        && ui.button(tr("Show again")).clicked()
                     {
                         *act = Some((i, "show"));
                     }

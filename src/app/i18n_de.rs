@@ -1680,4 +1680,6 @@ pub static DE: &[(&str, &str)] = &[
     ("The bytes are still loading; try again in a moment.", "Die Bytes werden noch geladen; versuchen Sie es gleich noch einmal."),
     // Hex view: the selection in the status bar.
     ("Sel: {bytes} bytes", "Ausw.: {bytes} Bytes"),
+    // AI settings: the group of connection fields.
+    ("Connection", "Verbindung"),
 ];
