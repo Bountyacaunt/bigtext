@@ -1447,6 +1447,6 @@ mod plain_tests {
             (io::ErrorKind::Unsupported, NOT_BUILT.to_string())
         );
         assert!(info(Path::new("x.parquet"), Kind::Parquet).is_err());
-        assert!(!AVAILABLE);
+        const { assert!(!AVAILABLE) };
     }
 }
