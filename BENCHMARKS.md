@@ -209,8 +209,9 @@ user's PC does.
 
   Replace All stayed at the drive's speed (3.62–4.02 → 3.48–3.93 s).
 - **On the Linux runner the regular expressions ran faster than the literal search** on 10 GB in
-  every run (7.4–8.7 against 4.4 GB/s). On the PC the literal search is the faster one. The cause
-  is not known yet.
+  every run (7.4–8.7 against 4.4 GB/s). On the PC the literal search is the faster one. On
+  8 December 2026 this showed only on runners with an AMD EPYC 7763, not on a 9V74 (see
+  [A cached file on the runners](#a-cached-file-on-the-runners-0220)).
 - **The Windows runner had a different processor than on 23 November** (AMD EPYC 7763 instead of
   Intel Xeon 6973P-C), so its numbers are not compared with 0.12.0's. Its background index stayed
   at 0.27–0.48 GB/s (50 GB would take about 2 minutes there): on Windows the reads of one file
@@ -218,8 +219,10 @@ user's PC does.
   the index. The cause was found on 7 December 2026: Windows serializes the reads of a file
   handle opened for synchronous I/O, so the threads waited for one another (one request at a time
   to the disk as well). Since then each thread reads through a handle of its own; on the PC the
-  line index of a cached 4 GB file went from 4.7 to 16.5 GB/s. The runners will be measured again
-  with the next release.
+  line index of a cached 4 GB file went from 4.7 to 16.5 GB/s. With 0.22.0 the Windows runner
+  still indexed at about 0.4 GB/s in this benchmark, because there the 10 GB file keeps evicting
+  the others from its 16 GB of memory and every run reads its disk: the same runner indexes a
+  cached 1 GB file at 14 GB/s, see [A cached file on the runners](#a-cached-file-on-the-runners-0220).
 - **The 10 GB file does not fit in the macOS arm64 runner's 7 GB of memory**, so its 10 GB
   searches read the disk.
 - **The macOS runners indexed faster than with 0.12.0.** 10 GB took 9.3–10.0 s instead of
@@ -229,6 +232,41 @@ user's PC does.
   changed from 10 MB to 161 MB between identical runs, so it is left out.
 - **Intel Macs**: the macOS x64 build ran the core benchmark on every test file; the window itself
   was not tested there.
+
+### A cached file on the runners (0.22.0)
+
+On 8 December 2026 the bench workflow's `cached` set read the 1 GB test file once and then ran
+the core benchmark on it 3 times in a row, so the file came from memory and not from the
+runner's disk: once with the published 0.22.0 binaries and once with 0.21.0's. Raw reports:
+[`bench/2026-12-08-ci-cached/`](bench/2026-12-08-ci-cached/) (`cached-io.txt` is the I/O test:
+how fast one thread of the runner reads the cached file).
+
+| 1 GB, cached, 0.22.0 | Linux x64 | macOS arm64 | macOS x64 (Intel) | Windows x64 |
+|---|---|---|---|---|
+| Runner | AMD EPYC 9V74, 4 vCPU, 16 GB | Apple M1 (virtual), 3 cores, 7 GB | Intel i7-8700B, 4 cores, 14 GB | AMD EPYC 9V74, 4 vCPU, 16 GB |
+| Background line index | 0.03 s (29.6–31.2 GB/s) | 0.05–0.07 s (14.8–18.2 GB/s) | 0.04–0.05 s (18.8–22.3 GB/s) | 0.07 s (13.9–14.2 GB/s) |
+| Literal search | 10.96–11.57 GB/s | 6.08–8.80 GB/s | 5.52–5.77 GB/s | 8.72–9.65 GB/s |
+| Case-insensitive search | 6.75–6.89 GB/s | 4.58–5.39 GB/s | 2.95–3.96 GB/s | 5.84–6.00 GB/s |
+| Regex `id=99\d{4} ` | 8.51–10.11 GB/s | 8.60–9.12 GB/s | 4.55–5.80 GB/s | 8.15–8.94 GB/s |
+| One thread reading the file (I/O test) | 10.15 GB/s | 4.99 GB/s | 4.14 GB/s | 8.26 GB/s |
+
+- **The 0.4 GB/s of the Windows runner was its disk.** In the full benchmark the same runner type
+  indexed 1 GB in 1.37–2.46 s; from memory it takes 0.07 s, 20–35 times less.
+- **On Windows the threads now read at the same time.** The two runs did not get the same
+  processor, so compare each with its own runner's single-thread reading speed: with 0.21.0
+  (AMD EPYC 7763) the index ran at 4.0–4.9 GB/s, no faster than one thread reading the file
+  (5.3 GB/s); with 0.22.0 (EPYC 9V74) at 13.9–14.2 GB/s, 1.7 times one thread (8.3 GB/s). On
+  Linux, where nothing changed between the two versions, the index was 1.0 and 3.0 times one
+  thread.
+- **The runners' processors differ from run to run**, also on the same day: Linux and Windows got
+  an AMD EPYC 7763 for 0.21.0 and a 9V74 for 0.22.0, and on the 7763 one thread read the cached
+  file at only 2.4 GB/s on Linux (mapped views of it: 18–19 GB/s). Figures from different runs
+  are compared only through such ratios.
+- **On the EPYC 7763 the literal search is slower than the regex** (Linux, 0.21.0: 3.96–4.06
+  against 7.41–7.77 GB/s, as on 25 November), on the 9V74 it is not (10.96–11.57 against
+  8.51–10.11 GB/s), so it depends on the processor.
+- **A disk is still a disk**: a file that is not cached is read at the drive's speed (0.9–1.1
+  GB/s on the test PC's NVMe drive with 8 threads), and the index cannot be faster than that.
 
 ## Earlier runs
 

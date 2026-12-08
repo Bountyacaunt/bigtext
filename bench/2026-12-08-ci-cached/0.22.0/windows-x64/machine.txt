@@ -1,0 +1,6 @@
+BigText v0.22.0, release binaries (bigtext-windows-x64.zip)
+runner: windows-latest (Windows X64), image win25-vs2026 20261129.326.1
+date: 2026-12-08 04:03 UTC
+CPU: AMD EPYC 9V74 80-Core Processor                , 4 logical
+RAM: 16 GiB
+D:              220G  165M  220G   1% /d

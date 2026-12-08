@@ -1,0 +1,8 @@
+BigText v0.22.0, release binaries (bigtext-linux-x64.tar.gz)
+runner: ubuntu-latest (Linux X64), image ubuntu26 20261129.15.1
+date: 2026-12-08 04:03 UTC
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V74 80-Core Processor
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       929Mi        14Gi        41Mi       919Mi        14Gi
+/dev/root       145G   58G   87G  40% /

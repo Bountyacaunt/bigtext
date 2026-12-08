@@ -1,0 +1,5 @@
+pread 16MB reused buffer + count: 5.29 GB/s (9069552)
+fresh mmap views of 64 MB + count: 2.41 GB/s (9069552)
+fresh mmap views of 1024 MB + count: 2.34 GB/s (9069552)
+global mmap pass 0 + count: 2.69 GB/s (9069552)
+global mmap pass 1 + count: 17.44 GB/s (9069552)

@@ -1,0 +1,15 @@
+file: testdata/random-lines-1g.txt
+private memory at start: n/a
+private memory right after open (mapping created, nothing read): n/a
+size: 1.00 GB (1073741834 bytes), backing: pread, encoding: UTF-8, line endings: LF
+open + detect: 1.57 ms
+first screen (60 rows, 6919 chars): 0.228 ms  => open-to-first-screen 1.79 ms
+go-to line before indexing (estimate + layout of 50 rows): avg 0.224 ms, max 0.403 ms
+index: 0.04 s (24732 MB/s), 9069553 lines, index memory 130.00 KB (0.0124% of file)
+private memory with file open + index: n/a
+go-to line after indexing (exact=true, + layout of 50 rows): avg 0.239 ms, max 0.955 ms
+literal "timeout connection": 43615 matches in 0.11 s = 9575 MB/s (9.35 GB/s) [memmem] [3 threads]
+literal (ignore case) "timeout connection": 43615 matches in 0.16 s = 6272 MB/s (6.12 GB/s) [regex] [3 threads]
+regex "id=99\\d{4} ": 90628 matches in 0.11 s = 9505 MB/s (9.28 GB/s) [regex] [3 threads]
+regex "ERROR\\] id=\\d+ timeout": 36705 matches in 0.13 s = 7645 MB/s (7.47 GB/s) [regex] [3 threads]
+private memory at end (file open, idle): n/a
