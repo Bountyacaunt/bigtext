@@ -16,6 +16,12 @@ on:
         description: "Runs per file"
         required: false
         default: "3"
+      set:
+        description: "all: every test file, then the cached file; cached: only the cached 1 GB file"
+        required: false
+        type: choice
+        options: [all, cached]
+        default: all
 
 permissions:
   contents: read
@@ -78,6 +84,10 @@ jobs:
       # The 10 GB file only when the disk has room for it (macOS runners have little).
       - name: Generate the test files
         run: |
+          if [ "${{ inputs.set }}" = cached ]; then
+            "$BIN/gen-testfiles" --out testdata --only random-lines-1g
+            exit 0
+          fi
           "$BIN/gen-testfiles" --out testdata --only random-lines-1g,single-line-2g,short-lines-100m,utf16le,cp1251
           free_gb=$(df -Pk testdata | awk 'NR == 2 { print int($4 / 1048576) }')
           echo "free disk after the small files: ${free_gb} GB" | tee -a out/machine.txt
@@ -89,6 +99,7 @@ jobs:
 
       # As scripts/bench.sh, but without Replace All on 10 GB (it would write another 10 GB).
       - name: Benchmarks
+        if: inputs.set != 'cached'
         run: |
           for run in $(seq 1 "${{ inputs.runs || '3' }}"); do
             for f in random-lines-1g.txt single-line-2g.txt short-lines-100m.txt utf16le.txt cp1251.txt; do
@@ -99,6 +110,21 @@ jobs:
             fi
           done
           tail -n +1 out/*.txt
+
+      # The same 1 GB file again and again: the first run reads it into the file cache (16 GB of
+      # memory on Linux and Windows), the others measure the program and not the runner's disk,
+      # which the 10 GB file keeps evicting the other files from in the step above. The I/O test
+      # gives the cached read speed of the runner itself (pread or ReadFile, mmap views).
+      - name: Cached file
+        run: |
+          f=testdata/random-lines-1g.txt
+          "$BIN/bigtext-bench" "$f" --no-replace > out/cached-warmup.txt
+          for run in $(seq 1 "${{ inputs.runs || '3' }}"); do
+            "$BIN/bigtext-bench" "$f" --no-replace > "out/cached-run$run.txt"
+          done
+          BIGTEXT_IO_TEST=1 "$BIN/bigtext-bench" "$f" > out/cached-io.txt
+          grep -H -E '^(index|literal|regex)' out/cached-*.txt
+          cat out/cached-io.txt
 
       - uses: actions/upload-artifact@v7
         if: always()
