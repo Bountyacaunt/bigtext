@@ -41,8 +41,20 @@ const CTRL_SHIFT: Modifiers = Modifiers {
     mac_cmd: false,
     command: true,
 };
+const CTRL_ALT: Modifiers = Modifiers {
+    alt: true,
+    ctrl: true,
+    shift: false,
+    mac_cmd: false,
+    command: true,
+};
 const SHIFT: Modifiers = Modifiers::SHIFT;
 const ALT: Modifiers = Modifiers::ALT;
+/// The log of the investigation case steps.
+const INCIDENT_LOG: &str = "2026-12-08T09:00:00+05:00 INFO checkout started\n\
+                            2026-12-08T09:01:02+05:00 ERROR pay timeout order=7\n\
+                            2026-12-08T09:01:05+05:00 WARN retry order=7\n\
+                            2026-12-08T09:02:00+05:00 ERROR pay failed order=7\n";
 
 pub struct Ctx {
     queue: VecDeque<(Vec<Event>, Modifiers)>,
@@ -444,6 +456,7 @@ fn setup_files(dir: &Path) -> std::io::Result<()> {
          2024-05-01 10:00:02.789 [http-2] ERROR com.shop.Pay - Payment failed\n",
     )?;
     std::fs::write(dir.join("alerts.log"), "INFO start\nERROR old\n")?;
+    std::fs::write(dir.join("incident.log"), INCIDENT_LOG)?;
     std::fs::write(dir.join("shop.sql"), SHOP_SQL)?;
     std::fs::write(
         dir.join("excel.csv"),
@@ -9752,6 +9765,228 @@ r-2
                 let got = (d.title.clone(), d.view.caret);
                 app.compare_logs.open = false;
                 check(ok, format!("{got:?}"))
+            }),
+        );
+        s("open incident.log", open_step("incident.log"));
+        s(
+            "investigation case: Ctrl+Alt+F2 adds the caret's line, and its note is typed",
+            Box::new(|app, c| {
+                if c.first() {
+                    app.case = Default::default();
+                    let ls = INCIDENT_LOG.find('\n').unwrap() as u64 + 1;
+                    doc(app).set_caret(ls + 3, false);
+                    c.key(Key::F2, CTRL_ALT);
+                    return Step::Wait;
+                }
+                let n = app.case.case.as_ref().map_or(0, |k| k.evidence.len());
+                if c.mark == 0 {
+                    if !app.case.open || n != 1 {
+                        return if c.waited() > Duration::from_secs(3) {
+                            Step::Fail(format!(
+                                "open {}, {n} lines, {:?}",
+                                app.case.open, app.case.error
+                            ))
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    // The new line's note has the keyboard.
+                    c.typed("first timeout");
+                    c.mark = 1;
+                    return Step::Wait;
+                }
+                let k = app.case.case.as_ref().unwrap();
+                let ev = &k.evidence[0];
+                if ev.note != "first timeout" && c.waited() < Duration::from_secs(3) {
+                    return Step::Wait;
+                }
+                c.mark = 0;
+                check(
+                    ev.note == "first timeout"
+                        && ev.line == 2
+                        && ev.line_exact
+                        && ev.text == "2026-12-08T09:01:02+05:00 ERROR pay timeout order=7"
+                        && ev.utc.as_deref() == Some("2026-12-08T04:01:02Z")
+                        && k.sources.len() == 1
+                        && k.sources[0].path.ends_with("incident.log")
+                        && app.case.dirty,
+                    format!("{ev:?}, sources {:?}", k.sources),
+                )
+            }),
+        );
+        s(
+            "investigation case: two selected lines, a title, saved beside the log",
+            Box::new(|app, c| {
+                let third = INCIDENT_LOG.match_indices('\n').nth(1).unwrap().0 as u64 + 1;
+                doc(app).select(third + 4, third + 60);
+                let Some(i) = app.add_line_to_case() else {
+                    return Step::Fail(format!("{:?}", app.case.error));
+                };
+                if let Some(k) = app.case.case.as_mut() {
+                    k.title = "Payment incident".into();
+                }
+                let path = c.file("incident.bigtext-case");
+                if !app.save_case_to(&path) {
+                    return Step::Fail(format!("{:?}", app.case.error));
+                }
+                let back = bigtext::case::Case::load(&path);
+                let ok = back.as_ref().is_ok_and(|k| {
+                    k.evidence.len() == 2
+                        && k.evidence[1].text
+                            == "2026-12-08T09:01:05+05:00 WARN retry order=7\n2026-12-08T09:02:00+05:00 ERROR pay failed order=7"
+                        && k.evidence[1].line == 3
+                        && k.sources[0].rel.as_deref() == Some("incident.log")
+                        && k.title == "Payment incident"
+                });
+                check(
+                    i == 1 && ok && !app.case.dirty,
+                    format!("index {i}, {back:?}"),
+                )
+            }),
+        );
+        s(
+            "screenshot: investigation case",
+            shot_step("selftest-case.png"),
+        );
+        s(
+            "investigation case: Check finds the lines moved by a line written above them",
+            Box::new(|app, c| {
+                if c.first() {
+                    // The tab maps the file, which Windows does not let be rewritten.
+                    if let Some(id) = app
+                        .docs
+                        .iter()
+                        .find(|d| d.title == "incident.log")
+                        .map(|d| d.id)
+                    {
+                        app.close_tab(id, true);
+                    }
+                    return Step::Wait;
+                }
+                if c.mark == 0 {
+                    let moved = format!("2026-12-08T08:59:59+05:00 INFO boot\n{INCIDENT_LOG}");
+                    if std::fs::write(c.file("incident.log"), moved).is_err() {
+                        return if c.waited() > Duration::from_secs(5) {
+                            Step::Fail("incident.log could not be rewritten".into())
+                        } else {
+                            Step::Wait
+                        };
+                    }
+                    app.start_case_job(false);
+                    c.mark = 1;
+                    return Step::Wait;
+                }
+                use bigtext::case::{EvidenceState, SourceState};
+                let Some(r) = app.case.report.clone().filter(|_| !app.case.running()) else {
+                    return if c.waited() > Duration::from_secs(10) {
+                        Step::Fail(format!(
+                            "running {}, {:?}",
+                            app.case.running(),
+                            app.case.error
+                        ))
+                    } else {
+                        Step::Wait
+                    };
+                };
+                c.mark = 0;
+                check(
+                    r.sources == [(1, SourceState::Replaced)]
+                        && r.evidence == [EvidenceState::Changed, EvidenceState::Changed],
+                    format!("{r:?}"),
+                )
+            }),
+        );
+        s(
+            "investigation case: Find moved lines puts both back where they are now",
+            Box::new(|app, c| {
+                if c.first() {
+                    app.start_case_job(true);
+                    return Step::Wait;
+                }
+                if app.case.running() || app.case.moved.is_none() {
+                    return if c.waited() > Duration::from_secs(10) {
+                        Step::Fail(format!("{:?}", app.case.error))
+                    } else {
+                        Step::Wait
+                    };
+                }
+                let k = app.case.case.as_ref().unwrap();
+                let lines: Vec<u64> = k.evidence.iter().map(|e| e.line).collect();
+                let ok = app.case.report.as_ref().is_some_and(|r| r.all_ok());
+                check(
+                    app.case.moved == Some(2) && lines == [3, 4] && ok && app.case.dirty,
+                    format!(
+                        "moved {:?}, lines {lines:?}, {:?}",
+                        app.case.moved, app.case.report
+                    ),
+                )
+            }),
+        );
+        s(
+            "investigation case: a line opens its file with the lines selected",
+            Box::new(|app, c| {
+                if c.first() {
+                    app.goto_evidence(1);
+                    return Step::Wait;
+                }
+                if !wait_ready(app) {
+                    return Step::Wait;
+                }
+                let ev = app.case.case.as_ref().unwrap().evidence[1].clone();
+                let d = doc(app);
+                check(
+                    d.title == "incident.log" && d.selection() == (ev.start, ev.end),
+                    format!(
+                        "{} {:?}, want {:?}",
+                        d.title,
+                        d.selection(),
+                        (ev.start, ev.end)
+                    ),
+                )
+            }),
+        );
+        s(
+            "investigation case: the report, bookmarks added, the .bigtext-case file opens in the window",
+            Box::new(|app, c| {
+                if c.first() {
+                    let md = app.case_markdown().unwrap_or_default();
+                    if !md.starts_with("# Payment incident\n\n## Sources\n")
+                        || !md.contains("### 1. incident.log, Line 3 · 2026-12-08T09:01:02+05:00\n\nfirst timeout\n")
+                    {
+                        return Step::Fail(format!("markdown {md:?}"));
+                    }
+                    let active = app.active;
+                    let d = &mut app.docs[active];
+                    d.clear_bookmarks();
+                    d.set_bookmark_note(0, "boot");
+                    if app.add_bookmarks_to_case() != 1 {
+                        return Step::Fail(format!("{:?}", app.case.error));
+                    }
+                    let path = c.file("incident.bigtext-case");
+                    if !app.save_case_to(&path) {
+                        return Step::Fail(format!("{:?}", app.case.error));
+                    }
+                    app.case = Default::default();
+                    let tabs = app.docs.len();
+                    app.open_path(path);
+                    let k = app.case.case.as_ref();
+                    let notes: Vec<String> = k
+                        .map(|k| k.evidence.iter().map(|e| e.note.clone()).collect())
+                        .unwrap_or_default();
+                    let ok = app.case.open
+                        && !app.case.dirty
+                        && app.docs.len() == tabs
+                        && notes == ["first timeout", "", "boot"];
+                    let active = app.active;
+                    app.docs[active].clear_bookmarks();
+                    return if ok {
+                        Step::Wait
+                    } else {
+                        Step::Fail(format!("open {}, tabs {} → {}, notes {notes:?}", app.case.open, tabs, app.docs.len()))
+                    };
+                }
+                app.case = Default::default();
+                Step::Next
             }),
         );
         s("open access.log", open_step("access.log"));

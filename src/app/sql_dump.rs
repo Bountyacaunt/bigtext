@@ -511,6 +511,7 @@ impl BigTextApp {
                                 path,
                                 title,
                                 bytes,
+                                addr: None,
                             }))
                         }
                         Ok(None) => {

@@ -531,7 +531,7 @@ pub fn format_delta(ms: i64) -> String {
 }
 
 /// The civil date of a day count from [`days_from_civil`] (H. Hinnant's algorithm).
-fn civil_from_days(z: i64) -> (i64, i64, i64) {
+pub fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;

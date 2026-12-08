@@ -74,6 +74,8 @@ pub enum Cmd {
     NoteOnLine,
     Bookmarks,
     ExportBookmarks,
+    AddToCase,
+    Case,
     ReadOnly,
     Find,
     Replace,
@@ -199,7 +201,7 @@ const CTRL_ALT: Modifiers = Modifiers {
 
 impl Cmd {
     /// The bookmark and folding commands, as the menus list them.
-    pub const BOOKMARKS: [Cmd; 7] = [
+    pub const BOOKMARKS: [Cmd; 8] = [
         Cmd::ToggleBookmark,
         Cmd::NoteOnLine,
         Cmd::NextBookmark,
@@ -207,6 +209,7 @@ impl Cmd {
         Cmd::Bookmarks,
         Cmd::ExportBookmarks,
         Cmd::ClearBookmarks,
+        Cmd::AddToCase,
     ];
     pub const FOLDING: [Cmd; 5] = [
         Cmd::Fold,
@@ -216,7 +219,7 @@ impl Cmd {
         Cmd::UnfoldAll,
     ];
 
-    pub const ALL: [Cmd; 143] = [
+    pub const ALL: [Cmd; 145] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenHex,
@@ -274,6 +277,8 @@ impl Cmd {
         Cmd::NoteOnLine,
         Cmd::Bookmarks,
         Cmd::ExportBookmarks,
+        Cmd::AddToCase,
+        Cmd::Case,
         Cmd::ReadOnly,
         Cmd::Find,
         Cmd::Replace,
@@ -462,6 +467,8 @@ impl Cmd {
             Cmd::NoteOnLine => "Note on this line…",
             Cmd::Bookmarks => "Bookmarks…",
             Cmd::ExportBookmarks => "Save bookmarks as Markdown…",
+            Cmd::AddToCase => "Add line to case",
+            Cmd::Case => "Investigation case…",
             Cmd::ReadOnly => "Read-only",
             Cmd::Find => "Find…",
             Cmd::Replace => "Replace…",
@@ -597,7 +604,8 @@ impl Cmd {
             | Cmd::LinesToArray
             | Cmd::LogfmtTable
             | Cmd::LogFormats
-            | Cmd::SqlDump => "File",
+            | Cmd::SqlDump
+            | Cmd::Case => "File",
             Cmd::Undo
             | Cmd::Redo
             | Cmd::Cut
@@ -616,6 +624,7 @@ impl Cmd {
             | Cmd::NoteOnLine
             | Cmd::Bookmarks
             | Cmd::ExportBookmarks
+            | Cmd::AddToCase
             | Cmd::ColumnEditor
             | Cmd::PasteHistory
             | Cmd::CopyMarkdown
@@ -695,6 +704,7 @@ impl Cmd {
             Cmd::NextBookmark => key(Modifiers::NONE, Key::F2),
             Cmd::PrevBookmark => key(Modifiers::SHIFT, Key::F2),
             Cmd::NoteOnLine => key(CTRL_SHIFT, Key::F2),
+            Cmd::AddToCase => key(CTRL_ALT, Key::F2),
             Cmd::Find => key(CTRL, Key::F),
             Cmd::Replace => key(CTRL, Key::H),
             Cmd::FindNext => key(Modifiers::NONE, Key::F3),
@@ -1011,6 +1021,10 @@ impl BigTextApp {
             Cmd::NoteOnLine => self.note_on_line(),
             Cmd::Bookmarks => self.bookmarks.open = true,
             Cmd::ExportBookmarks => self.save_bookmarks_markdown(),
+            Cmd::AddToCase => {
+                self.add_line_to_case();
+            }
+            Cmd::Case => self.open_case_window(),
             Cmd::ReadOnly => {
                 doc(self)
                     .into_iter()
@@ -1401,6 +1415,9 @@ impl BigTextApp {
                 d.is_some_and(|d| !d.bookmarks.is_empty())
             }
             Cmd::NoteOnLine => d.is_some_and(|d| d.is_ready()),
+            Cmd::AddToCase => {
+                d.is_some_and(|d| d.is_ready() && super::case_window::origin(d).is_some())
+            }
             Cmd::Text(_) | Cmd::ToggleComment => d.is_some_and(|d| d.editable()),
             _ => true,
         }
@@ -1521,6 +1538,7 @@ impl BigTextApp {
                     }
                 });
                 ui.menu_button(tr("Sessions"), |ui| self.sessions_menu(ui));
+                run = run.or(self.item(ui, Cmd::Case));
                 let recent = self.recent.clone();
                 ui.add_enabled_ui(!recent.is_empty(), |ui| {
                     ui.menu_button(tr("Open recent"), |ui| {

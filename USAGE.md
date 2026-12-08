@@ -63,6 +63,8 @@ bigtext-cli values FIELD FILE [-o OUT]                         a JSON Lines / lo
 bigtext-cli gaps FILE [--min 30s]                              time gaps, with line numbers
 bigtext-cli patterns FILE [--top N] [--rare] [-o OUT]          message templates with counts
 bigtext-cli compare-logs BEFORE AFTER [--top N]                 before / after a deploy, as Markdown
+bigtext-cli case CASE add FILE:LINE [--lines N] [--note TEXT]   a line into an investigation case
+bigtext-cli case CASE [show | check [--relocate] | report [-o OUT]]  its files and lines, are they in place
 bigtext-cli ask FILE QUESTION... [--plan] [--json]            the AI assistant (AI → AI settings)
 ```
 
@@ -84,6 +86,9 @@ and `--not PAT`. `filter` and `levels` take `-A N` / `-B N` / `-C N` (lines afte
 `--entries` (whole log entries) and `-n` (line numbers, `12:` a match and `13-` context), with
 `--` between groups like grep, and `--from TIME` / `--to TIME` (only the lines between two
 times).
+`case CASE add` creates the case file when it is missing (`--title TEXT` names it) and adds `N`
+lines from `LINE` on; `check` reads only each file's start and the evidence's bytes, and
+`--relocate` moves the lines it finds again to where they are now and saves the case.
 
 ### Exit codes
 
@@ -91,7 +96,7 @@ times).
 | --- | --- | --- |
 | 0 | Done: something was found, or the files are the same | all |
 | 1 | Nothing was found | `filter`, `grep`, `count`, `levels`, `extract`, `jsonl` / `query`, `values`, `gaps`, `report` (no requests), `csv … where`, `head`, `tail`, `slice`, `replace`, `saved`, `sqldump tables` and `sqldump split` (no tables), `sqldump rows` (no rows), `split` (an empty file) |
-| 1 | The files differ, or the check found problems | `diff`, `only-in` (lines only in A), `jsondiff`, `diff-table`, `validate` |
+| 1 | The files differ, or the check found problems | `diff`, `only-in` (lines only in A), `jsondiff`, `diff-table`, `validate`, `case check` (a line not in place or not checked) |
 | 2 | An error: a wrong option, a file that cannot be read or written; with several files, any of them; for `ask`, the provider's error | all |
 
 The commands that write a converted or reordered file (`convert`, `sort`, `uniq`, `transform`,
@@ -171,6 +176,7 @@ Network and removable drives (and, on Linux, spinning disks) always use one thre
 | Alt+Z | Toggle word wrap |
 | Ctrl+F2 / F2 / Shift+F2 | Toggle / next / previous bookmark |
 | Ctrl+Shift+F2 | Note on this line (bookmarks it; Edit → Bookmarks… lists them) |
+| Ctrl+Alt+F2 | Add the line (or the selected lines) to the investigation case |
 | Ctrl+\\ | Split view |
 | Double / triple click | Select word / line |
 | Alt+drag, Shift+Alt+arrows | Column (block) selection |

@@ -5,6 +5,18 @@ All notable changes to BigText. Each release on
 
 ## Unreleased
 
+### Added
+
+- **Investigation cases** (File → Investigation case…): the lines of an incident from several
+  files, local or remote, in a `.bigtext-case` file to keep or hand on. **Edit → Add line to
+  case** (Ctrl+Alt+F2) adds the caret's line or the selected lines with a note, and the Bookmarks
+  window adds a file's bookmarks. The case keeps where each line is, its timestamp and zone, a
+  hash and a short excerpt, never the files. **Check** tells which files grew, changed or were
+  replaced and which lines are still in place, **Find moved lines** finds them again after lines
+  were written above them, a click opens the file at the lines, and the case is sorted by time
+  and saved as a Markdown report. `bigtext-cli case CASE add FILE:LINE`, `show`, `check
+  [--relocate]` (exit code 1 when a line is not in place) and `report`.
+
 ### Added (contributed by Bountyacaunt)
 
 - **Right-click menus in the text**: cut, copy, paste, delete and select all; highlight, filter by

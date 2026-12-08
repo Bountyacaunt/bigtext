@@ -527,6 +527,7 @@ impl BigTextApp {
                             path,
                             title: title.clone(),
                             bytes: c.bytes,
+                            addr: None,
                         }))
                     }
                     Ok(c) => failed(&path, super::remote::ssh_error(&c.errors, code)),

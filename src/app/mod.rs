@@ -6,6 +6,7 @@ pub mod ai_settings;
 pub mod alerts;
 pub mod archive;
 pub mod bookmarks;
+pub mod case_window;
 pub mod clipboard;
 pub mod column_chart;
 pub mod column_editor;
@@ -498,6 +499,7 @@ pub struct BigTextApp {
     pub bookmarks: bookmarks::BookmarksUi,
     /// Search → Compare logs.
     pub compare_logs: compare_logs::CompareLogsUi,
+    pub case: case_window::CaseUi,
     pub sql_dump: sql_dump::DumpUi,
     pub share: share::ShareUi,
     pub nav: nav::NavHistory,
@@ -964,6 +966,7 @@ impl BigTextApp {
             log_formats: log_formats::LogFormatsUi::default(),
             bookmarks: bookmarks::BookmarksUi::default(),
             compare_logs: compare_logs::CompareLogsUi::default(),
+            case: case_window::CaseUi::default(),
             sql_dump: sql_dump::DumpUi::default(),
             share: share::ShareUi::default(),
             nav: nav::NavHistory::default(),
@@ -1244,6 +1247,14 @@ impl BigTextApp {
     }
 
     pub fn open_path(&mut self, path: PathBuf) {
+        // An investigation case opens in its window, not as text.
+        if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case(bigtext::case::EXTENSION))
+            && path.is_file()
+        {
+            return self.open_case_file(path);
+        }
         let canon = std::path::absolute(&path).unwrap_or(path);
         // An archive opens again for another of its files.
         let archive = bigtext::decompress::detect_archive(&canon).is_some();
@@ -2446,14 +2457,27 @@ impl BigTextApp {
         }
         if ctx.input(|i| i.viewport().close_requested()) && !self.exit_confirmed {
             let n = self.docs.iter().filter(|d| d.is_modified()).count();
-            if n > 0 {
+            let case = self.case.dirty && self.case.case.is_some();
+            if n > 0 || case {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 self.confirm = Some(Confirm {
                     title: i18n::tr("Unsaved changes").into(),
-                    message: i18n::trf(
-                        "{n} document(s) have unsaved changes. Exit and discard them?",
-                        &[("n", &n.to_string())],
-                    ),
+                    message: if n == 0 {
+                        i18n::tr(
+                            "The investigation case has unsaved changes. Exit and discard them?",
+                        )
+                        .into()
+                    } else if case {
+                        i18n::trf(
+                            "{n} document(s) and the investigation case have unsaved changes. Exit and discard them?",
+                            &[("n", &n.to_string())],
+                        )
+                    } else {
+                        i18n::trf(
+                            "{n} document(s) have unsaved changes. Exit and discard them?",
+                            &[("n", &n.to_string())],
+                        )
+                    },
                     action: ConfirmAction::Exit,
                     checkbox: None,
                 });
@@ -3251,6 +3275,7 @@ impl eframe::App for BigTextApp {
         self.log_formats_window(&ctx);
         self.bookmarks_window(&ctx);
         self.compare_logs_window(&ctx);
+        self.case_window(&ctx);
         self.sql_dump_window(&ctx);
         self.share_window(&ctx);
         self.symbols_window(&ctx);

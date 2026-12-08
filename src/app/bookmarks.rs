@@ -223,7 +223,7 @@ impl BigTextApp {
         }
         let mut open = true;
         let (mut goto, mut remove, mut set) = (None, None, None);
-        let (mut copy, mut save) = (false, false);
+        let (mut copy, mut save, mut to_case) = (false, false, false);
         egui::Window::new(tr("Bookmarks"))
             .open(&mut open)
             .default_size([720.0, 420.0])
@@ -248,6 +248,14 @@ impl BigTextApp {
                         .clicked()
                     {
                         save = true;
+                    }
+                    let can = any && super::case_window::origin(d).is_some();
+                    if ui
+                        .add_enabled(can, egui::Button::new(tr("Add to case")))
+                        .on_hover_text(tr("Puts the bookmarked lines with their notes into the investigation case (File → Investigation case)"))
+                        .clicked()
+                    {
+                        to_case = true;
                     }
                 });
                 if d.bookmarks.is_empty() {
@@ -322,6 +330,9 @@ impl BigTextApp {
         }
         if save {
             self.save_bookmarks_markdown();
+        }
+        if to_case {
+            self.add_bookmarks_to_case();
         }
         self.bookmarks.open = open;
     }

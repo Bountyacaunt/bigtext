@@ -246,6 +246,9 @@ pub struct Document {
     pub temporary: bool,
     /// A file on an SSH server read in place: searches run there with grep.
     pub remote_ssh: Option<bigtext::remote::SshFile>,
+    /// The address of a remote file read in place or downloaded whole (its offsets are the
+    /// remote file's): what an investigation case points to.
+    pub remote_addr: Option<String>,
     /// Progress and cancellation of the open job (shown while a compressed file is unpacked).
     pub unpacking: Option<(bigtext::jobs::Progress, CancelToken)>,
     /// The rest of an unpacked copy that is open already is still being unpacked.
@@ -463,6 +466,7 @@ impl Document {
             member: None,
             temporary: false,
             remote_ssh: None,
+            remote_addr: None,
             unpacking: None,
             growing: None,
             sel_chars: std::cell::Cell::new(None),

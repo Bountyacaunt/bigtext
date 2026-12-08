@@ -257,6 +257,19 @@ keyboard shortcuts.
   heading per bookmark with its line number and note, and the line in a code block. The notes
   are kept with the session (and named sessions), and **AI → Incident report from bookmarks**
   reads them too.
+- **Investigation cases** (File → Investigation case…): the lines of an incident from several
+  files (local, web, S3, SSH, inside an archive or a compressed file) in one `.bigtext-case` file
+  to keep or hand on. **Edit → Add line to case** (Ctrl+Alt+F2) adds the caret's line or the
+  selected lines, and the Bookmarks window adds a file's bookmarks with their notes. The case
+  keeps each file's path (also relative to the case, so a folder moved to another computer still
+  works), size, time and a hash of its start, and for each piece of evidence its place, line
+  number, the line's timestamp and zone (and UTC), a hash, a short excerpt and a note — never the
+  files themselves, and no passwords or signed parameters of an address. **Check** tells which
+  files grew, changed or were replaced and which lines are still in place; **Find moved lines**
+  finds a line again after lines were written above it. A click on a line opens its file with
+  the lines selected; the case sorts by time and is copied or saved as a Markdown report.
+  Opening a `.bigtext-case` (File → Open, the command line, drag and drop) shows it in the
+  window and opens nothing else, and the case has paths and excerpts in it: look before sharing.
 - **Split view** (Ctrl+\\): two panes over one document with independent scrolling.
 - **Syntax highlighting** for logs, JSON (with `//` and `/* */` comments too), XML/HTML, CSV/TSV, SQL, INI/TOML, YAML (keys, anchors,
   tags, block scalars), CSS/SCSS/Less, Markdown (headings, emphasis, links, fenced code),

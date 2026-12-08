@@ -15,6 +15,131 @@ use crate::jobs::CancelToken;
 use crate::search::Query;
 
 // ---------------------------------------------------------------------------------------------
+// Addresses
+
+/// A remote file as File → Open remote file or URL takes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Address {
+    /// `target` is `user@host` or `host`; a `path` without a leading `/` is in the home folder.
+    Ssh {
+        target: String,
+        port: Option<u16>,
+        path: String,
+    },
+    Http {
+        url: String,
+    },
+}
+
+impl Address {
+    /// The address again, in a form [`parse_address`] reads back to the same file.
+    pub fn to_address(&self) -> String {
+        match self {
+            Address::Http { url } => url.clone(),
+            // scp's form keeps a path in the home folder; it needs a user.
+            Address::Ssh {
+                target,
+                port: None,
+                path,
+            } if target.contains('@') => format!("{target}:{path}"),
+            Address::Ssh { target, port, path } => {
+                let port = port.map(|p| format!(":{p}")).unwrap_or_default();
+                let path = if path.starts_with('/') || path.starts_with('~') {
+                    path.trim_start_matches('/').to_string()
+                } else {
+                    format!("~/{path}")
+                };
+                format!("ssh://{target}{port}/{path}")
+            }
+        }
+    }
+
+    /// The name shown on the tab: `host:/path/name` → `name (host)`.
+    pub fn title(&self) -> String {
+        match self {
+            Address::Ssh { target, path, .. } => {
+                let host = target.rsplit('@').next().unwrap_or(target);
+                format!(
+                    "{} ({host})",
+                    path.rsplit('/')
+                        .next()
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or(path)
+                )
+            }
+            Address::Http { url } => url
+                .split(['?', '#'])
+                .next()
+                .unwrap_or(url)
+                .trim_end_matches('/')
+                .rsplit('/')
+                .next()
+                .unwrap_or(url)
+                .to_string(),
+        }
+    }
+}
+
+/// Reads an address: `ssh://[user@]host[:port]/path`, `user@host:path` (as scp writes it),
+/// `http(s)://…` and `s3://bucket/key`.
+pub fn parse_address(addr: &str) -> Option<Address> {
+    let a = addr.trim();
+    if a.starts_with("http://") || a.starts_with("https://") {
+        return Some(Address::Http { url: a.to_string() });
+    }
+    if let Some(rest) = a.strip_prefix("s3://") {
+        let (bucket, key) = rest.split_once('/')?;
+        if bucket.is_empty() || key.is_empty() {
+            return None;
+        }
+        return Some(Address::Http {
+            url: format!("https://{bucket}.s3.amazonaws.com/{key}"),
+        });
+    }
+    if let Some(rest) = a
+        .strip_prefix("ssh://")
+        .or_else(|| a.strip_prefix("sftp://"))
+    {
+        let (host_part, path) = rest.split_once('/')?;
+        let (target, port) = match host_part.rsplit_once(':') {
+            Some((h, p)) if p.bytes().all(|b| b.is_ascii_digit()) && !p.is_empty() => {
+                (h, p.parse().ok())
+            }
+            _ => (host_part, None),
+        };
+        if target.is_empty() || path.is_empty() {
+            return None;
+        }
+        // ssh://host/~/x is in the home folder; ssh://host/var/x is /var/x.
+        let path = if path.starts_with('~') {
+            path.to_string()
+        } else {
+            format!("/{path}")
+        };
+        return Some(Address::Ssh {
+            target: target.into(),
+            port,
+            path,
+        });
+    }
+    // user@host:path — the @ keeps a Windows path (C:\x) from looking like one.
+    let (target, path) = a.split_once(':')?;
+    if !target.contains('@')
+        || target.contains(['/', '\\', ' '])
+        || path.is_empty()
+        || target.starts_with('@')
+        || target.ends_with('@')
+    {
+        return None;
+    }
+    Some(Address::Ssh {
+        target: target.into(),
+        port: None,
+        path: path.into(),
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
 // HTTP
 
 fn agent() -> ureq::Agent {
@@ -573,6 +698,38 @@ fn serve_conn(stream: TcpStream, path: &PathBuf, ranges: bool) -> io::Result<()>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn addresses_are_written_back_as_they_read() {
+        for a in [
+            "ann@web1:/var/log/app.log",
+            "ann@web1:notes.md",
+            "ssh://web1/var/log/x.log",
+            "ssh://web1/~/notes.md",
+            "ssh://ann@web1:2222/var/log/x.log",
+            "https://x.org/a/big.log?part=1",
+        ] {
+            let parsed = parse_address(a).unwrap();
+            assert_eq!(
+                parse_address(&parsed.to_address()),
+                Some(parsed.clone()),
+                "{a}"
+            );
+        }
+        assert_eq!(
+            parse_address("ann@web1:notes.md").unwrap().to_address(),
+            "ann@web1:notes.md"
+        );
+        assert_eq!(
+            Address::Ssh {
+                target: "web1".into(),
+                port: None,
+                path: "notes.md".into()
+            }
+            .to_address(),
+            "ssh://web1/~/notes.md"
+        );
+    }
 
     #[test]
     fn web_ranges_read_parts_of_a_file() {

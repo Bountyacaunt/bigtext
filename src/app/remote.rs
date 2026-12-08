@@ -21,45 +21,14 @@ use super::i18n::{tr, trf};
 use super::tasks::TaskOutcome;
 use super::BigTextApp;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Source {
-    /// `target` is `user@host` or `host`; a `path` without a leading `/` is in the home folder.
-    Ssh {
-        target: String,
-        port: Option<u16>,
-        path: String,
-    },
-    Http {
-        url: String,
-    },
+pub use bigtext::remote::{parse_address as parse, Address as Source};
+
+/// The name of a local copy of a remote file.
+pub(crate) trait CopyName {
+    fn file_name(&self) -> String;
 }
 
-impl Source {
-    /// The name shown on the tab: `host:/path/name` → `name (host)`.
-    pub fn title(&self) -> String {
-        match self {
-            Source::Ssh { target, path, .. } => {
-                let host = target.rsplit('@').next().unwrap_or(target);
-                format!(
-                    "{} ({host})",
-                    path.rsplit('/')
-                        .next()
-                        .filter(|n| !n.is_empty())
-                        .unwrap_or(path)
-                )
-            }
-            Source::Http { url } => url
-                .split(['?', '#'])
-                .next()
-                .unwrap_or(url)
-                .trim_end_matches('/')
-                .rsplit('/')
-                .next()
-                .unwrap_or(url)
-                .to_string(),
-        }
-    }
-
+impl CopyName for Source {
     /// A file name for the copy, keeping the extension (it picks the highlighting).
     fn file_name(&self) -> String {
         let raw = match self {
@@ -89,65 +58,6 @@ impl Source {
             clean
         }
     }
-}
-
-/// Reads an address: `ssh://[user@]host[:port]/path`, `user@host:path` (as scp writes it),
-/// `http(s)://…` and `s3://bucket/key`.
-pub fn parse(addr: &str) -> Option<Source> {
-    let a = addr.trim();
-    if a.starts_with("http://") || a.starts_with("https://") {
-        return Some(Source::Http { url: a.to_string() });
-    }
-    if let Some(rest) = a.strip_prefix("s3://") {
-        let (bucket, key) = rest.split_once('/')?;
-        if bucket.is_empty() || key.is_empty() {
-            return None;
-        }
-        return Some(Source::Http {
-            url: format!("https://{bucket}.s3.amazonaws.com/{key}"),
-        });
-    }
-    if let Some(rest) = a
-        .strip_prefix("ssh://")
-        .or_else(|| a.strip_prefix("sftp://"))
-    {
-        let (host_part, path) = rest.split_once('/')?;
-        let (target, port) = match host_part.rsplit_once(':') {
-            Some((h, p)) if p.bytes().all(|b| b.is_ascii_digit()) && !p.is_empty() => {
-                (h, p.parse().ok())
-            }
-            _ => (host_part, None),
-        };
-        if target.is_empty() || path.is_empty() {
-            return None;
-        }
-        // ssh://host/~/x is in the home folder; ssh://host/var/x is /var/x.
-        let path = if path.starts_with('~') {
-            path.to_string()
-        } else {
-            format!("/{path}")
-        };
-        return Some(Source::Ssh {
-            target: target.into(),
-            port,
-            path,
-        });
-    }
-    // user@host:path — the @ keeps a Windows path (C:\x) from looking like one.
-    let (target, path) = a.split_once(':')?;
-    if !target.contains('@')
-        || target.contains(['/', '\\', ' '])
-        || path.is_empty()
-        || target.starts_with('@')
-        || target.ends_with('@')
-    {
-        return None;
-    }
-    Some(Source::Ssh {
-        target: target.into(),
-        port: None,
-        path: path.into(),
-    })
 }
 
 /// The `ssh` command that sends the file: all of it, or its last `tail` bytes, then (when
@@ -387,6 +297,8 @@ pub struct RemoteDone {
     pub path: PathBuf,
     pub title: String,
     pub bytes: u64,
+    /// The address of a remote file downloaded whole (not for a command's output).
+    pub addr: Option<String>,
 }
 
 /// A remote file ready to be read in place.
@@ -469,6 +381,7 @@ impl BigTextApp {
             return Ok(());
         }
         let (path, mut file) = temp_file(&src)?;
+        let addr = src.to_address();
         match (&src, how) {
             (
                 Source::Ssh {
@@ -496,9 +409,12 @@ impl BigTextApp {
                             bigtext::decompress::remove_temp(&path);
                             TaskOutcome::Cancelled
                         }
-                        Ok(bytes) => {
-                            TaskOutcome::Remote(Box::new(RemoteDone { path, title, bytes }))
-                        }
+                        Ok(bytes) => TaskOutcome::Remote(Box::new(RemoteDone {
+                            path,
+                            title,
+                            bytes,
+                            addr: Some(addr),
+                        })),
                         Err(e) => {
                             drop(file);
                             bigtext::decompress::remove_temp(&path);
@@ -539,6 +455,7 @@ impl BigTextApp {
         d.temporary = true;
         d.read_only = true;
         d.file_read_only = true;
+        d.remote_addr = Some(src.to_address());
         self.docs.push(d);
         self.active = self.docs.len() - 1;
         let (tx, waker) = (self.tx.clone(), self.waker.clone());
@@ -568,6 +485,12 @@ impl BigTextApp {
                 let ssh = o.ssh.is_some();
                 d.install(o.source, o.detected, Some(o.prefix), waker);
                 d.remote_ssh = o.ssh;
+                // An investigation case's line asked for before the file was open.
+                if let Some((s, e)) = d.restore.take().and_then(|r| r.select) {
+                    let len = d.buf.len();
+                    d.select(s.min(len), e.min(len));
+                    d.view.center();
+                }
                 d.banner = Some(super::document::Banner::Info(
                     if ssh {
                         tr("Read in place over SSH: only what is shown is transferred, and searches run on the server. Line numbers past the start are estimates (~). Read-only.")
@@ -722,6 +645,7 @@ impl BigTextApp {
             d.title = r.title.clone();
             d.temporary = true;
             d.read_only = true;
+            d.remote_addr = r.addr.clone();
         }
         self.notify(
             trf(

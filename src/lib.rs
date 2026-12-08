@@ -8,6 +8,7 @@
 
 pub mod ai;
 pub mod brackets;
+pub mod case;
 pub mod codec;
 pub mod column_edit;
 pub mod correlate;

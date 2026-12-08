@@ -73,6 +73,16 @@ COMMAND --help (or -h) prints only that command's part of this help;
         biggest changes in share (--top of each, 20); web server logs also
         4xx and 5xx rates and p50, p95 and p99 request times. N/A where a
         side has no data.
+  case CASE [show | check [--relocate] | report [-o OUT] |
+          add FILE:LINE [--lines N] [--note TEXT] [--title TEXT]]
+        An investigation case (.bigtext-case; File -> Investigation case in
+        the app): show (the default) lists its sources and evidence; check
+        reads each source again (a file, a web or S3 address, SSH) and says
+        which evidence is no longer where it was taken, exit code 1 when any
+        (--relocate looks for moved lines and saves the case with their new
+        places); report prints the case as Markdown; add puts line LINE of
+        FILE (and the N-1 after it) into the case with a note, creating the
+        case. The files themselves are never copied into the case.
   patterns FILE [--top N] [--rare] [-o OUT]
         The log's message templates (numbers, ids, IPs and paths replaced by
         <n>, <hex>, <ip>, <path>) with how many lines each has, as CSV, most
@@ -249,7 +259,7 @@ Exit codes: 0 done, 1 nothing found (for diff, only-in, jsondiff, diff-table
 and validate: the files differ, or there are problems), 2 error.
 ";
 
-const COMMANDS: [&str; 37] = [
+const COMMANDS: [&str; 38] = [
     "filter",
     "levels",
     "count",
@@ -264,6 +274,7 @@ const COMMANDS: [&str; 37] = [
     "gaps",
     "patterns",
     "compare-logs",
+    "case",
     "extract",
     "validate",
     "join",
@@ -3138,6 +3149,290 @@ fn cmd_compare_logs(args: &[String], out: &mut dyn Write) -> Res<i32> {
     Ok(0)
 }
 
+fn cmd_case(args: &[String], out: &mut dyn Write) -> Res<i32> {
+    use crate::case::{self, Case, EvidenceState, SourceState};
+    let a = Args::parse(
+        args,
+        &["--relocate"],
+        &["--lines", "--note", "--title", "-o", "--output"],
+    )?;
+    let (file, action, more) = match &a.rest[..] {
+        [f] => (f, "show", &[][..]),
+        [f, act, more @ ..] => (f, act.as_str(), more),
+        _ => return fail("needs CASE [show | check | report | add FILE:LINE]"),
+    };
+    let path = std::path::absolute(file).unwrap_or_else(|_| PathBuf::from(file));
+    let dir = path.parent().map(Path::to_path_buf);
+    let load = || Case::load(&path).map_err(Fail);
+    let where_ = |c: &Case, ev: &case::Evidence| {
+        format!("{}:{}", c.source_name(ev.source), ev.line_span().0)
+    };
+    match (action, more) {
+        ("show", []) => {
+            let c = load()?;
+            let title = if c.title.is_empty() {
+                "(no title)"
+            } else {
+                &c.title
+            };
+            let n = |k: usize, one: &str, many: &str| {
+                format!("{k} {}", if k == 1 { one } else { many })
+            };
+            writeln!(
+                out,
+                "{title} ({}, {})",
+                n(c.sources.len(), "source", "sources"),
+                n(c.evidence.len(), "piece of evidence", "pieces of evidence")
+            )?;
+            if !c.summary.trim().is_empty() {
+                writeln!(out, "{}", c.summary.trim())?;
+            }
+            writeln!(out, "Sources:")?;
+            for s in &c.sources {
+                let member = s
+                    .member
+                    .as_deref()
+                    .map(|m| format!(" › {m}"))
+                    .unwrap_or_default();
+                writeln!(
+                    out,
+                    "  {}  {}{member}  {}  {}",
+                    s.id,
+                    s.path,
+                    human_bytes(s.size),
+                    s.modified.as_deref().unwrap_or("")
+                )?;
+            }
+            writeln!(out, "Evidence:")?;
+            for (i, ev) in c.evidence.iter().enumerate() {
+                let mut time = ev.time.clone().unwrap_or_default();
+                if let Some(z) = ev.zone.as_deref().filter(|z| !time.ends_with(*z)) {
+                    time = format!("{time} {z}");
+                }
+                writeln!(
+                    out,
+                    "  {}  {}  {time}  {}",
+                    i + 1,
+                    where_(&c, ev),
+                    ev.note.trim()
+                )?;
+                let first = ev.text.lines().next().unwrap_or_default();
+                let shown: String = first.chars().take(160).collect();
+                writeln!(out, "     {shown}")?;
+            }
+            Ok(0)
+        }
+        ("report", []) => {
+            let c = load()?;
+            let md = case::markdown(&c, None, &|t| t.to_string());
+            with_output(a.opt(&["-o", "--output"]), out, |w| {
+                Ok(w.write_all(md.as_bytes())?)
+            })?;
+            Ok(0)
+        }
+        ("check", []) => {
+            let mut c = load()?;
+            let mut r = case::check(&c, &mut |s| case::open_source(s, dir.as_deref()));
+            let mut moved = Vec::new();
+            if a.flag(&["--relocate"]) {
+                for s in c.sources.clone() {
+                    let lost: Vec<usize> = (0..c.evidence.len())
+                        .filter(|&i| {
+                            c.evidence[i].source == s.id
+                                && matches!(
+                                    r.evidence[i],
+                                    EvidenceState::Changed | EvidenceState::OutOfRange
+                                )
+                        })
+                        .collect();
+                    if lost.is_empty() {
+                        continue;
+                    }
+                    let before = moved.len();
+                    let Ok(o) = case::open_source(&s, dir.as_deref()) else {
+                        continue;
+                    };
+                    // Exact line numbers for a local file; a remote one is not read twice.
+                    let buf = case::buffer_of(o.source.clone(), !o.source.is_remote())?;
+                    for i in lost {
+                        let Some(to) = case::relocate(&buf, &c.evidence[i], &CancelToken::new())
+                        else {
+                            continue;
+                        };
+                        let ev = &mut c.evidence[i];
+                        let (n, exact) = buf.line_of(to.start);
+                        ev.start = to.start;
+                        ev.end = to.end;
+                        ev.line = n + 1;
+                        ev.line_exact = exact;
+                        moved.push(i);
+                    }
+                    if moved.len() > before {
+                        // The source as it is now: the next check finds it unchanged.
+                        if let Ok(fresh) = case::source_ref(
+                            &s.path,
+                            s.member.clone(),
+                            s.unpacked,
+                            &o.source,
+                            o.modified,
+                            &s.encoding,
+                            dir.as_deref(),
+                        ) {
+                            if let Some(x) = c.sources.iter_mut().find(|x| x.id == s.id) {
+                                *x = case::SourceRef {
+                                    id: s.id,
+                                    rel: fresh.rel.or(x.rel.take()),
+                                    ..fresh
+                                };
+                            }
+                        }
+                    }
+                }
+                if !moved.is_empty() {
+                    c.save(&path)
+                        .map_err(|e| Fail(format!("{}: {e}", display_path(&path))))?;
+                    r = case::check(&c, &mut |s| case::open_source(s, dir.as_deref()));
+                }
+            }
+            for s in &c.sources {
+                let st = r
+                    .source_state(s.id)
+                    .cloned()
+                    .unwrap_or(SourceState::NotChecked);
+                let why = match &st {
+                    SourceState::Missing(e) => format!(": {e}"),
+                    _ => String::new(),
+                };
+                writeln!(
+                    out,
+                    "source {} {}: {}{why}",
+                    s.id,
+                    s.path,
+                    case::source_state_text(&st).to_lowercase()
+                )?;
+            }
+            for (i, ev) in c.evidence.iter().enumerate() {
+                let st = r.evidence[i];
+                let note = if moved.contains(&i) {
+                    " (moved here, saved)"
+                } else {
+                    ""
+                };
+                writeln!(
+                    out,
+                    "evidence {} {}: {}{note}",
+                    i + 1,
+                    where_(&c, ev),
+                    case::evidence_state_text(st).to_lowercase()
+                )?;
+            }
+            writeln!(
+                out,
+                "{} of {} in place, {} changed, {} past the end, {} not checked",
+                r.count(EvidenceState::Ok),
+                c.evidence.len(),
+                r.count(EvidenceState::Changed),
+                r.count(EvidenceState::OutOfRange),
+                r.count(EvidenceState::Unchecked)
+            )?;
+            Ok(if r.all_ok() { 0 } else { 1 })
+        }
+        ("add", [target]) => {
+            let (fpath, line) = target
+                .rsplit_once(':')
+                .and_then(|(f, l)| Some((f, l.parse::<u64>().ok().filter(|&n| n > 0)?)))
+                .ok_or_else(|| Fail(format!("not FILE:LINE: {target}")))?;
+            let count = a
+                .opt(&["--lines"])
+                .map(|n| {
+                    n.parse::<u64>()
+                        .ok()
+                        .filter(|&n| n > 0)
+                        .ok_or_else(|| Fail(format!("not a number of lines: {n}")))
+                })
+                .transpose()?
+                .unwrap_or(1);
+            let mut c = if path.exists() {
+                load()?
+            } else {
+                let stem = path
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                Case::new(&stem)
+            };
+            if let Some(t) = a.opt(&["--title"]) {
+                c.title = t.trim().to_string();
+            }
+            let fpath = std::path::absolute(fpath).unwrap_or_else(|_| PathBuf::from(fpath));
+            let unpacked = crate::decompress::detect(&fpath).is_some();
+            let (buf, det) = open(&fpath)?;
+            let src = buf.source.clone();
+            let buf = TextBuf::new(
+                src.clone(),
+                crate::index::build_blocking(&src, det.codec),
+                det.codec,
+            );
+            let mut buf = buf;
+            buf.blocking = true;
+            // A last line break ends the last line; it does not start one.
+            let nl = buf.codec.nl_unit();
+            let ends_nl = buf.len() >= nl.len() as u64
+                && buf
+                    .read(buf.len() - nl.len() as u64..buf.len())
+                    .is_some_and(|b| &b[..] == nl);
+            let total = buf.line_count().0 - u64::from(ends_nl);
+            if line > total.max(1) {
+                return fail(format!(
+                    "{} has {total} lines, not {line}",
+                    display_path(&fpath)
+                ));
+            }
+            let start = buf.line_start(line - 1).map_or(0, |x| x.0);
+            let end = buf
+                .line_start(line - 1 + count)
+                .map_or(buf.len(), |x| x.0)
+                .max(start + 1)
+                .min(buf.len());
+            let mut ev = case::capture(&buf, start..end).map_err(|e| {
+                Fail(match e {
+                    case::CaptureError::TooLong => "more than 1 MB of lines".to_string(),
+                    case::CaptureError::Empty => format!("line {line} is empty"),
+                    case::CaptureError::Read => "the lines could not be read".to_string(),
+                })
+            })?;
+            ev.note = a.opt(&["--note"]).unwrap_or_default().trim().to_string();
+            let modified = std::fs::metadata(&fpath).and_then(|m| m.modified()).ok();
+            let sr = case::source_ref(
+                &display_path(&fpath),
+                None,
+                unpacked,
+                &src,
+                modified,
+                det.codec.enc.name(),
+                dir.as_deref(),
+            )?;
+            let i = c.add(sr, &src, ev);
+            if let Some(d) = &dir {
+                std::fs::create_dir_all(d)?;
+            }
+            c.save(&path)
+                .map_err(|e| Fail(format!("{}: {e}", display_path(&path))))?;
+            writeln!(
+                out,
+                "evidence {} {} in {}",
+                i + 1,
+                where_(&c, &c.evidence[i]),
+                display_path(&path)
+            )?;
+            Ok(0)
+        }
+        _ => fail(format!(
+            "unknown action {action}: show, check, report or add FILE:LINE"
+        )),
+    }
+}
+
 fn cmd_gaps(args: &[String], out: &mut dyn Write) -> Res<i32> {
     let a = Args::parse(args, &[], &["--min"])?;
     let [file] = &a.rest[..] else {
@@ -3468,6 +3763,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         "gaps" => cmd_gaps(rest, out),
         "patterns" => cmd_patterns(rest, out),
         "compare-logs" => cmd_compare_logs(rest, out),
+        "case" => cmd_case(rest, out),
         "extract" => cmd_extract(rest, out),
         "validate" => cmd_validate(rest, out),
         "join" => cmd_join(rest, out),
@@ -4546,6 +4842,91 @@ mod tests {
         );
         assert_eq!(run_args(&["compare-logs"]).0, 2);
         assert_eq!(run_args(&["compare-logs", &log, "--a-to", "soon"]).0, 2);
+    }
+
+    #[test]
+    fn investigation_cases() {
+        let d = tempfile::tempdir().unwrap();
+        let log = file(
+            &d,
+            "app.log",
+            b"10:00:00 INFO start\n10:00:01 ERROR pay timeout\n10:00:02 WARN retry\n",
+        );
+        let case = d
+            .path()
+            .join("c.bigtext-case")
+            .to_string_lossy()
+            .into_owned();
+        let at = |n: u32| format!("{log}:{n}");
+        let (code, out, err) = run_args(&["case", &case, "add", &at(2), "--note", "first"]);
+        assert_eq!(code, 0, "{err}");
+        assert_eq!(out, format!("evidence 1 app.log:2 in {case}\n"));
+        // Two lines from line 2.
+        let (code, out, _) = run_args(&["case", &case, "add", &at(2), "--lines", "2"]);
+        assert_eq!(code, 0);
+        assert!(out.starts_with("evidence 2 app.log:2"), "{out}");
+        let (code, out, _) = run_args(&["case", &case]);
+        assert_eq!(code, 0);
+        assert!(
+            out.starts_with("c (1 source, 2 pieces of evidence)\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("  1  app.log:2  10:00:01  first\n     10:00:01 ERROR pay timeout\n"),
+            "{out}"
+        );
+        let (code, out, _) = run_args(&["case", &case, "check"]);
+        assert_eq!(code, 0, "{out}");
+        assert!(out.ends_with("2 of 2 in place, 0 changed, 0 past the end, 0 not checked\n"));
+        // A line above them: both moved; --relocate finds and saves them.
+        std::fs::write(
+            d.path().join("app.log"),
+            b"09:59:59 INFO boot\n10:00:00 INFO start\n10:00:01 ERROR pay timeout\n10:00:02 WARN retry\n",
+        )
+        .unwrap();
+        let (code, out, _) = run_args(&["case", &case, "check"]);
+        assert_eq!(code, 1);
+        assert!(out.contains("replaced (another file)"), "{out}");
+        let (code, out, _) = run_args(&["case", &case, "check", "--relocate"]);
+        assert_eq!(code, 0, "{out}");
+        assert!(
+            out.contains("evidence 1 app.log:3: in place (moved here, saved)"),
+            "{out}"
+        );
+        assert_eq!(run_args(&["case", &case, "check"]).0, 0);
+        let (code, out, _) = run_args(&["case", &case, "report"]);
+        assert_eq!(code, 0);
+        assert!(out.starts_with("# c\n\n## Sources\n"), "{out}");
+        assert!(
+            out.contains("### 1. app.log, Line 3 · 10:00:01\n\nfirst\n"),
+            "{out}"
+        );
+        // Two files, only the first moved: the second keeps its own identity, and the span of
+        // several lines reads 3–4.
+        let db = file(&d, "db.log", b"10:00:01 db slow\n");
+        assert_eq!(run_args(&["case", &case, "add", &format!("{db}:1")]).0, 0);
+        std::fs::write(
+            d.path().join("app.log"),
+            b"09:59:58 INFO cron\n09:59:59 INFO boot\n10:00:00 INFO start\n10:00:01 ERROR pay timeout\n10:00:02 WARN retry\n",
+        )
+        .unwrap();
+        let before = crate::case::Case::load(Path::new(&case)).unwrap();
+        let (code, out, _) = run_args(&["case", &case, "check", "--relocate"]);
+        assert_eq!(code, 0, "{out}");
+        assert!(
+            out.contains("evidence 2 app.log:4–5: in place (moved here, saved)"),
+            "{out}"
+        );
+        assert!(out.contains("evidence 3 db.log:1: in place\n"), "{out}");
+        let after = crate::case::Case::load(Path::new(&case)).unwrap();
+        assert_ne!(after.sources[0], before.sources[0]);
+        assert_eq!(after.sources[1], before.sources[1]);
+        // Wrong lines and actions.
+        assert_eq!(run_args(&["case", &case, "add", &at(9)]).0, 2);
+        assert_eq!(run_args(&["case", &case, "add", &log]).0, 2);
+        assert_eq!(run_args(&["case", &case, "frob"]).0, 2);
+        let other = file(&d, "x.json", b"{}");
+        assert_eq!(run_args(&["case", &other]).0, 2);
     }
 
     #[test]
