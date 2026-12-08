@@ -29,6 +29,12 @@ pub enum Address {
     Http {
         url: String,
     },
+    /// `s3://bucket/key`: read with the AWS keys of [`crate::s3::config`] (each request
+    /// signed), or as a public object when there are none.
+    S3 {
+        bucket: String,
+        key: String,
+    },
 }
 
 impl Address {
@@ -36,6 +42,7 @@ impl Address {
     pub fn to_address(&self) -> String {
         match self {
             Address::Http { url } => url.clone(),
+            Address::S3 { bucket, key } => format!("s3://{bucket}/{key}"),
             // scp's form keeps a path in the home folder; it needs a user.
             Address::Ssh {
                 target,
@@ -76,6 +83,12 @@ impl Address {
                 .next()
                 .unwrap_or(url)
                 .to_string(),
+            Address::S3 { key, .. } => key
+                .rsplit('/')
+                .next()
+                .filter(|n| !n.is_empty())
+                .unwrap_or(key)
+                .to_string(),
         }
     }
 }
@@ -92,8 +105,9 @@ pub fn parse_address(addr: &str) -> Option<Address> {
         if bucket.is_empty() || key.is_empty() {
             return None;
         }
-        return Some(Address::Http {
-            url: format!("https://{bucket}.s3.amazonaws.com/{key}"),
+        return Some(Address::S3 {
+            bucket: bucket.into(),
+            key: key.into(),
         });
     }
     if let Some(rest) = a
@@ -154,7 +168,10 @@ fn agent() -> ureq::Agent {
 
 fn http_error(e: ureq::Error) -> String {
     match e {
-        ureq::Error::StatusCode(code) => format!("The server answered with HTTP status {code}."),
+        ureq::Error::StatusCode(code) => crate::s3::fill(
+            crate::s3::texts::HTTP_STATUS,
+            &[("code", &code.to_string())],
+        ),
         e => e.to_string(),
     }
 }
@@ -166,6 +183,105 @@ pub struct HttpRange {
     /// A strong ETag: sent as If-Match, so a file replaced on the server fails instead of
     /// mixing two versions.
     etag: Option<String>,
+    /// How an S3 object's requests are made (signed, in the bucket's region).
+    s3: Option<Box<S3Auth>>,
+}
+
+/// How the requests for an S3 object are made: the keys that sign them, the bucket's region and
+/// where the object is.
+struct S3Auth {
+    /// `None`: a public object, asked for without a signature.
+    creds: Option<crate::s3::Credentials>,
+    region: String,
+    target: crate::s3::Target,
+    bucket: String,
+    key: String,
+}
+
+impl S3Auth {
+    /// A GET of `range` (`bytes=0-99`), signed when there are keys.
+    fn get(
+        &self,
+        agent: &ureq::Agent,
+        range: &str,
+        etag: Option<&str>,
+    ) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
+        let signed = match &self.creds {
+            Some(c) => crate::s3::sign(
+                c,
+                &self.region,
+                "GET",
+                &self.target,
+                &[("range", range)],
+                std::time::SystemTime::now(),
+            ),
+            None => Vec::new(),
+        };
+        let mut req = agent
+            .get(&self.target.url)
+            .header("Range", range)
+            .header("Accept-Encoding", "identity");
+        for (k, v) in &signed {
+            req = req.header(k.as_str(), v.as_str());
+        }
+        if let Some(e) = etag {
+            req = req.header("If-Match", e);
+        }
+        req.call()
+    }
+
+    /// S3's answer as a message: its error code, and where the keys came from.
+    fn error(&self, status: u16, body: &str) -> String {
+        use crate::s3::{fill, texts};
+        let (code, msg) = crate::s3::error_of(body).unwrap_or_default();
+        let obj = format!("s3://{}/{}", self.bucket, self.key);
+        let status = status.to_string();
+        let keys = self.creds.is_some();
+        let args = [
+            ("obj", obj.as_str()),
+            ("bucket", self.bucket.as_str()),
+            ("from", self.creds.as_ref().map_or("", |c| c.from.as_str())),
+            ("code", code.as_str()),
+            ("msg", msg.as_str()),
+            ("status", status.as_str()),
+        ];
+        let text = match code.as_str() {
+            "NoSuchKey" => texts::NO_OBJECT,
+            "NoSuchBucket" => texts::NO_BUCKET,
+            "SignatureDoesNotMatch" if keys => texts::BAD_SIGNATURE,
+            "InvalidAccessKeyId" if keys => texts::UNKNOWN_KEY,
+            "ExpiredToken" | "TokenRefreshRequired" if keys => texts::EXPIRED,
+            "AccessDenied" | "AllAccessDisabled" if keys => texts::REFUSED,
+            "" => texts::STATUS,
+            _ if msg.is_empty() => texts::STATUS_CODE,
+            _ => texts::STATUS_CODE_MESSAGE,
+        };
+        fill(text, &args)
+    }
+}
+
+/// An agent that hands over error answers and redirects instead of failing: S3 names the
+/// bucket's region and the error in them (a 301 for another region has no Location).
+fn s3_agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .user_agent(format!("BigText/{}", env!("CARGO_PKG_VERSION")))
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_per_read(Some(Duration::from_secs(60)))
+        .proxy(crate::net_proxy::proxy())
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .build()
+        .new_agent()
+}
+
+/// What to say when a public read of an S3 object was refused.
+fn no_keys_hint(cfg: &crate::s3::Config) -> String {
+    let mut s = crate::s3::texts::NO_KEYS.to_string();
+    if let Some(u) = &cfg.unsupported {
+        s.push(' ');
+        s.push_str(u);
+    }
+    s
 }
 
 /// What the server said to the first range request.
@@ -216,9 +332,70 @@ impl HttpRange {
                 agent,
                 url: url.to_string(),
                 etag,
+                s3: None,
             },
             len,
         ))
+    }
+
+    /// Opens `s3://bucket/key` with `cfg`'s keys, every request signed (Signature Version 4);
+    /// with no keys, as a public object. The bucket's region, when `cfg` names none or another,
+    /// is taken from S3's answer.
+    pub fn open_s3(cfg: &crate::s3::Config, bucket: &str, key: &str) -> Result<HttpOpen, String> {
+        use crate::s3::{fill, texts, DEFAULT_REGION};
+        let mut region = cfg.region.clone().unwrap_or_else(|| DEFAULT_REGION.into());
+        let agent = s3_agent();
+        for _ in 0..3 {
+            let auth = S3Auth {
+                creds: cfg.creds.clone(),
+                region: region.clone(),
+                target: crate::s3::target(cfg, bucket, key, &region)?,
+                bucket: bucket.to_string(),
+                key: key.to_string(),
+            };
+            let resp = auth.get(&agent, "bytes=0-0", None).map_err(http_error)?;
+            let status = resp.status().as_u16();
+            let header = |n: &str| {
+                resp.headers()
+                    .get(n)
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_owned)
+            };
+            let etag = header("etag").filter(|e| !e.starts_with("W/"));
+            let reader = |auth: S3Auth, etag: Option<String>| HttpRange {
+                agent: agent.clone(),
+                url: auth.target.url.clone(),
+                etag,
+                s3: Some(Box::new(auth)),
+            };
+            match status {
+                206 => {
+                    let len = header("content-range")
+                        .as_deref()
+                        .and_then(total_of)
+                        .ok_or(texts::NO_LENGTH)?;
+                    return Ok(HttpOpen::Ranges(reader(auth, etag), len));
+                }
+                // An empty object has no first byte.
+                416 => return Ok(HttpOpen::Ranges(reader(auth, etag), 0)),
+                // A store that sends only whole files: a public object can still be downloaded.
+                200 if auth.creds.is_none() => return Ok(HttpOpen::NoRanges),
+                200 => return Err(texts::WHOLE.into()),
+                _ => {
+                    if let Some(r) = header("x-amz-bucket-region").filter(|r| *r != region) {
+                        region = r;
+                        continue;
+                    }
+                    if auth.creds.is_none() && status == 403 {
+                        let e = fill(texts::HTTP_STATUS, &[("code", "403")]);
+                        return Err(format!("{e} {}", no_keys_hint(cfg)));
+                    }
+                    let body = resp.into_body().read_to_string().unwrap_or_default();
+                    return Err(auth.error(status, &body));
+                }
+            }
+        }
+        Err(texts::REGIONS.into())
     }
 }
 
@@ -228,18 +405,25 @@ impl RangeRead for HttpRange {
             return Ok(());
         }
         let last = offset + buf.len() as u64 - 1;
+        let range = format!("bytes={offset}-{last}");
         let mut tries = 0;
         loop {
             tries += 1;
-            let mut req = self
-                .agent
-                .get(&self.url)
-                .header("Range", format!("bytes={offset}-{last}"))
-                .header("Accept-Encoding", "identity");
-            if let Some(e) = &self.etag {
-                req = req.header("If-Match", e);
-            }
-            match req.call() {
+            let answer = match &self.s3 {
+                Some(a) => a.get(&self.agent, &range, self.etag.as_deref()),
+                None => {
+                    let mut req = self
+                        .agent
+                        .get(&self.url)
+                        .header("Range", &range)
+                        .header("Accept-Encoding", "identity");
+                    if let Some(e) = &self.etag {
+                        req = req.header("If-Match", e);
+                    }
+                    req.call()
+                }
+            };
+            match answer {
                 Ok(resp) if resp.status().as_u16() == 206 => {
                     let starts = resp
                         .headers()
@@ -252,6 +436,15 @@ impl RangeRead for HttpRange {
                         ));
                     }
                     return resp.into_body().into_reader().read_exact(buf);
+                }
+                Ok(resp) if resp.status().as_u16() == 412 => {
+                    return Err(io::Error::other("The file changed on the server."))
+                }
+                Ok(resp) if self.s3.is_some() && resp.status().as_u16() >= 400 => {
+                    let status = resp.status().as_u16();
+                    let body = resp.into_body().read_to_string().unwrap_or_default();
+                    let a = self.s3.as_ref().expect("s3");
+                    return Err(io::Error::other(a.error(status, &body)));
                 }
                 Ok(resp) => {
                     return Err(io::Error::other(format!(
@@ -695,6 +888,199 @@ fn serve_conn(stream: TcpStream, path: &PathBuf, ranges: bool) -> io::Result<()>
     }
 }
 
+/// The requests an S3 server for tests saw: each one's request line and headers.
+pub type S3Log = Arc<Mutex<Vec<String>>>;
+
+/// An S3 server on 127.0.0.1 for tests (and the self-test): `root/bucket/key` are its objects,
+/// read by path with ranges. It checks each request's Signature Version 4 against `creds` and
+/// `region` as S3 does: no signature is AccessDenied, another region a 400 naming its own, a
+/// wrong signature SignatureDoesNotMatch. Returns the endpoint and the log of requests.
+pub fn serve_s3_for_test(
+    root: PathBuf,
+    creds: crate::s3::Credentials,
+    region: &str,
+) -> io::Result<(String, S3Log)> {
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let port = listener.local_addr()?.port();
+    let log: S3Log = Arc::default();
+    let (region, seen) = (region.to_string(), log.clone());
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let (root, creds, region, seen) =
+                (root.clone(), creds.clone(), region.clone(), seen.clone());
+            std::thread::spawn(move || {
+                let _ = serve_s3_conn(stream, &root, &creds, &region, &seen);
+            });
+        }
+    });
+    Ok((format!("http://127.0.0.1:{port}"), log))
+}
+
+/// Why the test S3 server refuses a request signed with `auth`: its status, error code and an
+/// extra header; `None` when the signature is right.
+fn s3_refusal(
+    auth: &str,
+    headers: &[(String, String)],
+    path: &str,
+    creds: &crate::s3::Credentials,
+    region: &str,
+) -> Option<(&'static str, &'static str, String)> {
+    let get = |k: &str| headers.iter().find(|h| h.0 == k).map(|h| h.1.as_str());
+    let field = |name: &str| {
+        auth.split([' ', ','])
+            .find_map(|p| p.strip_prefix(name))
+            .unwrap_or("")
+            .to_string()
+    };
+    let cred = field("Credential=");
+    let scope: Vec<&str> = cred.split('/').collect();
+    if scope.first() != Some(&creds.access_key.as_str()) {
+        return Some(("403 Forbidden", "InvalidAccessKeyId", String::new()));
+    }
+    if scope.get(2) != Some(&region) {
+        let extra = format!("x-amz-bucket-region: {region}\r\n");
+        return Some(("400 Bad Request", "AuthorizationHeaderMalformed", extra));
+    }
+    let own = [
+        "host",
+        "x-amz-date",
+        "x-amz-content-sha256",
+        "x-amz-security-token",
+    ];
+    let signed = field("SignedHeaders=");
+    let extra: Vec<(&str, &str)> = signed
+        .split(';')
+        .filter(|h| !own.contains(h))
+        .map(|h| (h, get(h).unwrap_or("")))
+        .collect();
+    let target = crate::s3::Target {
+        url: String::new(),
+        host: get("host").unwrap_or("").to_string(),
+        path: path.to_string(),
+    };
+    let when = get("x-amz-date").and_then(crate::s3::parse_amz_date);
+    let want = when.map(|t| crate::s3::sign(creds, region, "GET", &target, &extra, t));
+    let ok = want
+        .as_ref()
+        .is_some_and(|w| w.iter().any(|(k, v)| k == "authorization" && v == auth));
+    (!ok).then(|| ("403 Forbidden", "SignatureDoesNotMatch", String::new()))
+}
+
+fn serve_s3_conn(
+    stream: TcpStream,
+    root: &std::path::Path,
+    creds: &crate::s3::Credentials,
+    region: &str,
+    log: &S3Log,
+) -> io::Result<()> {
+    let mut reader = BufReader::new(stream.try_clone()?);
+    let mut out = stream;
+    let fail = |out: &mut TcpStream, status: &str, code: &str, extra: &str| {
+        let body = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>{code}</Code><Message>{code}</Message></Error>"
+        );
+        write!(
+            out,
+            "HTTP/1.1 {status}\r\nContent-Type: application/xml\r\n{extra}Content-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+    };
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line)? == 0 {
+            return Ok(());
+        }
+        let mut seen = vec![line.trim_end().to_string()];
+        let mut headers: Vec<(String, String)> = Vec::new();
+        loop {
+            let mut h = String::new();
+            if reader.read_line(&mut h)? == 0 || h == "\r\n" || h == "\n" {
+                break;
+            }
+            seen.push(h.trim_end().to_string());
+            if let Some((k, v)) = h.split_once(':') {
+                headers.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
+            }
+        }
+        log.lock().unwrap().extend(seen);
+        let get = |k: &str| headers.iter().find(|h| h.0 == k).map(|h| h.1.as_str());
+        let path = line.split_whitespace().nth(1).unwrap_or("/").to_string();
+        // The signature: buckets named public… are read without one, and public-moved is
+        // always in another region (a 301 without a Location, as S3 answers).
+        let bucket = path.trim_start_matches('/').split('/').next().unwrap_or("");
+        let refused = if bucket == "public-moved" {
+            let extra = format!("x-amz-bucket-region: {region}\r\n");
+            Some(("301 Moved Permanently", "PermanentRedirect", extra))
+        } else {
+            match get("authorization") {
+                Some(auth) => s3_refusal(auth, &headers, &path, creds, region),
+                None if bucket.starts_with("public") => None,
+                None => Some(("403 Forbidden", "AccessDenied", String::new())),
+            }
+        };
+        if let Some((status, code, extra)) = refused {
+            fail(&mut out, status, code, &extra)?;
+            continue;
+        }
+        // The object.
+        let decoded = {
+            let b = path.as_bytes();
+            let mut v = Vec::new();
+            let mut i = 0;
+            while i < b.len() {
+                if b[i] == b'%' && i + 2 < b.len() {
+                    if let Ok(x) = u8::from_str_radix(&path[i + 1..i + 3], 16) {
+                        v.push(x);
+                        i += 3;
+                        continue;
+                    }
+                }
+                v.push(b[i]);
+                i += 1;
+            }
+            String::from_utf8_lossy(&v).into_owned()
+        };
+        let file = root.join(decoded.trim_start_matches('/'));
+        let Ok(f) = std::fs::File::open(&file).and_then(|f| f.metadata().map(|m| (f, m))) else {
+            fail(&mut out, "404 Not Found", "NoSuchKey", "")?;
+            continue;
+        };
+        let (f, meta) = f;
+        if !meta.is_file() {
+            fail(&mut out, "404 Not Found", "NoSuchKey", "")?;
+            continue;
+        }
+        let len = meta.len();
+        let range = get("range")
+            .and_then(|r| r.strip_prefix("bytes="))
+            .and_then(|r| r.split_once('-'))
+            .map(|(a, b)| (a.parse::<u64>().unwrap_or(0), b.parse::<u64>().ok()));
+        match range {
+            Some((a, _)) if a >= len => {
+                fail(
+                    &mut out,
+                    "416 Requested Range Not Satisfiable",
+                    "InvalidRange",
+                    "",
+                )?;
+            }
+            Some((a, b)) => {
+                let b = b.unwrap_or(len - 1).min(len - 1);
+                let n = b + 1 - a;
+                write!(out, "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {a}-{b}/{len}\r\nContent-Length: {n}\r\nETag: \"s3\"\r\n\r\n")?;
+                let mut buf = vec![0u8; n as usize];
+                crate::file::read_exact_at(&f, &mut buf, a)?;
+                out.write_all(&buf)?;
+            }
+            None => {
+                write!(out, "HTTP/1.1 200 OK\r\nContent-Length: {len}\r\n\r\n")?;
+                io::copy(&mut &f, &mut out)?;
+            }
+        }
+        out.flush()?;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -729,6 +1115,147 @@ mod tests {
             .to_address(),
             "ssh://web1/~/notes.md"
         );
+    }
+
+    #[test]
+    fn private_s3_objects_are_read_with_signed_requests() {
+        use crate::s3::{Config, Credentials};
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("logs").join("app 2026");
+        std::fs::create_dir_all(&dir).unwrap();
+        let data: Vec<u8> = (0..200_000u32)
+            .map(|i| b"0123456789\n"[(i % 11) as usize])
+            .collect();
+        std::fs::write(dir.join("a+b.log"), &data).unwrap();
+        std::fs::write(dir.join("empty.log"), b"").unwrap();
+        let creds = Credentials::new("AKIDTEST", "secret/key+TEST", Some("TOKEN1"), "the test");
+        let (endpoint, log) =
+            serve_s3_for_test(root.path().to_path_buf(), creds.clone(), "eu-west-1").unwrap();
+        let cfg = Config {
+            creds: Some(creds.clone()),
+            endpoint: Some(endpoint.clone()),
+            ..Default::default()
+        };
+        // No region set: us-east-1 is tried, and S3 names the bucket's own.
+        let HttpOpen::Ranges(r, len) =
+            HttpRange::open_s3(&cfg, "logs", "app 2026/a+b.log").unwrap()
+        else {
+            panic!("no ranges")
+        };
+        assert_eq!(len, data.len() as u64);
+        let mut buf = vec![0u8; 5000];
+        r.read_at(150_000, &mut buf).unwrap();
+        assert_eq!(&buf[..], &data[150_000..155_000]);
+        std::fs::write(
+            dir.join("small.log"),
+            b"downloaded whole
+in signed parts
+",
+        )
+        .unwrap();
+        let HttpOpen::Ranges(r2, n2) =
+            HttpRange::open_s3(&cfg, "logs", "app 2026/small.log").unwrap()
+        else {
+            panic!()
+        };
+        let mut all = vec![0u8; n2 as usize];
+        r2.read_at(0, &mut all).unwrap();
+        assert_eq!(
+            all,
+            b"downloaded whole
+in signed parts
+"
+        );
+        let HttpOpen::Ranges(_, 0) =
+            HttpRange::open_s3(&cfg, "logs", "app 2026/empty.log").unwrap()
+        else {
+            panic!("an empty object")
+        };
+        // Errors name the problem and where the keys came from, never the keys.
+        let e = |cfg: &Config, key: &str| match HttpRange::open_s3(cfg, "logs", key) {
+            Err(e) => e,
+            Ok(_) => panic!("{key} opened"),
+        };
+        assert_eq!(
+            e(&cfg, "app 2026/none.log"),
+            "There is no object s3://logs/app 2026/none.log (NoSuchKey)."
+        );
+        let wrong = Config {
+            creds: Some(Credentials::new(
+                "AKIDTEST",
+                "not the secret",
+                Some("TOKEN1"),
+                "profile x in y",
+            )),
+            ..cfg.clone()
+        };
+        assert_eq!(
+            e(&wrong, "app 2026/a+b.log"),
+            "S3 did not accept the signature (SignatureDoesNotMatch): the secret key from profile x in y does not belong to its access key."
+        );
+        let unknown = Config {
+            creds: Some(Credentials::new(
+                "AKOTHER",
+                "secret/key+TEST",
+                None,
+                "AWS_ACCESS_KEY_ID",
+            )),
+            ..cfg.clone()
+        };
+        assert!(e(&unknown, "app 2026/a+b.log").contains("InvalidAccessKeyId"));
+        let public = Config {
+            creds: None,
+            unsupported: Some(crate::s3::fill(
+                crate::s3::texts::SSO,
+                &[("profile", "sso")],
+            )),
+            ..cfg.clone()
+        };
+        let msg = e(&public, "app 2026/a+b.log");
+        assert!(
+            msg.contains("403")
+                && msg.contains("no AWS keys were found")
+                && msg.contains("AWS SSO"),
+            "{msg}"
+        );
+        // Public buckets: read without a signature; a 301 without a Location is S3's answer.
+        let pdir = root.path().join("public-logs");
+        std::fs::create_dir_all(&pdir).unwrap();
+        std::fs::write(pdir.join("open.log"), b"anyone can read this\n").unwrap();
+        let HttpOpen::Ranges(p, 21) =
+            HttpRange::open_s3(&public, "public-logs", "open.log").unwrap()
+        else {
+            panic!("a public object")
+        };
+        let mut all = [0u8; 21];
+        p.read_at(0, &mut all).unwrap();
+        assert_eq!(&all, b"anyone can read this\n");
+        let moved = match HttpRange::open_s3(&public, "public-moved", "x.log") {
+            Err(e) => e,
+            Ok(_) => panic!("public-moved opened"),
+        };
+        assert!(
+            moved.contains("301") && moved.contains("PermanentRedirect"),
+            "{moved}"
+        );
+        let seen = log.lock().unwrap().join("\n");
+        assert!(seen.contains("x-amz-security-token: TOKEN1"), "{seen}");
+        assert!(
+            seen.contains("GET /logs/app%202026/a%2Bb.log HTTP/1.1"),
+            "{seen}"
+        );
+        assert!(!seen.contains("secret/key+TEST") && !seen.contains("not the secret"));
+        // s3:// addresses read and write back.
+        let a = parse_address("s3://logs/app 2026/a+b.log").unwrap();
+        assert_eq!(
+            a,
+            Address::S3 {
+                bucket: "logs".into(),
+                key: "app 2026/a+b.log".into()
+            }
+        );
+        assert_eq!(a.to_address(), "s3://logs/app 2026/a+b.log");
+        assert_eq!(a.title(), "a+b.log");
     }
 
     #[test]

@@ -14,8 +14,11 @@ Usage: bigtext [OPTIONS] [FILE[:LINE] ...]
   user@host:/path  a file on a server, read over ssh with your keys, only what is
                    shown (searches run on the server); with -f: its last megabyte,
                    then what is added; also ssh://user@host:port/path
-  https://URL      a file on the web (or s3://bucket/key, public), read in parts as
-                   they are shown (downloaded whole when the server cannot send parts)
+  https://URL      a file on the web, read in parts as they are shown (downloaded
+                   whole when the server cannot send parts)
+  s3://bucket/key  an S3 object, read the same way and signed with the AWS keys of
+                   the environment or ~/.aws (AWS_PROFILE); a public object without
+                   them; AWS_ENDPOINT_URL for MinIO and other S3-compatible stores
   -                read standard input, following it as it grows
                    (e.g.  journalctl -f | bigtext -)
   -n, --line N     go to line N in the last file

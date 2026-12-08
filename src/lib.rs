@@ -54,6 +54,7 @@ pub mod remote;
 pub mod replace;
 #[cfg(test)]
 mod robustness;
+pub mod s3;
 pub mod save;
 pub mod search;
 pub mod setdiff;

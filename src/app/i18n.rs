@@ -515,6 +515,13 @@ mod tests {
                 .map(String::from),
         );
         keys.extend(DYNAMIC.iter().map(|s| s.to_string()));
+        // S3's messages, translated by bigtext::s3::localize.
+        keys.extend(
+            bigtext::s3::texts::ALL
+                .iter()
+                .filter(|t| !t.is_empty())
+                .map(|s| s.to_string()),
+        );
         let known: HashMap<&str, &[&str; 3]> = TEXTS.iter().map(|t| (t[0], t)).collect();
         let mut missing: Vec<&String> = keys
             .iter()

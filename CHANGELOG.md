@@ -23,6 +23,14 @@ All notable changes to BigText. Each release on
   span's record, ▸ folds its children, and the log can be filtered to the trace. The caret's
   trace is chosen when the window opens. `bigtext-cli traces FILE` lists the traces as CSV and
   `bigtext-cli traces FILE TRACE_ID` prints one as text.
+- **Private S3 objects**: `s3://bucket/key` (File → Open remote file or URL…, or on the command
+  line) is read with the AWS keys of the environment or of `~/.aws/credentials` and
+  `~/.aws/config` (`AWS_PROFILE`, session tokens too), each request signed with Signature
+  Version 4: in place like a web file, or downloaded whole. The bucket's region is learned from
+  S3's answer, `AWS_ENDPOINT_URL` points at MinIO, Ceph, R2 or another S3-compatible store, and
+  without keys public objects open as before. The keys stay in memory and are never logged;
+  errors name the problem (a wrong secret key, an unknown access key, an expired token, no
+  permission) and where the keys came from. Investigation cases check S3 sources too.
 
 ### Added (contributed by Bountyacaunt)
 

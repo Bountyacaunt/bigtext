@@ -66,8 +66,9 @@ OS cache; how they were measured is under [Measured performance](#measured-perfo
 - **Compare, hex and archives.** A streaming diff of two huge files, a hex view, and `.gz`,
   `.zst`, `.xz`, `.bz2`, `.zip` and `.tar` files opened without unpacking them by hand.
 - **Logs on servers, without downloading them.** Open `user@server:/var/log/app.log` over SSH
-  with your keys, or an `https://` or public `s3://` file (**Ctrl+Shift+U**): only what is on
-  screen comes over, and over SSH searches run on the server. Or follow a log's last megabytes
+  with your keys, an `https://` file, or an `s3://` object with your AWS keys (MinIO and other
+  S3-compatible stores too) (**Ctrl+Shift+U**): only what is on screen comes over, and over SSH
+  searches run on the server. Or follow a log's last megabytes
   like `tail -F` (`bigtext -f user@server:/var/log/syslog`).
 - **Container and service logs.** Pick a Docker container, a Kubernetes pod (or its run before
   the last crash) or a systemd service from a list, here or on a server over SSH, and its log

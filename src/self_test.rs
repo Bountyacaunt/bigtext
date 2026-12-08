@@ -8213,6 +8213,135 @@ r-2
                 Step::Wait
             }),
         );
+        s("private S3: an s3:// object opens in place, each request signed (a local S3 server checks the signatures)", Box::new({
+            let mut log: Option<bigtext::remote::S3Log> = None;
+            move |app, c| {
+            let body: String = (0..5000).map(|n| format!("line {n:05} of the private S3 object\n")).collect();
+            let fail = |e: String| {
+                bigtext::s3::set_config_for_test(None);
+                Step::Fail(e)
+            };
+            if c.first() {
+                let root = c.file("s3-store");
+                let dir = root.join("logs").join("app").join("2026");
+                let written = std::fs::create_dir_all(&dir)
+                    .and_then(|_| std::fs::write(dir.join("app.log"), &body))
+                    .and_then(|_| std::fs::write(dir.join("whole.log"), "downloaded whole\nin signed parts\n"));
+                if let Err(e) = written {
+                    return Step::Fail(format!("could not write the objects: {e}"));
+                }
+                // Made-up keys: the self-test never reads the real ones.
+                let creds = bigtext::s3::Credentials::new("AKIDSELFTEST", "self/test+SECRET", None, "the self-test");
+                let (endpoint, seen) = match bigtext::remote::serve_s3_for_test(root, creds.clone(), "eu-central-1") {
+                    Ok(x) => x,
+                    Err(e) => return Step::Skip(format!("no local server: {e}")),
+                };
+                log = Some(seen);
+                bigtext::s3::set_config_for_test(Some(bigtext::s3::Config {
+                    creds: Some(creds),
+                    endpoint: Some(endpoint),
+                    ..Default::default()
+                }));
+                if let Err(e) = app.open_remote("s3://logs/app/2026/app.log", crate::app::remote::How::InPlace) {
+                    return fail(e);
+                }
+                return Step::Wait;
+            }
+            if let Some(e) = app.test_error() {
+                app.test_dismiss();
+                return fail(e);
+            }
+            let ready = app.active_doc().is_some_and(|d| d.is_ready() && d.buf.source.is_remote() && d.title == "app.log");
+            if !ready {
+                return if c.waited() > Duration::from_secs(10) {
+                    fail(format!("doc {:?}", app.active_doc().map(|d| (d.title.clone(), d.is_ready(), d.buf.source.is_remote()))))
+                } else {
+                    Step::Wait
+                };
+            }
+            let t = text(app);
+            let d = doc(app);
+            let banner = d.banner.is_some() && d.read_only;
+            let seen = log.as_ref().map(|l| l.lock().unwrap().join("\n")).unwrap_or_default();
+            // us-east-1 first (none was set), then the region the server named.
+            let signed = seen.contains("Credential=AKIDSELFTEST/")
+                && seen.contains("/us-east-1/s3/aws4_request")
+                && seen.contains("/eu-central-1/s3/aws4_request")
+                && seen.contains(&format!("x-amz-content-sha256: {}", bigtext::s3::EMPTY_SHA256))
+                && seen.contains("GET /logs/app/2026/app.log HTTP/1.1");
+            let secret_shown = seen.contains("self/test+SECRET");
+            let note = crate::app::remote::s3_note(&bigtext::s3::config());
+            if t != body || !banner || !signed || secret_shown || !note.contains("the self-test") || !note.contains("127.0.0.1") {
+                return fail(format!("text {} of {} bytes, banner {banner}, signed {signed}, secret shown {secret_shown}, note {note:?}", t.len(), body.len()));
+            }
+            Step::Next
+            }
+        }));
+        s(
+            "screenshot: a private S3 object read in place",
+            shot_step("selftest-s3.png"),
+        );
+        s("private S3: an object downloads whole in signed parts, and a wrong secret key is named", Box::new(|app, c| {
+            use crate::app::remote::How;
+            let fail = |e: String| {
+                bigtext::s3::set_config_for_test(None);
+                Step::Fail(e)
+            };
+            if c.first() {
+                // Never the real S3: only the server the step before started.
+                if !bigtext::s3::config().endpoint.is_some_and(|e| e.starts_with("http://127.0.0.1:")) {
+                    return fail("the local S3 server is not set up (the step before failed)".into());
+                }
+                if let Some(id) = app.active_doc().filter(|d| d.title == "app.log").map(|d| d.id) {
+                    app.test_close(id);
+                }
+                if let Err(e) = app.open_remote("s3://logs/app/2026/whole.log", How::Whole) {
+                    return fail(e);
+                }
+                return Step::Wait;
+            }
+            let waited = c.waited();
+            if c.mark == 0 {
+                if let Some(e) = app.test_error() {
+                    app.test_dismiss();
+                    return fail(e);
+                }
+                let done = app.active_doc().is_some_and(|d| d.is_ready() && d.title == "whole.log" && !d.buf.source.is_remote() && d.temporary);
+                if !done {
+                    return if waited > Duration::from_secs(10) { fail("the download never opened".into()) } else { Step::Wait };
+                }
+                let t = text(app);
+                if t != "downloaded whole\nin signed parts\n" {
+                    return fail(format!("downloaded {t:?}"));
+                }
+                let id = doc(app).id;
+                app.test_close(id);
+                // The same access key with another secret.
+                let mut cfg = bigtext::s3::config();
+                cfg.creds = Some(bigtext::s3::Credentials::new("AKIDSELFTEST", "not the secret", None, "the self-test's wrong key"));
+                bigtext::s3::set_config_for_test(Some(cfg));
+                if let Err(e) = app.open_remote("s3://logs/app/2026/app.log", How::InPlace) {
+                    return fail(e);
+                }
+                c.mark = 1;
+                return Step::Wait;
+            }
+            let Some(e) = app.test_error() else {
+                if waited > Duration::from_secs(10) {
+                    c.mark = 0;
+                    return fail("no error for a wrong secret key".into());
+                }
+                return Step::Wait;
+            };
+            app.test_dismiss();
+            bigtext::s3::set_config_for_test(None);
+            c.mark = 0;
+            let tab = app.active_doc().is_some_and(|d| d.title == "app.log");
+            check(
+                e.contains("SignatureDoesNotMatch") && e.contains("the self-test's wrong key") && !e.contains("not the secret") && !tab,
+                format!("{e:?}, tab left {tab}"),
+            )
+        }));
         s("open alerts.log", open_step("alerts.log"));
         s(
             "alerts on new lines: a pattern set on a followed log",

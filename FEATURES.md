@@ -549,8 +549,9 @@ keyboard shortcuts.
   are hidden.
 - **Remote files and URLs** (File → Open remote file or URL…, Ctrl+Shift+U, or on the command
   line): `user@server:/var/log/app.log` or `ssh://user@server:2222/path` is read with the
-  system's `ssh` and your keys or agent (no password prompts); `https://…` and public
-  `s3://bucket/key` addresses over the web. **Read only what is shown** (the default) downloads
+  system's `ssh` and your keys or agent (no password prompts); `https://…` addresses over the
+  web; and `s3://bucket/key` objects (see **Private S3 objects** below). **Read only what is
+  shown** (the default) downloads
   nothing up front: a 50 GB file opens with its first megabyte read, and jumping to its end or
   middle fetches the 256 KB blocks around it (the status bar counts what was read). Over the
   web BigText uses range requests (a server that sends only whole files gets a download); over
@@ -563,6 +564,21 @@ keyboard shortcuts.
   (`bigtext -f user@server:/var/log/syslog` does the same). The copies are temporary and go
   away with their tabs; closing a followed tab ends its `ssh`, and errors (a refused key, a
   missing file) are shown in ssh's own words.
+- **Private S3 objects**: `s3://bucket/key` is read with the AWS keys of the environment
+  (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`) or of
+  `~/.aws/credentials` and `~/.aws/config` (`AWS_PROFILE` picks the profile;
+  `AWS_SHARED_CREDENTIALS_FILE` and `AWS_CONFIG_FILE` move the files), each range request
+  signed with Signature Version 4, so a private 20 GB log opens in place like a web file or
+  downloads whole in signed 8 MB parts. The bucket's region comes from `AWS_REGION`,
+  `AWS_DEFAULT_REGION` or the profile, and when none is set or it is another, from S3's answer.
+  `AWS_ENDPOINT_URL_S3`, `AWS_ENDPOINT_URL` or the profile's `endpoint_url` points BigText at
+  MinIO, Ceph, Cloudflare R2 or another S3-compatible store (objects by path there). With no
+  keys, public objects open as before. The dialog says whose keys sign the requests. The keys
+  stay in memory and are never written or logged; errors name the problem (no such object or
+  bucket, a secret key that does not belong to its access key, an unknown access key, an
+  expired session token, no permission) and where the keys came from, never the keys. Profiles
+  that sign in with AWS SSO, take on a role or get their keys from a program are not read, and
+  the error says so. Investigation cases check their `s3://` sources the same way.
 - **Container and service logs** (File → Open container or service log…): a picker of
   **Docker** (or Podman) containers, also stopped ones, with their state; **Kubernetes** pods
   of the kubeconfig's contexts, with namespace, ready containers, status (CrashLoopBackOff in

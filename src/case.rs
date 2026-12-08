@@ -612,16 +612,20 @@ pub fn open_source(s: &SourceRef, case_dir: Option<&Path>) -> Result<Opened, Sou
     }
     if s.is_remote() {
         let missing = |e: String| SourceState::Missing(e);
+        let web = |o: HttpOpen| match o {
+            HttpOpen::Ranges(r, len) => Ok(Opened {
+                source: Arc::new(Source::remote(Box::new(r), len, None)),
+                modified: None,
+            }),
+            HttpOpen::NoRanges => Err(SourceState::Missing(
+                "The server sends only whole files, so it is not checked.".into(),
+            )),
+        };
         return match remote::parse_address(&s.path) {
-            Some(Address::Http { url }) => match HttpRange::open(&url).map_err(missing)? {
-                HttpOpen::Ranges(r, len) => Ok(Opened {
-                    source: Arc::new(Source::remote(Box::new(r), len, None)),
-                    modified: None,
-                }),
-                HttpOpen::NoRanges => Err(SourceState::Missing(
-                    "The server sends only whole files, so it is not checked.".into(),
-                )),
-            },
+            Some(Address::Http { url }) => web(HttpRange::open(&url).map_err(missing)?),
+            Some(Address::S3 { bucket, key }) => {
+                web(HttpRange::open_s3(&crate::s3::config(), &bucket, &key).map_err(missing)?)
+            }
             Some(Address::Ssh { target, port, path }) => {
                 let (r, len) = SshRange::open(&SshFile { target, port, path }).map_err(missing)?;
                 Ok(Opened {

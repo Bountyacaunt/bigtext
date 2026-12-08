@@ -1,6 +1,8 @@
 //! File → Open remote file or URL…: a file on a server over SSH (`user@host:/var/log/app.log`,
-//! `ssh://user@host:2222/path`), read with the system's `ssh` and the user's keys or agent; or a
-//! web address (`https://…`, `s3://bucket/key` for public objects). A whole file downloads as a
+//! `ssh://user@host:2222/path`), read with the system's `ssh` and the user's keys or agent; a
+//! web address (`https://…`); or `s3://bucket/key`, signed with the AWS keys of the environment
+//! or `~/.aws` (a public object without them; MinIO and others through `AWS_ENDPOINT_URL`). A
+//! whole file downloads as a
 //! task with progress and Cancel in the status bar, then opens read-only; "the last N MB, then
 //! follow" opens at once and keeps adding what `tail -F` sends, like a local log in follow
 //! mode. The copies are temporary: they go away with their tabs, and closing a followed tab
@@ -41,6 +43,7 @@ impl CopyName for Source {
                 .rsplit('/')
                 .next()
                 .unwrap_or("remote"),
+            Source::S3 { key, .. } => key.rsplit('/').next().unwrap_or("remote"),
         };
         let clean: String = raw
             .chars()
@@ -82,6 +85,12 @@ pub fn ssh_command(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     c
+}
+
+/// A message of `bigtext::remote` or `bigtext::s3` (S3's errors, where the keys came from) in
+/// the interface's language.
+pub(crate) fn tr_remote(msg: &str) -> String {
+    bigtext::s3::localize(msg, &tr)
 }
 
 /// What went wrong with `ssh`, with the hint about signing in in the interface's language.
@@ -175,6 +184,34 @@ fn download(
                 Some(cancel),
             )
             .map_err(|e| e.to_string())
+        }
+        Source::S3 { bucket, key } => {
+            use bigtext::file::RangeRead;
+            use bigtext::remote::{HttpOpen, HttpRange};
+            let cfg = bigtext::s3::config();
+            let (r, len) = match HttpRange::open_s3(&cfg, bucket, key).map_err(|e| tr_remote(&e))? {
+                HttpOpen::Ranges(r, len) => (r, len),
+                // A public object on a store that sends only whole files.
+                HttpOpen::NoRanges => {
+                    let region = cfg.region.as_deref().unwrap_or(bigtext::s3::DEFAULT_REGION);
+                    let url = bigtext::s3::target(&cfg, bucket, key, region)?.url;
+                    return download(&Source::Http { url }, file, progress, cancel);
+                }
+            };
+            // In signed parts of 8 MB.
+            progress.set_total(len);
+            let mut buf = vec![0u8; 8 << 20];
+            let mut done = 0u64;
+            while done < len && !cancel.is_cancelled() {
+                let n = (len - done).min(buf.len() as u64) as usize;
+                r.read_at(done, &mut buf[..n])
+                    .map_err(|e| tr_remote(&e.to_string()))?;
+                file.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+                done += n as u64;
+                progress.set_done(done);
+            }
+            file.flush().map_err(|e| e.to_string())?;
+            Ok(done)
         }
         Source::Ssh { target, port, path } => {
             let mut child = spawn_ssh(ssh_command(target, *port, path, None, false))?;
@@ -276,6 +313,8 @@ pub struct RemoteUi {
     pub error: Option<String>,
     focus: bool,
     follows: Vec<Follow>,
+    /// Where the AWS keys come from, read when an `s3://` address is typed.
+    s3_note: Option<String>,
 }
 
 impl Default for RemoteUi {
@@ -288,6 +327,7 @@ impl Default for RemoteUi {
             error: None,
             focus: false,
             follows: Vec::new(),
+            s3_note: None,
         }
     }
 }
@@ -323,11 +363,18 @@ pub enum RemoteFail {
 /// length of its lines); nothing else is read until it is needed.
 fn open_parts(src: &Source) -> Result<Box<RemoteOpened>, RemoteFail> {
     use bigtext::remote::{HttpOpen, HttpRange, SshRange};
+    let fail = |e: String| RemoteFail::Error(tr_remote(&e));
     let (reader, len, ssh): (Box<dyn bigtext::file::RangeRead>, u64, Option<SshFile>) = match src {
-        Source::Http { url } => match HttpRange::open(url).map_err(RemoteFail::Error)? {
+        Source::Http { url } => match HttpRange::open(url).map_err(fail)? {
             HttpOpen::Ranges(r, len) => (Box::new(r), len, None),
             HttpOpen::NoRanges => return Err(RemoteFail::NoRanges),
         },
+        Source::S3 { bucket, key } => {
+            match HttpRange::open_s3(&bigtext::s3::config(), bucket, key).map_err(fail)? {
+                HttpOpen::Ranges(r, len) => (Box::new(r), len, None),
+                HttpOpen::NoRanges => return Err(RemoteFail::NoRanges),
+            }
+        }
         Source::Ssh { target, port, path } => {
             let file = SshFile {
                 target: target.clone(),
@@ -342,7 +389,7 @@ fn open_parts(src: &Source) -> Result<Box<RemoteOpened>, RemoteFail> {
     let n = len.min(1 << 20);
     let sample = source
         .read(0..n)
-        .map_err(|e| RemoteFail::Error(e.to_string()))?;
+        .map_err(|e| RemoteFail::Error(tr_remote(&e.to_string())))?;
     let detected = bigtext::encoding::detect(&sample, n == len);
     let block = bigtext::index::BLOCK;
     let blocks = if n == len {
@@ -370,6 +417,7 @@ impl BigTextApp {
         self.remote.open = true;
         self.remote.focus = true;
         self.remote.error = None;
+        self.remote.s3_note = None;
     }
 
     /// Opens `addr` as `how` says.
@@ -519,6 +567,7 @@ impl BigTextApp {
                         );
                         let addr = match &src {
                             Source::Http { url } => url.clone(),
+                            Source::S3 { .. } => src.to_address(),
                             Source::Ssh { .. } => return,
                         };
                         if let Err(e) = self.open_remote(&addr, How::Whole) {
@@ -682,6 +731,10 @@ impl BigTextApp {
         }
         let r = &mut self.remote;
         let ssh = matches!(parse(&r.addr), Some(Source::Ssh { .. }));
+        let s3 = matches!(parse(&r.addr), Some(Source::S3 { .. }));
+        if s3 && r.s3_note.is_none() {
+            r.s3_note = Some(s3_note(&bigtext::s3::config()));
+        }
         let (mut go, mut cancel) = (false, false);
         egui::Modal::new(egui::Id::new("remote")).show(ctx, |ui| {
             ui.set_width(520.0);
@@ -694,7 +747,7 @@ impl BigTextApp {
             if t.changed() {
                 r.error = None;
             }
-            ui.weak(tr("user@server:/var/log/app.log, ssh://user@server:2222/path, https://example.com/big.log or s3://bucket/key (public)"));
+            ui.weak(tr("user@server:/var/log/app.log, ssh://user@server:2222/path, https://example.com/big.log or s3://bucket/key"));
             ui.add_space(4.0);
             ui.radio_value(&mut r.choice, Choice::InPlace, if ssh { tr("Read only what is shown; searches run on the server") } else { tr("Read only what is shown, without downloading it") });
             ui.radio_value(&mut r.choice, Choice::Whole, tr("The whole file"));
@@ -710,6 +763,9 @@ impl BigTextApp {
             }
             if ssh {
                 ui.weak(tr("SSH uses your keys or agent, as the ssh command does."));
+            }
+            if let Some(note) = r.s3_note.as_ref().filter(|_| s3) {
+                ui.weak(note);
             }
             if let Some(e) = &r.error {
                 ui.colored_label(ui.visuals().error_fg_color, e);
@@ -736,6 +792,35 @@ impl BigTextApp {
             }
         }
     }
+}
+
+/// What the dialog says about an `s3://` address: whose keys sign its requests, and where it
+/// is read from.
+pub(crate) fn s3_note(cfg: &bigtext::s3::Config) -> String {
+    let mut s = match &cfg.creds {
+        Some(k) => trf(
+            "Requests to S3 are signed with the AWS keys from {from}.",
+            &[("from", &k.from)],
+        ),
+        None => {
+            let mut s = tr("No AWS keys were found, so only public objects open: set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, or put them in ~/.aws/credentials (AWS_PROFILE picks the profile).").to_string();
+            if let Some(u) = &cfg.unsupported {
+                s.push(' ');
+                s.push_str(&tr_remote(u));
+            }
+            s
+        }
+    };
+    s.push(' ');
+    s.push_str(&match &cfg.endpoint {
+        Some(e) => trf(
+            "S3-compatible store: {endpoint}.",
+            &[("endpoint", e.as_str())],
+        ),
+        None => tr("AWS_ENDPOINT_URL points BigText at MinIO or another S3-compatible store.")
+            .to_string(),
+    });
+    s
 }
 
 #[cfg(test)]
@@ -770,10 +855,16 @@ mod tests {
         );
         assert_eq!(
             parse("s3://logs/2024/a.gz"),
-            Some(Source::Http {
-                url: "https://logs.s3.amazonaws.com/2024/a.gz".into()
+            Some(Source::S3 {
+                bucket: "logs".into(),
+                key: "2024/a.gz".into()
             })
         );
+        assert_eq!(
+            parse("s3://logs/2024/a b.gz").unwrap().file_name(),
+            "a_b.gz"
+        );
+        assert_eq!(parse("s3://logs/2024/a.gz").unwrap().title(), "a.gz");
         assert_eq!(
             parse("https://x.org/a/big.log?sig=1"),
             Some(Source::Http {
