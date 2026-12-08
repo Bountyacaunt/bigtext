@@ -12,7 +12,7 @@ categories = ["text-editors", "gui"]
 license = "MIT"
 default-run = "bigtext"
 # Only what `cargo install bigtext` needs; the website, test data and CI stay out of the crate.
-include = ["/src/", "/build.rs", "/assets/bigtext.ico", "/assets/icon-256.png", "/README.md", "/LICENSE", "/CHANGELOG.md", "/tests/compat/"]
+include = ["/src/", "/build.rs", "/assets/bigtext.ico", "/assets/icon-256.png", "/README.md", "/LICENSE", "/CHANGELOG.md", "/tests/compat/", "/tests/columnar/"]
 
 [package.metadata.docs.rs]
 targets = ["x86_64-unknown-linux-gnu"]
@@ -72,6 +72,21 @@ egui-phosphor = { version = "0.14", default-features = false, features = ["subse
 # a letter and its accents are drawn as one.
 unicode-width = { version = "0.2", default-features = false }
 unicode-segmentation = "1.12"
+# Parquet and Arrow IPC files shown as a table (the parquet feature): pure-Rust codecs but
+# zstd's C library, which ring's C toolchain builds anyway.
+parquet = { version = "60.2", optional = true, default-features = false, features = ["arrow", "snap", "brotli", "flate2-zlib-rs", "lz4", "zstd"] }
+arrow-array = { version = "60.2", optional = true, features = ["chrono-tz"] }
+arrow-schema = { version = "60.2", optional = true }
+arrow-cast = { version = "60.2", optional = true, default-features = false }
+arrow-json = { version = "60.2", optional = true }
+arrow-ipc = { version = "60.2", optional = true, features = ["lz4", "zstd"] }
+arrow-ord = { version = "60.2", optional = true }
+
+[features]
+default = ["parquet"]
+# Parquet and Arrow IPC files (File → Open, Parquet / Arrow file info…, bigtext-cli parquet).
+# `--no-default-features` builds BigText without them: a smaller binary, a shorter build.
+parquet = ["dep:parquet", "dep:arrow-array", "dep:arrow-schema", "dep:arrow-cast", "dep:arrow-json", "dep:arrow-ipc", "dep:arrow-ord"]
 
 [target.'cfg(windows)'.dependencies]
 # Moving files to the Recycle Bin (SHFileOperationW); alert notifications from a

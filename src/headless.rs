@@ -92,6 +92,14 @@ COMMAND --help (or -h) prints only that command's part of this help;
         that trace's waterfall: each span's start after the trace, its
         duration and its name under its parent. Exit code 1 when there are
         no spans or no such trace.
+  parquet FILE [--rows] [--jsonl] [--columns A,B] [--head N] [-o OUT]
+        A Parquet or Arrow IPC file (Feather v2, an .arrows stream): its
+        columns with their types and statistics (nulls, min, max), how they
+        are stored, its row groups (record batches) and metadata (--json:
+        as JSON); with --rows, its rows as CSV (nested values as text), or
+        with --jsonl as JSON Lines (nesting kept), only the --columns asked
+        for, in their order, and at most --head N rows. Exit code 2 when the
+        file is damaged or BigText was built without the parquet feature.
   patterns FILE [--top N] [--rare] [-o OUT]
         The log's message templates (numbers, ids, IPs and paths replaced by
         <n>, <hex>, <ip>, <path>) with how many lines each has, as CSV, most
@@ -268,7 +276,7 @@ Exit codes: 0 done, 1 nothing found (for diff, only-in, jsondiff, diff-table
 and validate: the files differ, or there are problems), 2 error.
 ";
 
-const COMMANDS: [&str; 39] = [
+const COMMANDS: [&str; 40] = [
     "filter",
     "levels",
     "count",
@@ -285,6 +293,7 @@ const COMMANDS: [&str; 39] = [
     "compare-logs",
     "case",
     "traces",
+    "parquet",
     "extract",
     "validate",
     "join",
@@ -3510,6 +3519,64 @@ fn cmd_traces(args: &[String], out: &mut dyn Write) -> Res<i32> {
     Ok(if order.is_empty() { 1 } else { 0 })
 }
 
+fn cmd_parquet(args: &[String], out: &mut dyn Write) -> Res<i32> {
+    use crate::columnar::{self, Options, Output};
+    let a = Args::parse(
+        args,
+        &["--rows", "--jsonl", "--json"],
+        &["--columns", "--head", "-o", "--output"],
+    )?;
+    let [file] = &a.rest[..] else {
+        return fail("needs FILE");
+    };
+    let path = Path::new(file);
+    std::fs::metadata(path).map_err(|e| Fail(format!("{file}: {e}")))?;
+    let Some(kind) = columnar::detect(path) else {
+        return fail(format!("{file} is not a Parquet or Arrow IPC file"));
+    };
+    if !columnar::AVAILABLE {
+        return fail(columnar::NOT_BUILT);
+    }
+    let head = match a.opt(&["--head"]) {
+        Some(n) => Some(
+            n.parse::<u64>()
+                .map_err(|_| Fail(format!("not a number: {n}")))?,
+        ),
+        None => None,
+    };
+    let columns: Option<Vec<String>> = a.opt(&["--columns"]).map(|c| {
+        c.split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    });
+    let jsonl = a.flag(&["--jsonl"]);
+    if !(a.flag(&["--rows"]) || jsonl || columns.is_some() || head.is_some()) {
+        let info = columnar::info(path, kind).map_err(|e| Fail(format!("{file}: {e}")))?;
+        if a.flag(&["--json"]) {
+            let v = serde_json::to_string_pretty(&info).map_err(|e| Fail(e.to_string()))?;
+            writeln!(out, "{v}")?;
+        } else {
+            let name = path
+                .file_name()
+                .map_or(file.clone(), |n| n.to_string_lossy().into_owned());
+            out.write_all(info.text(&name).as_bytes())?;
+        }
+        return Ok(0);
+    }
+    let opts = Options {
+        columns,
+        limit: head,
+        output: if jsonl { Output::Jsonl } else { Output::Csv },
+    };
+    with_output(a.opt(&["-o", "--output"]), out, |w| {
+        columnar::write_rows(path, kind, &opts, w, &CancelToken::new(), None)
+            .map_err(|e| Fail(format!("{file}: {e}")))?;
+        Ok(())
+    })?;
+    Ok(0)
+}
+
 fn cmd_gaps(args: &[String], out: &mut dyn Write) -> Res<i32> {
     let a = Args::parse(args, &[], &["--min"])?;
     let [file] = &a.rest[..] else {
@@ -3839,6 +3906,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         "values" => cmd_values(rest, out),
         "gaps" => cmd_gaps(rest, out),
         "traces" => cmd_traces(rest, out),
+        "parquet" => cmd_parquet(rest, out),
         "patterns" => cmd_patterns(rest, out),
         "compare-logs" => cmd_compare_logs(rest, out),
         "case" => cmd_case(rest, out),
@@ -4920,6 +4988,83 @@ mod tests {
         );
         assert_eq!(run_args(&["compare-logs"]).0, 2);
         assert_eq!(run_args(&["compare-logs", &log, "--a-to", "soon"]).0, 2);
+    }
+
+    #[test]
+    #[cfg(feature = "parquet")]
+    fn parquet_and_arrow_files() {
+        use arrow_array::{ArrayRef, Int64Array, RecordBatch, StringArray};
+        use std::sync::Arc;
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("t.parquet");
+        let b = RecordBatch::try_from_iter(vec![
+            ("id", Arc::new(Int64Array::from(vec![1, 2, 3])) as ArrayRef),
+            (
+                "msg",
+                Arc::new(StringArray::from(vec![Some("a,b"), None, Some("c")])) as ArrayRef,
+            ),
+        ])
+        .unwrap();
+        let mut w = parquet::arrow::ArrowWriter::try_new(
+            std::fs::File::create(&p).unwrap(),
+            b.schema(),
+            None,
+        )
+        .unwrap();
+        w.write(&b).unwrap();
+        w.close().unwrap();
+        let file = p.to_string_lossy().into_owned();
+        let (code, out, _) = run_args(&["parquet", &file]);
+        assert_eq!(code, 0);
+        assert!(
+            out.starts_with("t.parquet: Parquet, 3 rows, 1 row group, "),
+            "{out}"
+        );
+        assert!(
+            out.contains("  msg   Utf8            1      a,b  c"),
+            "{out}"
+        );
+        let (code, out, _) = run_args(&["parquet", &file, "--json"]);
+        assert_eq!(code, 0);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["rows"], 3);
+        assert_eq!(v["fields"][1]["nulls"], 1);
+        let (code, out, _) = run_args(&["parquet", &file, "--rows"]);
+        assert_eq!((code, out.as_str()), (0, "id,msg\n1,\"a,b\"\n2,\n3,c\n"));
+        let (code, out, _) = run_args(&[
+            "parquet",
+            &file,
+            "--jsonl",
+            "--columns",
+            "msg",
+            "--head",
+            "1",
+        ]);
+        assert_eq!((code, out.as_str()), (0, "{\"msg\":\"a,b\"}\n"));
+        let csv = dir.path().join("out.csv").to_string_lossy().into_owned();
+        assert_eq!(run_args(&["parquet", &file, "--rows", "-o", &csv]).0, 0);
+        assert_eq!(
+            std::fs::read_to_string(&csv).unwrap(),
+            "id,msg\n1,\"a,b\"\n2,\n3,c\n"
+        );
+        let (code, _, err) = run_args(&["parquet", &file, "--columns", "nope"]);
+        assert_eq!(code, 2);
+        assert!(
+            err.contains("There is no column nope. The columns: id, msg."),
+            "{err}"
+        );
+        let text = dir.path().join("t.txt");
+        std::fs::write(&text, "PAR1 is not enough\n").unwrap();
+        assert_eq!(run_args(&["parquet", &text.to_string_lossy()]).0, 2);
+        // Cut in half (its end mark kept): damaged, said so, exit code 2.
+        let bytes = std::fs::read(&p).unwrap();
+        std::fs::write(&p, [&bytes[..bytes.len() / 2], b"PAR1"].concat()).unwrap();
+        let (code, _, err) = run_args(&["parquet", &file, "--rows"]);
+        assert_eq!(code, 2);
+        assert!(
+            err.contains("The Parquet file is damaged or not supported"),
+            "{err}"
+        );
     }
 
     #[test]

@@ -61,6 +61,8 @@ bigtext-cli query FILE -q '.status >= 500 and .method = POST'   lines that meet 
 bigtext-cli report FILE [--urls | --minutes | --slow] [--top N]  web log: top URLs, 5xx per minute, slowest
 bigtext-cli redact FILE [-o OUT] [--ips] [--pattern RE]...    secrets and e-mails hidden, to share it
 bigtext-cli sqldump FILE [tables | extract TABLE[,TABLE] | rows TABLE | split] [-o OUT] [--out-dir DIR] [--format csv|jsonl]  SQL dump tables, a table's rows as CSV / JSON Lines
+bigtext-cli parquet FILE [--json]                              a Parquet / Arrow file's columns, statistics, row groups
+bigtext-cli parquet FILE --rows|--jsonl [--columns A,B] [--head N] [-o OUT]  its rows as CSV / JSON Lines
 bigtext-cli validate FILE [--as csv|json|jsonl] [--numeric 3,5]  malformed CSV / TSV rows, JSON
 bigtext-cli csv FILE cut|drop COLS | sort --by COL | where COND... | stats COL | group COL
 bigtext-cli values FIELD FILE [-o OUT]                         a JSON Lines / logfmt field's values
@@ -92,6 +94,11 @@ and `--not PAT`. `filter` and `levels` take `-A N` / `-B N` / `-C N` (lines afte
 `--entries` (whole log entries) and `-n` (line numbers, `12:` a match and `13-` context), with
 `--` between groups like grep, and `--from TIME` / `--to TIME` (only the lines between two
 times).
+`parquet` reads Parquet files, Arrow IPC files (Feather v2) and Arrow IPC streams (`.arrows`):
+without `--rows` it prints the footer's information (`--json` for the same as JSON); `--rows`
+writes CSV (nested values as text), `--jsonl` JSON Lines (nested values as JSON), `--columns`
+only those top-level columns in that order, `--head N` the first N rows. A damaged file, an
+unknown column or a build without the `parquet` feature is exit code 2 with a message.
 `case CASE add` creates the case file when it is missing (`--title TEXT` names it) and adds `N`
 lines from `LINE` on; `check` reads only each file's start and the evidence's bytes, and
 `--relocate` moves the lines it finds again to where they are now and saves the case.

@@ -272,7 +272,7 @@ pub(super) fn parse_file_opts(v: &str) -> Option<FileOpts> {
 /// The path a document's choices are remembered under (`None`: an archive's file, standard
 /// input).
 fn opts_key(d: &Document) -> Option<PathBuf> {
-    if d.member.is_some() || (d.temporary && d.unpacked_from.is_none()) {
+    if d.member.is_some() || d.columnar_part || (d.temporary && d.unpacked_from.is_none()) {
         return None;
     }
     Some(PathBuf::from(file::display_path(
@@ -1199,8 +1199,8 @@ impl BigTextApp {
             tabs: self
                 .docs
                 .iter()
-                // Standard input cannot be reopened.
-                .filter(|d| !d.temporary || d.unpacked_from.is_some())
+                // Standard input cannot be reopened; a Parquet file's part is reopened from it.
+                .filter(|d| (!d.temporary || d.unpacked_from.is_some()) && !d.columnar_part)
                 .filter_map(|d| {
                     Some(TabState {
                         path: PathBuf::from(file::display_path(
@@ -1288,7 +1288,7 @@ impl BigTextApp {
             pinned: self
                 .docs
                 .iter()
-                .filter(|d| d.pinned)
+                .filter(|d| d.pinned && !d.columnar_part)
                 .filter_map(|d| {
                     Some(PathBuf::from(file::display_path(
                         d.unpacked_from.as_deref().or(d.path.as_deref())?,

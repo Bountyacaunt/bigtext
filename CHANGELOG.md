@@ -31,6 +31,18 @@ All notable changes to BigText. Each release on
   without keys public objects open as before. The keys stay in memory and are never logged;
   errors name the problem (a wrong secret key, an unknown access key, an expired token, no
   permission) and where the keys came from. Investigation cases check S3 sources too.
+- **Parquet and Arrow files**: a `.parquet` file, an Arrow IPC file (Feather v2) or an `.arrows`
+  stream opens as a read-only table of its rows (CSV in a temporary copy, the first rows shown
+  while the rest are read), with times in their zone, decimals exact and lists, structs and
+  maps as text. **File → Parquet / Arrow file info…** shows its columns with their types, nulls
+  and min / max from the footer's statistics, how Parquet stores each leaf (physical type,
+  compression, sizes), its row groups (an Arrow file's record batches), its key-value metadata
+  and schema; the columns checked open in a new tab as a table, or the file as JSON Lines with
+  the nesting kept. Only the columns asked for are read, a row group at a time, so memory stays
+  small. `bigtext-cli parquet FILE` prints the same information (`--json`), and `--rows`,
+  `--jsonl`, `--columns A,B` and `--head N` write the rows. A damaged file is an error that
+  says so, never a crash. Parquet and Arrow support is the `parquet` Cargo feature, on by
+  default.
 
 ### Added (contributed by Bountyacaunt)
 

@@ -239,6 +239,11 @@ pub struct Document {
     pub diff_marks: Vec<u64>,
     /// The compressed file this document is an unpacked copy of (`path` is the temporary copy).
     pub unpacked_from: Option<PathBuf>,
+    /// `unpacked_from` is a Parquet or Arrow file, and this a copy of its rows.
+    pub columnar: Option<bigtext::columnar::Kind>,
+    /// Some columns of it, or it as JSON Lines (opened from File → Parquet / Arrow file info…):
+    /// not reopened by the session, and its choices are not remembered under the file's name.
+    pub columnar_part: bool,
     /// The file of the archive `unpacked_from` this is a copy of.
     pub member: Option<String>,
     /// `path` is a temporary copy (unpacked archive, standard input): Save means Save As, and
@@ -463,6 +468,8 @@ impl Document {
             bookmark_notes: BTreeMap::new(),
             diff_marks: Vec::new(),
             unpacked_from: None,
+            columnar: None,
+            columnar_part: false,
             member: None,
             temporary: false,
             remote_ssh: None,

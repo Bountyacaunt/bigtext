@@ -498,6 +498,30 @@ keyboard shortcuts.
   its rows as CSV… / JSON Lines…** writes them (NULL empty in CSV, `null` in JSON, numbers of
   number columns as numbers), about 120 MB of dump a second. Nothing is executed
   (`bigtext-cli sqldump FILE rows TABLE [--format jsonl] [--limit N]`).
+- **Parquet and Arrow files**: a Parquet file (`PAR1` at both ends), an Arrow IPC file (Feather
+  v2, `ARROW1`) or an Arrow IPC stream (`.arrows`, `.arrow`, `.feather`, `.ipc`) opens as a table
+  of its rows: they are written as CSV into a temporary copy (like an unpacked file) that opens
+  once its first megabyte is there, the rest appearing as it is read, with progress and Cancel.
+  The copy is read-only, its banner names the format, and the session remembers the file.
+  Values are written the way Arrow formats them: times in their own zone
+  (`2026-12-08T15:00:00+05:00`, `…Z` for UTC), decimals exact, binary as hex, lists, structs
+  and maps as text (`[1, 2]`, `{x: 1, y: a}`), NaN and infinities as words (null in JSON Lines,
+  which has no such numbers), nulls empty. Every Parquet codec (Snappy, gzip, Brotli, LZ4,
+  Zstandard), data pages v1 and v2, dictionaries, and compressed Arrow buffers (LZ4, Zstandard)
+  are read. **File → Parquet / Arrow file info…** reads only the footer: the rows, row groups
+  and size; each top-level column with its Arrow type, nulls and min / max (from the statistics
+  of every row group, where the file has them); how Parquet stores each leaf column
+  (`tags.list.element`: physical and logical type, compression, compressed and uncompressed
+  size, nulls); the row groups (an Arrow file's record batches) with their rows and sizes; the
+  key-value metadata (such as pandas' and `ARROW:schema`) and the schema as Parquet prints it,
+  all copyable as text. The checked columns open in a new tab as a table (only those columns
+  are read) or as JSON Lines, nested values kept as JSON objects and arrays; such a tab is not
+  reopened by the session. Rows are read a row group at a time, in batches of up to 8,192 rows,
+  so memory stays flat: a 100 MB file of 10 million rows becomes 1.3 GB of CSV in about 7
+  seconds with about 35 MB of memory. A damaged or truncated file is an error that says so,
+  never a crash (`bigtext-cli parquet FILE [--json]`, `--rows`, `--jsonl`, `--columns A,B`,
+  `--head N`, `-o OUT`). Parquet and Arrow support is the `parquet` Cargo feature, on by
+  default; a build without it says so when such a file opens.
 - **Convert**: a JSON array to JSON Lines and back, and logfmt (`key=value`) logs to a table
   (File → Open log as table, `bigtext-cli convert`).
 - **Check JSON** (Search): strict checking of a JSON document or of JSON Lines line by line, with
@@ -739,6 +763,11 @@ keyboard shortcuts.
   as a `←` placeholder; **Line endings on save** can turn such CRs into line breaks).
 - Right-to-left text (Arabic, Hebrew) is shown left to right in the order it is stored, with
   its letters unjoined: there is no bidirectional layout.
+- A Parquet or Arrow file is shown as a CSV copy of its rows: it cannot be edited or saved
+  back as Parquet, and its statistics are the footer's (a file written without them shows no
+  min / max). A pandas index is a column like the others, in the file's order. An old Parquet
+  file whose stored Arrow schema and column type disagree (pyarrow's `version="1.0"` with
+  nanosecond times) shows its times in UTC instead of their zone; the instants are the same.
 - On Linux/macOS a file that another program truncates while it is open shows what was read
   before, and reads past its new end fail (the file is offered for reloading): open files
   are read in blocks, not mapped, so this cannot crash BigText.

@@ -756,6 +756,20 @@ pub fn unpack_live(
     progress: &Progress,
     ready: impl FnOnce(),
 ) -> io::Result<Option<u64>> {
+    write_live(target, ready, |mut w| {
+        unpack_to(src, kind, &mut w, cancel, progress)
+    })
+    .map(|(n, _)| n)
+}
+
+/// Creates `target` and lets `fill` write into it, calling `ready` once the first megabyte is
+/// out (so the file can be opened while the rest is written). Returns what `fill` returned and
+/// the bytes written.
+pub fn write_live<T>(
+    target: &Path,
+    ready: impl FnOnce(),
+    fill: impl FnOnce(&mut dyn Write) -> io::Result<T>,
+) -> io::Result<(T, u64)> {
     struct Live<W, F> {
         inner: W,
         written: u64,
@@ -786,9 +800,9 @@ pub fn unpack_live(
         written: 0,
         ready: Some(ready),
     };
-    let n = unpack_to(src, kind, &mut w, cancel, progress)?;
+    let r = fill(&mut w)?;
     w.flush()?;
-    Ok(n)
+    Ok((r, w.written))
 }
 
 #[cfg(test)]

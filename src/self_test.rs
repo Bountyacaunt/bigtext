@@ -151,6 +151,23 @@ fn doc(app: &mut BigTextApp) -> &mut Document {
     app.active_doc().expect("active document")
 }
 
+/// The self-test's Parquet file, written by pyarrow (`tests/columnar/README.md`): 30 000 sales
+/// in three row groups. Line n of its table is
+/// `n,<city>,2026-12-08T00:00:<n s>Z,[n % 10],<n * 0.25>`.
+#[cfg(feature = "parquet")]
+const SALES_PARQUET: &[u8] = include_bytes!("../tests/columnar/sales.parquet");
+
+/// An Arrow IPC file (Feather v2, LZ4) of three events: `id,msg` with a comma and a null among
+/// the messages.
+#[cfg(feature = "parquet")]
+const EVENTS_ARROW: &[u8] = include_bytes!("../tests/columnar/events.arrow");
+
+/// The tab titled `title`, once it has opened (or failed to).
+#[cfg(feature = "parquet")]
+fn tab_titled<'a>(app: &'a BigTextApp, title: &str) -> Option<&'a Document> {
+    app.docs.iter().find(|d| d.title == title)
+}
+
 fn text(app: &mut BigTextApp) -> String {
     let d = doc(app);
     let snap = d.buf.snapshot();
@@ -8342,6 +8359,254 @@ r-2
                 format!("{e:?}, tab left {tab}"),
             )
         }));
+        s("parquet: a Parquet file opens as a table of its rows (nested values as text, times in UTC), read-only", Box::new(|app, c| {
+            #[cfg(not(feature = "parquet"))]
+            {
+                let _ = (app, c);
+                Step::Skip("built without the parquet feature".into())
+            }
+            #[cfg(feature = "parquet")]
+            {
+                if c.first() {
+                    // 4.6 KB of Parquet, 1.4 MB of CSV: the tab opens while the rest is read.
+                    let path = c.file("sales.parquet");
+                    if let Err(e) = std::fs::write(&path, SALES_PARQUET) {
+                        return Step::Fail(e.to_string());
+                    }
+                    app.open_path(path);
+                    return Step::Wait;
+                }
+                let Some(d) = tab_titled(app, "sales.parquet") else { return Step::Wait };
+                if let crate::app::document::DocState::Failed(e) = &d.state {
+                    return Step::Fail(e.clone());
+                }
+                if !d.is_ready() || d.growing.is_some() || d.reloading || d.buf.line_count().0 < 30_001 {
+                    return if c.waited() > Duration::from_secs(20) {
+                        Step::Fail(format!("ready {} growing {} lines {:?}", d.is_ready(), d.growing.is_some(), d.buf.line_count()))
+                    } else {
+                        Step::Wait
+                    };
+                }
+                let banner = matches!(&d.banner, Some(Banner::Info(b)) if b.contains("(Parquet)"));
+                let flags = (d.table, d.read_only, d.temporary, d.columnar.is_some());
+                let t = text(app);
+                let head: Vec<&str> = t.lines().take(3).collect();
+                let last = t.lines().last().unwrap_or_default().to_string();
+                check(
+                    banner
+                        && flags == (true, true, true, true)
+                        && head == ["id,city,at,tags,amount", "0,Tashkent,2026-12-08T00:00:00Z,[0],0.00", "1,Samarkand,2026-12-08T00:00:01Z,[1],0.25"]
+                        && last == "29999,Khiva,2026-12-08T08:19:59Z,[9],7499.75",
+                    format!("banner {banner} flags {flags:?} head {head:?} last {last:?}"),
+                )
+            }
+        }));
+        s(
+            "screenshot: a Parquet file as a table",
+            shot_step("selftest-parquet.png"),
+        );
+        s("parquet: File → Parquet / Arrow file info… shows its columns, statistics and row groups", Box::new(|app, c| {
+            #[cfg(not(feature = "parquet"))]
+            {
+                let _ = (app, c);
+                Step::Skip("built without the parquet feature".into())
+            }
+            #[cfg(feature = "parquet")]
+            {
+                if c.first() {
+                    let Some(ctx) = app.test_ctx() else { return Step::Fail("no context".into()) };
+                    app.run(&ctx, crate::app::commands::Cmd::ColumnarInfo);
+                    return Step::Wait;
+                }
+                let col = &app.columnar;
+                if let Some(e) = &col.error {
+                    return Step::Fail(e.clone());
+                }
+                let Some(i) = col.info.clone() else {
+                    return if c.waited() > Duration::from_secs(10) { Step::Fail(format!("open {} running {}", col.open, col.running())) } else { Step::Wait };
+                };
+                let f = |n: &str| i.fields.iter().find(|f| f.name == n).map(|f| (f.min.clone().unwrap_or_default(), f.max.clone().unwrap_or_default()));
+                let stats = (f("id"), f("at"), f("amount"));
+                let want = (
+                    Some(("0".to_string(), "29999".to_string())),
+                    Some(("2026-12-08T00:00:00Z".to_string(), "2026-12-08T08:19:59Z".to_string())),
+                    Some(("0.00".to_string(), "7499.75".to_string())),
+                );
+                let stored = i.columns.iter().any(|c| c.path == "tags.list.element" && c.compression == "SNAPPY");
+                check(
+                    col.open && i.rows == Some(30_000) && i.groups.len() == 3 && stats == want && stored && col.checked == [true; 5],
+                    format!("rows {:?} groups {} stats {stats:?} stored {stored}", i.rows, i.groups.len()),
+                )
+            }
+        }));
+        s(
+            "screenshot: Parquet / Arrow file info",
+            shot_step("selftest-parquet-info.png"),
+        );
+        s(
+            "parquet: the checked columns open as a table, and the file as JSON Lines",
+            Box::new(|app, c| {
+                #[cfg(not(feature = "parquet"))]
+                {
+                    let _ = (app, c);
+                    Step::Skip("built without the parquet feature".into())
+                }
+                #[cfg(feature = "parquet")]
+                {
+                    use bigtext::columnar::Output;
+                    let waited = c.waited();
+                    let wait = |what: String| {
+                        if waited > Duration::from_secs(20) {
+                            Step::Fail(what)
+                        } else {
+                            Step::Wait
+                        }
+                    };
+                    if c.first() {
+                        app.columnar.checked = vec![false, true, false, false, true];
+                        app.columnar_open_checked(Output::Csv);
+                        return Step::Wait;
+                    }
+                    let title = if c.mark == 0 {
+                        "sales.parquet (city, amount)"
+                    } else {
+                        "sales.parquet.jsonl"
+                    };
+                    let Some(d) = tab_titled(app, title) else {
+                        return wait(format!("no tab {title}"));
+                    };
+                    if let crate::app::document::DocState::Failed(e) = &d.state {
+                        c.mark = 0;
+                        return Step::Fail(e.clone());
+                    }
+                    if !d.is_ready() || d.growing.is_some() || d.reloading {
+                        return wait(format!("{title} ready {}", d.is_ready()));
+                    }
+                    let (id, table) = (d.id, d.table);
+                    // A part is not the file: the session keeps only the whole file's tab, and a
+                    // case cannot point into it.
+                    let part = (
+                        d.columnar_part,
+                        crate::app::case_window::origin(d).is_none(),
+                    );
+                    let saved = app
+                        .current_session()
+                        .tabs
+                        .iter()
+                        .filter(|t| t.0.path.ends_with("sales.parquet"))
+                        .count();
+                    let active = app.active_doc().is_some_and(|a| a.id == id);
+                    let t = text(app);
+                    if c.mark == 0 {
+                        if !(active
+                            && table
+                            && part == (true, true)
+                            && saved == 1
+                            && t.starts_with("city,amount\nTashkent,0.00\nSamarkand,0.25\n")
+                            && t.lines().count() == 30_001)
+                        {
+                            return Step::Fail(format!(
+                                "table {table} active {active} part {part:?} saved {saved} start {:?}",
+                                &t[..t.len().min(80)]
+                            ));
+                        }
+                        app.test_close(id);
+                        app.columnar.checked.fill(true);
+                        app.columnar_open_checked(Output::Jsonl);
+                        c.mark = 1;
+                        return Step::Wait;
+                    }
+                    c.mark = 0;
+                    app.test_close(id);
+                    let first = t.lines().next().unwrap_or_default().to_string();
+                    check(
+                    !table
+                        && t.lines().count() == 30_000
+                        && first.starts_with("{\"id\":0,\"city\":\"Tashkent\",\"at\":\"2026-12-08T00:00:00Z\",\"tags\":[0],\"amount\":"),
+                    format!("table {table} lines {} first {first:?}", t.lines().count()),
+                )
+                }
+            }),
+        );
+        s(
+            "parquet: an Arrow IPC file opens as a table, and a damaged Parquet file says so",
+            Box::new(|app, c| {
+                #[cfg(not(feature = "parquet"))]
+                {
+                    let _ = (app, c);
+                    Step::Skip("built without the parquet feature".into())
+                }
+                #[cfg(feature = "parquet")]
+                {
+                    let waited = c.waited();
+                    let wait = |what: String| {
+                        if waited > Duration::from_secs(15) {
+                            Step::Fail(what)
+                        } else {
+                            Step::Wait
+                        }
+                    };
+                    if c.first() {
+                        app.columnar.open = false;
+                        if let Some(id) = tab_titled(app, "sales.parquet").map(|d| d.id) {
+                            app.test_close(id);
+                        }
+                        let (arrow, cut) = (c.file("events.arrow"), c.file("cut.parquet"));
+                        let whole = std::fs::read(c.file("sales.parquet")).unwrap_or_default();
+                        if let Err(e) = std::fs::write(&arrow, EVENTS_ARROW) {
+                            return Step::Fail(e.to_string());
+                        }
+                        // Half of the file, its end mark kept: it looks like Parquet but is not whole.
+                        if whole.len() < 100
+                            || std::fs::write(&cut, [&whole[..whole.len() / 2], b"PAR1"].concat())
+                                .is_err()
+                        {
+                            return Step::Fail("could not write cut.parquet".into());
+                        }
+                        app.open_path(arrow);
+                        return Step::Wait;
+                    }
+                    if c.mark == 0 {
+                        let Some(d) = tab_titled(app, "events.arrow") else {
+                            return wait("no events.arrow tab".into());
+                        };
+                        if !d.is_ready() || d.growing.is_some() {
+                            return wait(format!(
+                                "events.arrow ready {} state failed {}",
+                                d.is_ready(),
+                                matches!(d.state, crate::app::document::DocState::Failed(_))
+                            ));
+                        }
+                        let (id, table, arrow) = (
+                            d.id,
+                            d.table,
+                            d.columnar == Some(bigtext::columnar::Kind::Arrow),
+                        );
+                        let t = text(app);
+                        if !(table && arrow && t == "id,msg\n1,a\n2,\"b,c\"\n3,\n") {
+                            return Step::Fail(format!("table {table} arrow {arrow} text {t:?}"));
+                        }
+                        app.test_close(id);
+                        app.open_path(c.file("cut.parquet"));
+                        c.mark = 1;
+                        return Step::Wait;
+                    }
+                    let Some(d) = tab_titled(app, "cut.parquet") else {
+                        return wait("no cut.parquet tab".into());
+                    };
+                    let crate::app::document::DocState::Failed(e) = &d.state else {
+                        return wait(format!("cut.parquet ready {}", d.is_ready()));
+                    };
+                    let (e, id) = (e.clone(), d.id);
+                    app.test_close(id);
+                    c.mark = 0;
+                    check(
+                        e.contains("The Parquet file is damaged or not supported: "),
+                        e,
+                    )
+                }
+            }),
+        );
         s("open alerts.log", open_step("alerts.log"));
         s(
             "alerts on new lines: a pattern set on a followed log",

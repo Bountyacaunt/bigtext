@@ -80,6 +80,10 @@ pub fn origin(d: &Document) -> Option<(String, Option<String>, bool)> {
     if let Some(a) = &d.remote_addr {
         return Some((a.clone(), None, false));
     }
+    // Some columns of a Parquet file: its offsets are in no copy the case could open again.
+    if d.columnar_part {
+        return None;
+    }
     if let Some(p) = &d.unpacked_from {
         return Some((file::display_path(p), d.member.clone(), true));
     }

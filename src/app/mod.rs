@@ -10,6 +10,7 @@ pub mod case_window;
 pub mod clipboard;
 pub mod column_chart;
 pub mod column_editor;
+pub mod columnar_window;
 pub mod columns;
 pub mod commands;
 pub mod compare_logs;
@@ -141,6 +142,8 @@ pub struct Opened {
     pub bom: Option<Encoding>,
     /// An unpacked copy opened while the rest is still being unpacked.
     pub growing: bool,
+    /// `unpacked` is a Parquet or Arrow file and `path` the copy of its rows.
+    pub columnar: Option<bigtext::columnar::Kind>,
 }
 
 /// The Replace preview: the document id, each match as (offset, text before, text after), and the
@@ -502,6 +505,7 @@ pub struct BigTextApp {
     pub compare_logs: compare_logs::CompareLogsUi,
     pub case: case_window::CaseUi,
     pub traces: traces::TracesUi,
+    pub columnar: columnar_window::ColumnarUi,
     pub sql_dump: sql_dump::DumpUi,
     pub share: share::ShareUi,
     pub nav: nav::NavHistory,
@@ -678,6 +682,7 @@ fn open_worker(path: &Path, forced: Option<Encoding>, mode: OpenMode) -> Result<
         member: None,
         bom,
         growing: false,
+        columnar: None,
     })
 }
 
@@ -759,23 +764,79 @@ fn open_unpacking(
     tx: &Sender<Msg>,
     waker: &Waker,
 ) {
+    let temp = bigtext::decompress::temp_path_for(path);
+    open_live(doc, path, &temp, None, forced, tx, waker, |ready| {
+        bigtext::decompress::unpack_live(path, kind, &temp, cancel, progress, ready)
+    });
+}
+
+/// The rows of the Parquet or Arrow file `path` (as `opts` says) written into a temporary copy
+/// that opens as soon as its first megabyte is there, like an unpacked file.
+#[allow(clippy::too_many_arguments)]
+fn open_columnar(
+    doc: u64,
+    path: &Path,
+    kind: bigtext::columnar::Kind,
+    opts: &bigtext::columnar::Options,
+    cancel: &CancelToken,
+    progress: &jobs::Progress,
+    tx: &Sender<Msg>,
+    waker: &Waker,
+) {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "rows".into());
+    let ext = match opts.output {
+        bigtext::columnar::Output::Csv => "csv",
+        bigtext::columnar::Output::Jsonl => "jsonl",
+    };
+    let temp = bigtext::decompress::temp_file(&format!("{name}.{ext}"));
+    open_live(doc, path, &temp, Some(kind), None, tx, waker, |ready| {
+        bigtext::columnar::write_rows_live(path, kind, opts, &temp, cancel, progress, ready)
+    });
+}
+
+/// Opens `temp` while `produce` writes it from `path` (unpacking it, or writing a Parquet
+/// file's rows): as soon as its first megabyte is there (`produce` calls `ready`), the rest
+/// arriving as a followed log's does; `Msg::Unpacked` tells how it ended. A copy done before
+/// that opens as usual.
+#[allow(clippy::too_many_arguments)]
+fn open_live(
+    doc: u64,
+    path: &Path,
+    temp: &Path,
+    columnar: Option<bigtext::columnar::Kind>,
+    forced: Option<Encoding>,
+    tx: &Sender<Msg>,
+    waker: &Waker,
+    produce: impl FnOnce(Box<dyn FnOnce() + '_>) -> std::io::Result<Option<u64>>,
+) {
     use bigtext::decompress as dc;
-    let temp = dc::temp_path_for(path);
-    let mut opened = false;
-    let result = dc::unpack_live(path, kind, &temp, cancel, progress, || {
+    let temp = temp.to_path_buf();
+    let opened = std::cell::Cell::new(false);
+    let result = produce(Box::new(|| {
         let r = open_worker(&temp, forced, OpenMode::Chunked).map(|mut o| {
             o.unpacked = Some(path.to_path_buf());
+            o.columnar = columnar;
             o.growing = true;
             o
         });
-        opened = r.is_ok();
-        if opened {
+        opened.set(r.is_ok());
+        if r.is_ok() {
             let _ = tx.send(Msg::Opened { doc, result: r });
             waker();
         }
-    });
+    }));
+    let opened = opened.get();
     let failed = |e: std::io::Error| match e.kind() {
-        std::io::ErrorKind::InvalidData => format!("{}: {e}", file::display_path(path)),
+        std::io::ErrorKind::InvalidData
+        | std::io::ErrorKind::InvalidInput
+        | std::io::ErrorKind::Unsupported => format!(
+            "{}: {}",
+            file::display_path(path),
+            columnar_window::tr_columnar(&e.to_string())
+        ),
         _ => i18n::trf(
             "Could not unpack into {dir}: {e}",
             &[
@@ -791,8 +852,10 @@ fn open_unpacking(
         let r = match result {
             Ok(Some(_)) => open_worker(&temp, forced, OpenMode::Auto).map(|mut o| {
                 o.unpacked = Some(path.to_path_buf());
+                o.columnar = columnar;
                 o
             }),
+            Ok(None) if columnar.is_some() => Err(i18n::tr("Reading was cancelled.").into()),
             Ok(None) => Err(i18n::tr("Unpacking was cancelled.").into()),
             Err(e) => Err(failed(e)),
         };
@@ -836,6 +899,14 @@ fn open_or_unpack(
             ],
         )),
     }
+}
+
+/// What a tab with the rows of a Parquet or Arrow file says about them.
+fn columnar_banner(name: &str, kind: bigtext::columnar::Kind) -> String {
+    i18n::trf(
+        "A read-only copy of the rows of {name} ({format}). File → Parquet / Arrow file info… shows its columns, statistics and row groups.",
+        &[("name", name), ("format", kind.name())],
+    )
 }
 
 /// Lexical path comparison (no file-system access, so it is safe on the UI thread):
@@ -970,6 +1041,7 @@ impl BigTextApp {
             compare_logs: compare_logs::CompareLogsUi::default(),
             case: case_window::CaseUi::default(),
             traces: traces::TracesUi::default(),
+            columnar: columnar_window::ColumnarUi::default(),
             sql_dump: sql_dump::DumpUi::default(),
             share: share::ShareUi::default(),
             nav: nav::NavHistory::default(),
@@ -1419,17 +1491,49 @@ impl BigTextApp {
             }
             let result = match &member {
                 Some(m) => open_member(&path, m, forced, &cancel, &progress),
-                None => match bigtext::decompress::detect(&path) {
-                    Some(kind) => {
-                        return open_unpacking(
-                            id, &path, kind, forced, &cancel, &progress, &tx, &waker,
-                        )
+                None => {
+                    // A Parquet or Arrow file opens as a table of its rows.
+                    if let Some(kind) = bigtext::columnar::detect(&path) {
+                        let opts = bigtext::columnar::Options::default();
+                        return open_columnar(
+                            id, &path, kind, &opts, &cancel, &progress, &tx, &waker,
+                        );
                     }
-                    None => open_or_unpack(&path, forced, &cancel, &progress),
-                },
+                    match bigtext::decompress::detect(&path) {
+                        Some(kind) => {
+                            return open_unpacking(
+                                id, &path, kind, forced, &cancel, &progress, &tx, &waker,
+                            )
+                        }
+                        None => open_or_unpack(&path, forced, &cancel, &progress),
+                    }
+                }
             };
             let _ = tx.send(Msg::Opened { doc: id, result });
             waker();
+        });
+    }
+
+    /// A new tab with the rows of the Parquet or Arrow file `path` as `opts` says (the info
+    /// window's checked columns, as a table or as JSON Lines).
+    pub(crate) fn open_columnar_copy(
+        &mut self,
+        path: PathBuf,
+        kind: bigtext::columnar::Kind,
+        opts: bigtext::columnar::Options,
+        title: String,
+    ) {
+        let id = self.alloc_id();
+        let mut d = Document::loading(id, path.clone());
+        d.title = title;
+        d.columnar_part = true;
+        let (progress, cancel) = (jobs::Progress::default(), CancelToken::new());
+        d.unpacking = Some((progress.clone(), cancel.clone()));
+        self.docs.push(d);
+        self.active = self.docs.len() - 1;
+        let (tx, waker) = (self.tx.clone(), self.waker.clone());
+        jobs::spawn("open-columnar", move || {
+            open_columnar(id, &path, kind, &opts, &cancel, &progress, &tx, &waker);
         });
     }
 
@@ -1554,7 +1658,22 @@ impl BigTextApp {
                                     );
                                     d.member = Some(m.clone());
                                 }
-                                if let Some(orig) = o.unpacked {
+                                if let (Some(orig), Some(kind)) = (&o.unpacked, o.columnar) {
+                                    let name = orig
+                                        .file_name()
+                                        .map(|n| n.to_string_lossy().into_owned())
+                                        .unwrap_or_default();
+                                    d.banner = Some(Banner::Info(if o.growing {
+                                        d.growing = unpacking.clone();
+                                        i18n::trf("Reading {name}: its first rows are shown and the rest appear as they are read (read-only).", &[("name", &name)])
+                                    } else {
+                                        columnar_banner(&name, kind)
+                                    }));
+                                    d.columnar = Some(kind);
+                                }
+                                if let Some(orig) =
+                                    o.unpacked.clone().filter(|_| o.columnar.is_none())
+                                {
                                     d.read_only = true;
                                     d.banner = Some(Banner::Info(if o.growing {
                                         d.growing = unpacking;
@@ -1578,6 +1697,13 @@ impl BigTextApp {
                                 d.install(o.source, o.detected, prefix, waker.clone());
                                 if let Some(opts) = d.pending_opts.take() {
                                     d.apply_opts(opts);
+                                }
+                                if o.columnar.is_some() {
+                                    // Its rows: CSV as a table, JSON Lines as text.
+                                    d.unpacked_from = o.unpacked.clone();
+                                    d.temporary = true;
+                                    d.read_only = true;
+                                    d.table = document::table_by_default(&o.path);
                                 }
                                 if follow_end {
                                     let len = d.buf.len();
@@ -1815,8 +1941,15 @@ impl BigTextApp {
                 if d.buf.len() != n && !d.reloading {
                     reload(d, &tx, &waker, true);
                 }
-                i18n::trf("Unpacked copy of {name} ({size}), read-only. To keep changes, turn off Edit → Read-only and use Save As.", &[("name", &name), ("size", &human_bytes(n))])
+                match d.columnar {
+                    Some(kind) => columnar_banner(&name, kind),
+                    None => i18n::trf("Unpacked copy of {name} ({size}), read-only. To keep changes, turn off Edit → Read-only and use Save As.", &[("name", &name), ("size", &human_bytes(n))]),
+                }
             }
+            Ok(None) if d.columnar.is_some() => i18n::trf(
+                "Reading was cancelled; the first {size} of the rows of {name} are shown.",
+                &[("size", &human_bytes(d.buf.len())), ("name", &name)],
+            ),
             Ok(None) => i18n::trf(
                 "Unpacking was cancelled; the first {size} of {name} are shown.",
                 &[("size", &human_bytes(d.buf.len())), ("name", &name)],
@@ -3280,6 +3413,7 @@ impl eframe::App for BigTextApp {
         self.compare_logs_window(&ctx);
         self.case_window(&ctx);
         self.traces_window(&ctx);
+        self.columnar_window(&ctx);
         self.sql_dump_window(&ctx);
         self.share_window(&ctx);
         self.symbols_window(&ctx);

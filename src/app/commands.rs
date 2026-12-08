@@ -41,6 +41,7 @@ pub enum Cmd {
     Compare,
     CompareSideBySide,
     Properties,
+    ColumnarInfo,
     CompareSaved,
     CompareBackup,
     ApplyPatch,
@@ -220,7 +221,7 @@ impl Cmd {
         Cmd::UnfoldAll,
     ];
 
-    pub const ALL: [Cmd; 146] = [
+    pub const ALL: [Cmd; 147] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenHex,
@@ -245,6 +246,7 @@ impl Cmd {
         Cmd::Compare,
         Cmd::CompareSideBySide,
         Cmd::Properties,
+        Cmd::ColumnarInfo,
         Cmd::CompareSaved,
         Cmd::CompareBackup,
         Cmd::ApplyPatch,
@@ -436,6 +438,7 @@ impl Cmd {
             Cmd::Compare => "Compare with…",
             Cmd::CompareSideBySide => "Compare side by side",
             Cmd::Properties => "Properties…",
+            Cmd::ColumnarInfo => "Parquet / Arrow file info…",
             Cmd::CompareSaved => "Compare with the saved file",
             Cmd::CompareBackup => "Compare with the backup (.bak)",
             Cmd::ApplyPatch => "Apply patch…",
@@ -597,6 +600,7 @@ impl Cmd {
             | Cmd::CompareBackup
             | Cmd::ApplyPatch
             | Cmd::Properties
+            | Cmd::ColumnarInfo
             | Cmd::RevealFile
             | Cmd::OpenTerminal
             | Cmd::OpenWithDefault
@@ -973,6 +977,7 @@ impl BigTextApp {
                 }
             }
             Cmd::Properties => self.open_properties(),
+            Cmd::ColumnarInfo => self.open_columnar_info(),
             Cmd::AskAi => self.open_ask(),
             Cmd::AiSettings => self.open_ai_settings(),
             Cmd::AiExplain => self.ai_explain(),
@@ -1404,6 +1409,7 @@ impl BigTextApp {
             Cmd::PasteHistory => !self.clips.items.is_empty(),
             Cmd::CopyMarkdown | Cmd::CopyHtml => d.is_some_and(|d| d.has_selection()),
             Cmd::Properties => d.is_some_and(|d| d.is_ready()),
+            Cmd::ColumnarInfo => d.is_some_and(|d| d.columnar.is_some()),
             Cmd::Fold => self.foldable(),
             Cmd::RunCommand => d.is_some_and(|d| d.is_ready()),
             // A copy still being unpacked stays read-only.
@@ -1588,7 +1594,7 @@ impl BigTextApp {
                         }
                     });
                 });
-                for c in [Cmd::CompareSaved, Cmd::CompareBackup, Cmd::ApplyPatch, Cmd::Properties] {
+                for c in [Cmd::CompareSaved, Cmd::CompareBackup, Cmd::ApplyPatch, Cmd::Properties, Cmd::ColumnarInfo] {
                     run = run.or(self.item(ui, c));
                 }
                 ui.separator();

@@ -232,6 +232,7 @@ mod tests {
         "app" / "bookmarks.rs",
         "app" / "case_window.rs",
         "app" / "traces.rs",
+        "app" / "columnar_window.rs",
         "app" / "compare_logs.rs",
         "app" / "share.rs",
         "app" / "sql_dump.rs",
@@ -515,6 +516,8 @@ mod tests {
                 .map(String::from),
         );
         keys.extend(DYNAMIC.iter().map(|s| s.to_string()));
+        // The messages of Parquet and Arrow files (bigtext::columnar).
+        keys.extend(bigtext::columnar::TEXTS.iter().map(|s| s.to_string()));
         // S3's messages, translated by bigtext::s3::localize.
         keys.extend(
             bigtext::s3::texts::ALL
