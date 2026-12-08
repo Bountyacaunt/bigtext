@@ -10063,6 +10063,26 @@ r-2
             shot_step("selftest-traces.png"),
         );
         s(
+            "status bar: the id chips of a long line stop before the fields on the right (they ran under them)",
+            Box::new(|app, c| {
+                if c.first() {
+                    doc(app).set_caret(0, false);
+                    return Step::Wait;
+                }
+                if c.frames < 6 {
+                    return Step::Wait;
+                }
+                let s = &app.status_seen;
+                check(
+                    s.left_end <= s.right_start + 0.5 && s.right_fixed_w > 0.0,
+                    format!(
+                        "left group ends at {}, right group starts at {} (fixed {})",
+                        s.left_end, s.right_start, s.right_fixed_w
+                    ),
+                )
+            }),
+        );
+        s(
             "trace waterfall: ▸ folds a span's children, a click selects the span's id in its record",
             Box::new(|app, _c| {
                 let t = app.traces.traces().unwrap();

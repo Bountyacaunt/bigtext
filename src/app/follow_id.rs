@@ -225,20 +225,32 @@ impl BigTextApp {
 }
 
 /// Status-bar chips for `ids`; returns the id clicked.
-pub(super) fn id_chips(ui: &mut egui::Ui, ids: &[FoundId]) -> Option<String> {
+/// The id chips that fit in `room` points, in order; the id clicked.
+pub(super) fn id_chips(ui: &mut egui::Ui, ids: &[FoundId], room: f32) -> Option<String> {
     let mut clicked = None;
+    let mut used = 0.0;
     for f in ids {
         let short: String = if f.value.chars().count() > 24 {
             f.value.chars().take(23).chain(['…']).collect()
         } else {
             f.value.clone()
         };
-        let resp = ui
-            .small_button(format!("{}: {short}", f.key))
-            .on_hover_text(trf(
-                "Follow {id}: show only its lines and log entries (Ctrl+Shift+I)",
-                &[("id", &f.value)],
-            ));
+        let text = format!("{}: {short}", f.key);
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let w = ui.fonts_mut(|x| {
+            x.layout_no_wrap(text.clone(), font, egui::Color32::WHITE)
+                .size()
+                .x
+        }) + 2.0 * ui.spacing().button_padding.x
+            + ui.spacing().item_spacing.x;
+        if used + w > room {
+            break;
+        }
+        used += w;
+        let resp = ui.small_button(text).on_hover_text(trf(
+            "Follow {id}: show only its lines and log entries (Ctrl+Shift+I)",
+            &[("id", &f.value)],
+        ));
         if resp.clicked() {
             clicked = Some(f.value.clone());
         }

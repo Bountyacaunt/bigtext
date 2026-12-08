@@ -23,6 +23,8 @@ pub struct StatusSeen {
     /// Where the left group ends and the right group starts: they must not overlap.
     pub left_end: f32,
     pub right_start: f32,
+    /// Width of the right group without the notice and the path: what the left group must leave.
+    pub right_fixed_w: f32,
 }
 
 /// Which fields the status bar shows.
@@ -246,6 +248,8 @@ impl BigTextApp {
         let mut follow = None;
         let mut acts = Vec::new();
         let (mut fields_w, mut left_end, mut right_start) = (0.0, 0.0, f32::MAX);
+        let mut right_fixed_w = 0.0;
+        let right_fixed_seen = self.status_seen.right_fixed_w;
         // A horizontal layout's response only hovers: the scope takes the right-click.
         let bar = ui.scope_builder(egui::UiBuilder::new().sense(egui::Sense::click()), |ui| {
             ui.horizontal(|ui| {
@@ -313,7 +317,10 @@ impl BigTextApp {
                     ui.label(trf("{n} lines", &[("n", &format!("{}{}", if lexact { "" } else { "~" }, lines))]));
                     if !ids.is_empty() {
                         ui.separator();
-                        follow = follow_id::id_chips(ui, &ids);
+                        // As many chips as fit before the fields on the right (as wide as last
+                        // frame).
+                        let room = ui.max_rect().right() - ui.min_rect().right() - right_fixed_seen - 16.0;
+                        follow = follow_id::id_chips(ui, &ids, room);
                     }
                     // The colours of a merged log's files.
                     if let Some(t) = &d.merged {
@@ -460,6 +467,7 @@ impl BigTextApp {
                     }
                     // The path takes what is left, so it is not counted.
                     fields_w = fields_from - ui.min_rect().left();
+                    right_fixed_w = ui.max_rect().right() - ui.min_rect().left();
                     if let Some(p) = d.unpacked_from.as_deref().or(d.path.as_deref()).filter(|_| fields.path) {
                         ui.separator();
                         let r = ui.add(egui::Label::new(file::display_path(p)).truncate().sense(egui::Sense::click()));
@@ -475,6 +483,7 @@ impl BigTextApp {
             fields_w,
             left_end,
             right_start,
+            right_fixed_w,
         };
         if let Some(t) = &self.announcement {
             crate::view::a11y::live_region(ui.ctx(), egui::Id::new("bigtext-announcement"), t);

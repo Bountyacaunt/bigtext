@@ -33,6 +33,11 @@ All notable changes to BigText. Each release on
 - **Right-click menus in the table**: a cell's value to copy or filter by, and on a row number the
   same line commands on the whole record, also one that spans lines.
 
+### Fixed
+
+- The id chips of a long line in the status bar (an OpenTelemetry export has several span ids on
+  a line) no longer run under the fields on the right: as many as fit are shown.
+
 ### Fixed (contributed by Bountyacaunt)
 
 - A right click with the menu already open, on a table header or in the hex view, opens it again at
