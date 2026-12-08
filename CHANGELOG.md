@@ -5,7 +5,7 @@ All notable changes to BigText. Each release on
 
 ## Unreleased
 
-### Added
+### Added (contributed by Bountyacaunt)
 
 - **Right-click menus in the text**: cut, copy, paste, delete and select all; highlight, filter by
   or filter out the selection or the word at the caret; submenus for converting the selection,
@@ -14,7 +14,7 @@ All notable changes to BigText. Each release on
 - **Right-click menus in the table**: a cell's value to copy or filter by, and on a row number the
   same line commands on the whole record, also one that spans lines.
 
-### Fixed
+### Fixed (contributed by Bountyacaunt)
 
 - A right click with the menu already open, on a table header or in the hex view, opens it again at
   the pointer instead of only closing it.
