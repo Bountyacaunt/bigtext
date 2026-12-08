@@ -68,6 +68,8 @@ All notable changes to BigText. Each release on
 
 ### Fixed (contributed by Bountyacaunt)
 
+- On Wayland, a file opened from the file manager brings the BigText already running to the front,
+  also when it is minimized. The file used to open in a window that stayed where it was.
 - A right click with the menu already open, on a table header or in the hex view, opens it again at
   the pointer instead of only closing it.
 

@@ -206,6 +206,7 @@ fn main() -> eframe::Result {
             follow: user.follow,
             hex: user.hex,
             stdin: None,
+            activation: instance::activation_token(),
         };
         if instance::lock_path().is_some_and(|lock| instance::try_send(&lock, &start)) {
             return Ok(());
@@ -243,6 +244,7 @@ fn main() -> eframe::Result {
         follow: user.follow,
         hex: user.hex,
         stdin,
+        activation: None,
     };
     if !tools {
         // The Linux desktop's dark or light preference, asked while the window is created.

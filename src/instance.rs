@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use bigtext::search::Query;
 
+use crate::app::raise::Raiser;
 use crate::app::StartOptions;
 
 const MAGIC: &str = "bigtext-open 1";
@@ -25,7 +26,18 @@ pub fn lock_path() -> Option<PathBuf> {
     Some(crate::app::extras::state_file()?.with_file_name("instance.lock"))
 }
 
-/// The request's lines: files with their lines, the search, follow, hex.
+/// The token the desktop gave this launch, if it can go on a line of the request.
+pub fn activation_token() -> Option<String> {
+    std::env::var("XDG_ACTIVATION_TOKEN")
+        .ok()
+        .filter(|t| usable_token(t))
+}
+
+fn usable_token(token: &str) -> bool {
+    !token.is_empty() && !token.contains(char::is_control)
+}
+
+/// The request's lines: files with their lines, the search, follow, hex, the activation token.
 pub fn encode(start: &StartOptions, token: &str) -> String {
     let mut s = format!("{MAGIC} {token}\n");
     for (p, line) in &start.files {
@@ -60,6 +72,9 @@ pub fn encode(start: &StartOptions, token: &str) -> String {
     if start.hex {
         s.push_str("hex\n");
     }
+    if let Some(t) = start.activation.as_deref().filter(|t| usable_token(t)) {
+        s.push_str(&format!("activate\t{t}\n"));
+    }
     s.push_str(".\n");
     s
 }
@@ -76,6 +91,7 @@ pub fn decode(lines: &[String], token: &str) -> Option<StartOptions> {
         follow: false,
         hex: false,
         stdin: None,
+        activation: None,
     };
     for l in rest {
         let mut it = l.splitn(3, '\t');
@@ -98,6 +114,7 @@ pub fn decode(lines: &[String], token: &str) -> Option<StartOptions> {
             }
             "follow" => start.follow = true,
             "hex" => start.hex = true,
+            "activate" => start.activation = Some(it.next()?.to_string()),
             "." => break,
             _ => return None,
         }
@@ -221,15 +238,21 @@ pub fn serve(
 }
 
 /// The channel side of [`serve`] for the app: requests become messages, and `to_front` asks
-/// the window to come back (the app reads its messages only while the window is shown).
+/// the window to come back (the app reads its messages only while the window is shown). On
+/// Wayland a minimized window does not even see `to_front`, so `raiser` acts from here.
 pub fn serve_app(
     lock: PathBuf,
     tx: Sender<crate::app::Msg>,
     waker: bigtext::jobs::Waker,
     to_front: Arc<AtomicBool>,
+    raiser: Raiser,
 ) -> Option<Server> {
-    serve(lock, move |start| {
+    serve(lock, move |mut start| {
+        let activation = start.activation.take();
         let _ = tx.send(crate::app::Msg::OpenRequest(Box::new(start)));
+        if let Some(token) = activation {
+            raiser.raise(&token);
+        }
         to_front.store(true, Ordering::Release);
         waker();
     })
@@ -263,6 +286,7 @@ mod tests {
             follow: true,
             hex: true,
             stdin: None,
+            activation: None,
         };
         assert!(try_send(&lock, &start));
         let got = rx.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -288,6 +312,25 @@ mod tests {
     }
 
     #[test]
+    fn the_activation_token_goes_with_the_files() {
+        let sent = |activation: Option<&str>| {
+            let start = StartOptions {
+                files: vec![(PathBuf::from("/logs/a.log"), None)],
+                activation: activation.map(Into::into),
+                ..Default::default()
+            };
+            let lines: Vec<String> = encode(&start, "t").lines().map(Into::into).collect();
+            let got = decode(&lines, "t").unwrap();
+            assert_eq!(got.files.len(), 1);
+            got.activation
+        };
+        assert_eq!(sent(Some("kwin-42")).as_deref(), Some("kwin-42"));
+        assert_eq!(sent(None), None);
+        assert_eq!(sent(Some("")), None);
+        assert_eq!(sent(Some("x\nfile\t/etc/passwd\t")), None);
+    }
+
+    #[test]
     fn a_handed_over_file_asks_the_window_to_come_back() {
         let dir = tempfile::tempdir().unwrap();
         let lock = dir.path().join("instance.lock");
@@ -300,6 +343,7 @@ mod tests {
             tx,
             Arc::new(move || w.store(true, Ordering::Release)),
             to_front.clone(),
+            Raiser::default(),
         )
         .unwrap();
         let start = StartOptions {
@@ -308,6 +352,7 @@ mod tests {
             follow: false,
             hex: false,
             stdin: None,
+            activation: None,
         };
         assert!(try_send(&lock, &start));
         let msg = rx.recv_timeout(Duration::from_secs(5)).unwrap();
