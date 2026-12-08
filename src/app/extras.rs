@@ -106,6 +106,7 @@ pub struct Persisted {
     pub ruler: Option<Option<u16>>,
     /// View → Column ruler.
     pub column_ruler: Option<bool>,
+    pub bidi: Option<bool>,
     /// View → Toolbar.
     pub toolbar: Option<bool>,
     /// View → CSV toolbar.
@@ -502,6 +503,7 @@ pub(super) fn parse(text: &str) -> Persisted {
             }
             "ruler" => p.ruler = v.parse::<u16>().ok().map(|c| (c > 0).then_some(c)),
             "column_ruler" => p.column_ruler = Some(v == "1"),
+            "bidi" => p.bidi = Some(v == "1"),
             "toolbar" => p.toolbar = Some(v == "1"),
             "csv_bar" => p.csv_bar = Some(v == "1"),
             // One ASCII character; empty: none chosen.
@@ -598,6 +600,9 @@ pub(super) fn serialize(p: &Persisted) -> String {
     }
     if let Some(c) = p.column_ruler {
         s.push_str(&format!("column_ruler={}\n", b(c)));
+    }
+    if let Some(c) = p.bidi {
+        s.push_str(&format!("bidi={}\n", b(c)));
     }
     if let Some(c) = p.toolbar {
         s.push_str(&format!("toolbar={}\n", b(c)));
@@ -1248,6 +1253,7 @@ impl BigTextApp {
             wrap_column: Some(self.settings.wrap_column),
             ruler: Some(self.settings.ruler),
             column_ruler: Some(self.settings.column_ruler),
+            bidi: Some(self.settings.bidi),
             toolbar: Some(self.settings.toolbar),
             csv_bar: Some(self.settings.csv_bar),
             custom_delim: Some(self.settings.custom_delim),
@@ -2339,6 +2345,7 @@ mod tests {
             wrap_column: Some(Some(100)),
             ruler: Some(None),
             column_ruler: Some(true),
+            bidi: Some(false),
             toolbar: Some(true),
             csv_bar: Some(true),
             custom_delim: Some(Some(b'~')),
@@ -2491,6 +2498,7 @@ mod tests {
         assert_eq!(parse(&serialize(&p)).recovery, Some(false));
         assert_eq!(parse(&serialize(&p)).clips, p.clips);
         assert_eq!(parse(&serialize(&p)).level_bar, Some(false));
+        assert_eq!(parse(&serialize(&p)).bidi, Some(false));
         assert_eq!(parse(&serialize(&p)).lang.as_deref(), Some("uz"));
         let q = parse(&serialize(&p));
         assert_eq!(

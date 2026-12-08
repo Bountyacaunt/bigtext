@@ -306,6 +306,8 @@ pub struct Settings {
     pub ruler: Option<u16>,
     /// View → Column ruler: a scale of columns above the text.
     pub column_ruler: bool,
+    /// View → Right-to-left text in reading order (`bigtext::text::bidi`).
+    pub bidi: bool,
     /// View → Toolbar: a row of buttons under the menu.
     pub toolbar: bool,
     /// View → CSV toolbar: delimiters and table tools, also over text (always over a table).
@@ -983,6 +985,7 @@ impl BigTextApp {
                 wrap_column: None,
                 ruler: None,
                 column_ruler: false,
+                bidi: true,
                 toolbar: false,
                 csv_bar: false,
                 custom_delim: None,
@@ -1125,6 +1128,7 @@ impl BigTextApp {
             app.settings.wrap_column = state.wrap_column.flatten();
             app.settings.ruler = state.ruler.flatten();
             app.settings.column_ruler = state.column_ruler.unwrap_or(false);
+            app.settings.bidi = state.bidi.unwrap_or(true);
             app.settings.toolbar = state.toolbar.unwrap_or(false);
             app.settings.csv_bar = state.csv_bar.unwrap_or(false);
             app.settings.custom_delim = state.custom_delim.flatten();
@@ -2870,6 +2874,7 @@ impl eframe::App for BigTextApp {
     /// until the user brought the window back. Here the window comes back by itself, and the
     /// next `ui` opens the file.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        bigtext::text::bidi::set_enabled(self.settings.bidi);
         if self.to_front.swap(false, Ordering::AcqRel) {
             // To the front, as far as the system lets it.
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));

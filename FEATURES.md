@@ -239,6 +239,18 @@ keyboard shortcuts.
   character is on screen, so starting up reads no big font files. The caret steps over a
   letter's marks with it, and an input method's candidate window opens at the caret, with the
   text being composed shown there.
+- **Right-to-left text in reading order**: a line with Arabic or Hebrew is laid out by the
+  Unicode Bidirectional Algorithm (UAX #9), each line on its own, its direction taken from its
+  first letter: right-to-left words read right to left, numbers and Latin words inside them
+  keep their own order, and Arabic letters are joined. The caret is drawn where the letters
+  show, a click lands between the letters under the pointer, and a selection that crosses the
+  edge of a right-to-left run shows as the pieces it covers. Table cells are laid out the same
+  way, and a cell that starts in Arabic or Hebrew is aligned right. Rows without right-to-left
+  letters cost nothing more: their bytes are only scanned for them (about 35 ns for a log
+  line); a row with them takes about 7 µs for 120 characters. Explicit direction controls
+  (U+202A–U+202E, U+2066–U+2069) are not applied, so they cannot rearrange code the way the
+  "Trojan Source" attack does. **View → Right-to-left text in reading order** turns it off (the
+  stored order, as before); kept across sessions.
 - **Interface languages**: English, Russian, Uzbek, Simplified Chinese, Spanish, Brazilian
   Portuguese, German and Turkish (View → Language), kept across sessions; a first start speaks
   the system's language when it is one of them. In Chinese a system font with its characters
@@ -761,8 +773,14 @@ keyboard shortcuts.
 - Column numbers inside soft-broken lines (> 64 KB) are byte-based estimates (`Col ~N`).
 - A CR-only line break is recognised only in files without LF line breaks (mixed CR is shown
   as a `←` placeholder; **Line endings on save** can turn such CRs into line breaks).
-- Right-to-left text (Arabic, Hebrew) is shown left to right in the order it is stored, with
-  its letters unjoined: there is no bidirectional layout.
+- Right-to-left text is laid out row by row on the cell grid, left-aligned in the text view
+  (each row of a wrapped line and each soft-broken piece of a long line on its own). A row
+  longer than 4 KB keeps the stored order, so a screen of minified JSON stays fast; with word
+  wrap on, rows are as wide as the window. The arrow keys move through the stored order, and a
+  block (column) selection and the list of Find All results use the stored order too. A joined
+  Arabic word keeps a cell per letter, so it is drawn narrower than its cells, with space
+  around it, and inside it the caret falls on letter boundaries that the joined glyphs only
+  approximate.
 - A Parquet or Arrow file is shown as a CSV copy of its rows: it cannot be edited or saved
   back as Parquet, and its statistics are the footer's (a file written without them shows no
   min / max). A pandas index is a column like the others, in the file's order. An old Parquet

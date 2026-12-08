@@ -1468,6 +1468,32 @@ fn paint_text(
     }
     crate::app::fonts::note_missing(painter.ctx(), font, &shown);
     let y = cell.center().y;
+    // Right-to-left text (Hebrew, Arabic…) in reading order: the pieces left to right, each
+    // word of right-to-left letters a section of its own, which the shaper turns around and
+    // joins. A value that reads right to left aligns right, as numbers do.
+    if let Some((pieces, rtl)) = bigtext::text::bidi::display_pieces(&shown) {
+        let mut job = egui::text::LayoutJob::default();
+        for (r, _) in &pieces {
+            job.append(
+                &shown[r.clone()],
+                0.0,
+                egui::TextFormat {
+                    font_id: font.clone(),
+                    color,
+                    ..Default::default()
+                },
+            );
+        }
+        let galley = painter.ctx().fonts_mut(|f| f.layout_job(job));
+        let size = galley.size();
+        let x = if right || rtl {
+            cell.right() - PAD - size.x
+        } else {
+            cell.left() + PAD
+        };
+        painter.galley(pos2(x, y - size.y / 2.0), galley, color);
+        return;
+    }
     if right {
         painter.text(
             pos2(cell.right() - PAD, y),

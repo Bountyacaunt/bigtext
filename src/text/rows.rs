@@ -495,6 +495,38 @@ pub fn cell_of_offset(buf: &TextBuf, row: &Row, off: u64) -> Result<u32, Pending
     Ok(cell_width(&buf.codec, &bytes, row.start))
 }
 
+/// `row` in display order when it has right-to-left text (see [`super::bidi`]).
+pub fn visual(buf: &TextBuf, row: &Row) -> Result<Option<super::bidi::VisualRow>, Pending> {
+    let bytes = read(buf, row.start..row.end)?;
+    Ok(super::bidi::visual_row(&buf.codec, &bytes, row.start))
+}
+
+/// [`cell_of_offset`] as the row shows: in a row with right-to-left text, the cell edge the
+/// caret at `off` is drawn at.
+pub fn shown_cell_of_offset(buf: &TextBuf, row: &Row, off: u64) -> Result<u32, Pending> {
+    match visual(buf, row)? {
+        Some(v) => Ok(v.caret_cell(off.clamp(row.start, row.end))),
+        None => cell_of_offset(buf, row, off),
+    }
+}
+
+/// [`offset_at_cell`] as the row shows: in a row with right-to-left text, the caret offset drawn
+/// nearest to the cell edge `col`.
+pub fn shown_offset_at_cell(buf: &TextBuf, row: &Row, col: u32) -> Result<u64, Pending> {
+    match visual(buf, row)? {
+        Some(v) => Ok(v.offset_at(col)),
+        None => offset_at_cell(buf, row, col),
+    }
+}
+
+/// [`char_at_cell`] as the row shows.
+pub fn shown_char_at_cell(buf: &TextBuf, row: &Row, col: u32) -> Result<u64, Pending> {
+    match visual(buf, row)? {
+        Some(v) => Ok(v.char_at(col)),
+        None => char_at_cell(buf, row, col),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

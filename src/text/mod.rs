@@ -1,7 +1,8 @@
 //! Text model: piece table ([`buffer`], with its piece list in [`tree`] and its add buffer in
-//! [`addbuf`]) and visual row segmentation ([`rows`]).
+//! [`addbuf`]) and visual row segmentation ([`rows`]), right-to-left text in reading order ([`bidi`]).
 
 mod addbuf;
+pub mod bidi;
 pub mod buffer;
 pub mod rows;
 mod tree;

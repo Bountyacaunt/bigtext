@@ -1006,6 +1006,7 @@ pub static ZH: &[(&str, &str)] = &[
     ("The document has no timestamps to go by.", "文档中没有可用的时间戳。"),
     ("Line numbers", "行号"),
     ("Column ruler", "列标尺"),
+    ("Right-to-left text in reading order", "从右到左的文字按阅读顺序显示"),
     ("Toolbar", "工具栏"),
     ("Cut", "剪切"),
     ("Paste", "粘贴"),

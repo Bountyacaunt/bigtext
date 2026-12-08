@@ -139,6 +139,9 @@ struct Loose {
     /// Painted on its own, never with alike neighbours: several characters (the shaper might
     /// space them apart), or right-to-left ones (it would turn them around).
     alone: bool,
+    /// A letter of a script whose letters join (Arabic…) in a row shown in display order: its
+    /// neighbours of the same word are painted with it, as one word the shaper joins.
+    join: bool,
     text: String,
     /// How far it advances as egui draws it.
     adv: f32,
@@ -753,6 +756,49 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             cells.push(c);
             true
         });
+        // A row with right-to-left text (Hebrew, Arabic…) shows its clusters in display order:
+        // the cells are walked left to right on the screen, not in the stored order.
+        let shown_order = bigtext::text::bidi::visual_row(&codec, &bytes, row.start);
+        if let Some(v) = &shown_order {
+            cells.clear();
+            pre.clear();
+            ink = None;
+            end_cell = v.width;
+            reached_end = true;
+            'shown: for &h in &v.order {
+                let end = v.chars[h + 1..]
+                    .iter()
+                    .position(|c| c.head)
+                    .map_or(v.chars.len(), |n| h + 1 + n);
+                for x in &v.chars[h..end] {
+                    let c = rows::Cell {
+                        off: x.off,
+                        len: x.len,
+                        cell: x.cell,
+                        width: x.width,
+                        ch: x.ch,
+                        kind: x.kind,
+                    };
+                    if ink.is_none()
+                        && !matches!(c.kind, CellKind::Tab | CellKind::Hidden)
+                        && !(c.kind == CellKind::Normal && c.ch == ' ')
+                    {
+                        ink = Some(c.cell);
+                    }
+                    if c.cell + c.width <= first_cell {
+                        if stateful && c.kind != CellKind::Hidden {
+                            pre.push(c.ch);
+                        }
+                        continue;
+                    }
+                    if c.cell >= first_cell + vis_cells && c.width > 0 {
+                        reached_end = false;
+                        break 'shown;
+                    }
+                    cells.push(c);
+                }
+            }
+        }
         // A letter with its accents or vowel signs, an emoji sequence: each cluster is shaped
         // as one and fills its cells.
         let starts = cluster_starts(&cells);
@@ -762,7 +808,11 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             let width: u32 = group.iter().map(|x| x.width).sum();
             for x in group {
                 vis.push((x.off, x.cell));
-                if let Some(r) = a11y_row.as_mut().filter(|_| x.kind != CellKind::Hidden) {
+                // Screen readers read the stored order (a row in display order is given below).
+                if let Some(r) = a11y_row
+                    .as_mut()
+                    .filter(|_| x.kind != CellKind::Hidden && shown_order.is_none())
+                {
                     let ch = match x.kind {
                         CellKind::Tab => '\t',
                         CellKind::Invalid => '\u{FFFD}',
@@ -807,6 +857,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
                             cell: c.cell,
                             width,
                             alone: group.len() > 1 || rtl,
+                            join: rtl && shown_order.is_some() && bigtext::text::bidi::joins(c.ch),
                             text,
                             adv,
                         });
@@ -856,6 +907,50 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             }
             run.push_str(&s);
             cur = c.cell.max(first_cell) + width;
+        }
+        if let Some(v) = &shown_order {
+            // The letters of an Arabic word go to the shaper as one word, so that they join;
+            // right to left, the word's first letter is its rightmost cluster.
+            let mut words: Vec<Loose> = Vec::with_capacity(loose.len());
+            let mut joined = Vec::new();
+            for l in loose.drain(..) {
+                match words.last_mut() {
+                    Some(p) if p.join && l.join && p.cell + p.width == l.cell => {
+                        p.text.insert_str(0, &l.text);
+                        p.width += l.width;
+                        if joined.last() != Some(&(words.len() - 1)) {
+                            joined.push(words.len() - 1);
+                        }
+                    }
+                    _ => words.push(l),
+                }
+            }
+            for &k in &joined {
+                let w = &mut words[k];
+                w.adv = *advances
+                    .entry(w.text.clone())
+                    .or_insert_with(|| advance(&ctx, &font, &w.text));
+            }
+            loose = words;
+            if let Some(r) = a11y_row.as_mut() {
+                for x in v.chars.iter().filter(|x| {
+                    x.kind != CellKind::Hidden
+                        && x.cell + x.width > first_cell
+                        && x.cell < first_cell + vis_cells
+                }) {
+                    let ch = match x.kind {
+                        CellKind::Tab => '\t',
+                        CellKind::Invalid => '\u{FFFD}',
+                        _ => x.ch,
+                    };
+                    r.push(
+                        ch,
+                        x.off,
+                        (x.cell.max(first_cell) - first_cell) as f32 * m.cw,
+                        x.width as f32 * m.cw,
+                    );
+                }
+            }
         }
         let st = hl_states.get(i).copied().unwrap_or_default();
         let st = if pre.is_empty() {
@@ -915,6 +1010,9 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
         }
 
         let cell_for = |off: u64| -> u32 {
+            if let Some(v) = &shown_order {
+                return v.caret_cell(off.clamp(row.start, row.end));
+            }
             if off <= row.start {
                 return 0;
             }
@@ -927,6 +1025,18 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
                         first_cell + vis_cells
                     }
                 }
+            }
+        };
+        // Where `s..e` of this row shows: one span, or pieces where right-to-left text turns the
+        // order around (an empty range: the caret's place).
+        let spans_for = |s: u64, e: u64| -> Vec<(f32, f32)> {
+            match &shown_order {
+                Some(v) if s < e => v
+                    .spans(s..e)
+                    .into_iter()
+                    .map(|r| (x_of(r.start), x_of(r.end)))
+                    .collect(),
+                _ => vec![(x_of(cell_for(s)), x_of(cell_for(e)))],
             }
         };
         let row_has_caret = has_caret(row);
@@ -959,13 +1069,13 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
         }
         for &(hs, he, color) in &highlights {
             if he > row.start && hs < row.end || (hs == he && hs >= row.start && hs < row.end) {
-                let x0 = x_of(cell_for(hs.max(row.start)));
-                let x1 = x_of(cell_for(he.min(row.end))).max(x0 + 2.0);
-                text_painter.rect_filled(
-                    Rect::from_min_max(pos2(x0, y), pos2(x1, y + m.rh)),
-                    2.0,
-                    color,
-                );
+                for (x0, x1) in spans_for(hs.max(row.start), he.min(row.end)) {
+                    text_painter.rect_filled(
+                        Rect::from_min_max(pos2(x0, y), pos2(x1.max(x0 + 2.0), y + m.rh)),
+                        2.0,
+                        color,
+                    );
+                }
             }
         }
         if let Some(b) = doc.view.block.filter(|b| b.contains_row(row.start)) {
@@ -979,12 +1089,15 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
             text_painter.rect_filled(r, 0.0, if lo == hi { look.caret } else { sel_color });
         }
         if sel_s < sel_e && sel_e > row.start && sel_s <= row.end {
-            let x0 = x_of(cell_for(sel_s.max(row.start)));
-            let mut x1 = x_of(cell_for(sel_e.min(row.end)));
+            let mut spans = spans_for(sel_s.max(row.start), sel_e.min(row.end));
+            // The line break is selected too: half a cell after the row.
             if sel_e > row.end && row.is_last_in_seg() && (row.seg.has_nl || !row.seg.line_start) {
-                x1 += m.cw * 0.5;
+                match (&shown_order, spans.last_mut()) {
+                    (None, Some(l)) => l.1 += m.cw * 0.5,
+                    _ => spans.push((x_of(end_cell), x_of(end_cell) + m.cw * 0.5)),
+                }
             }
-            if x1 > x0 {
+            for (x0, x1) in spans.into_iter().filter(|(x0, x1)| x1 > x0) {
                 text_painter.rect_filled(
                     Rect::from_min_max(pos2(x0, y), pos2(x1, y + m.rh)),
                     0.0,
@@ -995,11 +1108,10 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
         for &(a, c) in &extra {
             let (s, e) = (a.min(c), a.max(c));
             if s < e && e > row.start && s <= row.end {
-                let (x0, x1) = (
-                    x_of(cell_for(s.max(row.start))),
-                    x_of(cell_for(e.min(row.end))),
-                );
-                if x1 > x0 {
+                for (x0, x1) in spans_for(s.max(row.start), e.min(row.end))
+                    .into_iter()
+                    .filter(|(x0, x1)| x1 > x0)
+                {
                     text_painter.rect_filled(
                         Rect::from_min_max(pos2(x0, y), pos2(x1, y + m.rh)),
                         0.0,
@@ -1935,7 +2047,7 @@ fn epoch_tooltip(
     let col = ((pos.x - text_rect.left() + doc.view.scroll_x) / m.cw)
         .floor()
         .max(0.0) as u32;
-    let Ok(off) = rows::offset_at_cell(&doc.buf, row, col) else {
+    let Ok(off) = rows::shown_char_at_cell(&doc.buf, row, col) else {
         return;
     };
     let (from, to) = (
@@ -1960,7 +2072,7 @@ fn epoch_tooltip(
 
 fn hit_test(doc: &Document, rows: &[Row], text_rect: Rect, m: Metrics, pos: Pos2) -> Option<u64> {
     let (row, col) = hit_cell(doc, rows, text_rect, m, pos)?;
-    rows::offset_at_cell(&doc.buf, &row, col).ok()
+    rows::shown_offset_at_cell(&doc.buf, &row, col).ok()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2185,7 +2297,7 @@ fn right_click(
                 let (lo, hi) = b.cells();
                 b.contains_row(row.start) && (lo..hi).contains(&cell)
             }
-            None => rows::char_at_cell(&doc.buf, &row, cell).is_ok_and(|at| {
+            None => rows::shown_char_at_cell(&doc.buf, &row, cell).is_ok_and(|at| {
                 super::multi::selections(doc)
                     .iter()
                     .any(|&(s, e, _)| (s..e).contains(&at))
@@ -2833,7 +2945,7 @@ fn move_vertical(doc: &mut Document, n: i64, extend: bool, wrap: Option<usize>) 
     };
     let cell = match doc.view.desired_cell {
         Some(x) => x,
-        None => rows::cell_of_offset(&doc.buf, &row, c).unwrap_or(0),
+        None => rows::shown_cell_of_offset(&doc.buf, &row, c).unwrap_or(0),
     };
     let Ok(target) = super::folds::step_rows(&doc.buf, row, n, wrap, &doc.view.folds) else {
         return;
@@ -2845,7 +2957,7 @@ fn move_vertical(doc: &mut Document, n: i64, extend: bool, wrap: Option<usize>) 
             row.end
         }
     } else {
-        rows::offset_at_cell(&doc.buf, &target, cell).unwrap_or(target.start)
+        rows::shown_offset_at_cell(&doc.buf, &target, cell).unwrap_or(target.start)
     };
     doc.set_caret(off, extend);
     doc.view.desired_cell = Some(cell);
@@ -3002,7 +3114,7 @@ fn ensure_caret_visible(
         }
     }
     if h_scroll(&doc.view) {
-        let x = rows::cell_of_offset(buf, &crow, doc.view.caret)? as f32 * m.cw;
+        let x = rows::shown_cell_of_offset(buf, &crow, doc.view.caret)? as f32 * m.cw;
         if x < doc.view.scroll_x {
             doc.view.scroll_x = (x - 4.0 * m.cw).max(0.0);
         } else if x > doc.view.scroll_x + text_w - 2.0 * m.cw {

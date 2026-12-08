@@ -1009,6 +1009,7 @@ pub static TR: &[(&str, &str)] = &[
     ("The document has no timestamps to go by.", "Belgede dayanılacak zaman damgası yok."),
     ("Line numbers", "Satır numaraları"),
     ("Column ruler", "Sütun cetveli"),
+    ("Right-to-left text in reading order", "Sağdan sola metin okuma sırasında"),
     ("Toolbar", "Araç çubuğu"),
     ("Cut", "Kes"),
     ("Paste", "Yapıştır"),

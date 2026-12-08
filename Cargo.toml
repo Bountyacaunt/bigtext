@@ -72,6 +72,8 @@ egui-phosphor = { version = "0.14", default-features = false, features = ["subse
 # a letter and its accents are drawn as one.
 unicode-width = { version = "0.2", default-features = false }
 unicode-segmentation = "1.12"
+# Right-to-left text (Arabic, Hebrew) in reading order: the Unicode Bidirectional Algorithm.
+unicode-bidi = "0.3"
 # Parquet and Arrow IPC files shown as a table (the parquet feature): pure-Rust codecs but
 # zstd's C library, which ring's C toolchain builds anyway.
 parquet = { version = "60.2", optional = true, default-features = false, features = ["arrow", "snap", "brotli", "flate2-zlib-rs", "lz4", "zstd"] }

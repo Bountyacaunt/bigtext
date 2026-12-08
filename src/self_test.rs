@@ -146,6 +146,12 @@ const NOTES_MD: &str = "# Notes\n\n```python\n# a comment, not a heading\nx = 1\
 const DEPLOY_SH: &str ="#!/bin/bash\nset -e\ncat > /etc/app.conf <<'EOF'\nport=8080 # not a comment here\nEOF\necho \"deployed\"\n";
 const SETTINGS_PY: &str = "\"\"\"Settings, read once from the environment.\"\"\"\nimport os\nfrom dataclasses import dataclass\n\nROOT = os.path.dirname(__file__)\n\n\ndef _bool(name: str, default: bool = False) -> bool:\n    v = os.getenv(name)\n    if v is None:\n        return default\n    return v.strip().lower() in (\"1\", \"true\", \"yes\")\n\n\n@dataclass(frozen=True)\nclass Settings:\n    # Network\n    host: str\n    port: int\n\n    @classmethod\n    def load(cls) -> \"Settings\":\n        port = os.getenv(\"PORT\", \"8080\")\n        if not port.isdigit():\n            raise SystemExit(\"PORT must be a number\")\n        return cls(host=os.getenv(\"HOST\", \"127.0.0.1\"), port=int(port))\n";
 const CSV_WITHOUT_NAME_CITY: &str = "id;age\r\n1;30\r\n2;41\r\n3;25\r\n";
+/// Right-to-left text: a Hebrew word inside a Latin line, an Arabic message with a number, a line
+/// that starts in Hebrew, and one with nothing to turn around.
+const BIDI_TXT: &str =
+    "ab שלום cd\nERROR فشل الاتصال بالخادم 42\nשלום world 123\nplain ascii line\n";
+const RTL_CSV: &str =
+    "id,name,city\n1,مرحبا بالعالم,الرياض\n2,שלום עולם,תל אביב\n3,Tashkent 42,Toshkent\n";
 
 fn doc(app: &mut BigTextApp) -> &mut Document {
     app.active_doc().expect("active document")
@@ -8605,6 +8611,194 @@ r-2
                         e,
                     )
                 }
+            }),
+        );
+        s(
+            "right-to-left text: Hebrew and Arabic read in order; the caret and a click land where the letters show",
+            Box::new(|app, c| {
+                use bigtext::text::rows;
+                if c.first() {
+                    if let Err(e) = std::fs::write(c.file("bidi.txt"), BIDI_TXT) {
+                        return Step::Fail(e.to_string());
+                    }
+                    app.open_path(c.file("bidi.txt"));
+                    return Step::Wait;
+                }
+                let Some(ctx) = app.test_ctx() else {
+                    return Step::Fail("no context".into());
+                };
+                let font = egui::FontId::monospace(app.settings.font_size / ctx.zoom_factor());
+                let glyphs = ['ש', 'ف']
+                    .iter()
+                    .all(|&ch| ctx.fonts_mut(|f| f.glyph_width(&font, ch)) > 0.0);
+                let ready = wait_ready(app);
+                if !ready || !glyphs {
+                    return match c.waited() {
+                        t if t < Duration::from_secs(8) => Step::Wait,
+                        _ if cfg!(windows) => {
+                            Step::Fail(format!("ready {ready}, Hebrew and Arabic glyphs {glyphs}"))
+                        }
+                        _ => Step::Skip("no system font with Hebrew and Arabic".into()),
+                    };
+                }
+                if c.mark == 0 {
+                    let d = doc(app);
+                    let buf = &d.buf;
+                    // Row starts: "ab שלום cd\n" is 15 bytes, the Arabic line 46, "שלום world 123\n" 19.
+                    let row = |at: u64| rows::row_at(buf, at, None).ok();
+                    let (Some(r0), Some(r1), Some(r2), Some(r3)) =
+                        (row(0), row(15), row(61), row(80))
+                    else {
+                        return Step::Fail("rows not read".into());
+                    };
+                    let shown = |r: &rows::Row| rows::visual(buf, r).ok().flatten();
+                    let cell = |r: &rows::Row, off: u64| rows::shown_cell_of_offset(buf, r, off).ok();
+                    let at = |r: &rows::Row, col: u32| rows::shown_char_at_cell(buf, r, col).ok();
+                    let v0 = shown(&r0).map(|v| (v.width, v.rtl));
+                    let v2 = shown(&r2).map(|v| (v.width, v.rtl));
+                    // "ab םולש cd": the caret before ש is at the right edge of the Hebrew word.
+                    let carets = [cell(&r0, 3), cell(&r0, 5), cell(&r0, 11)];
+                    // "ERROR 42 مداخلاب لاصتالا لشف": the number comes first after "ERROR ".
+                    let four = at(&r1, 6).map(|o| o - r1.start);
+                    // "world 123 םולש": a line that starts in Hebrew reads right to left.
+                    let w = at(&r2, 0).map(|o| o - r2.start);
+                    let plain = shown(&r3).is_none() && cell(&r3, 85) == Some(5);
+                    if !(v0 == Some((10, false))
+                        && carets == [Some(7), Some(6), Some(7)]
+                        && four == Some(43)
+                        && v2 == Some((14, true))
+                        && w == Some(9)
+                        && plain)
+                    {
+                        return Step::Fail(format!(
+                            "row 0 {v0:?} carets {carets:?}; row 1 cell 6 {four:?}; row 2 {v2:?} cell 0 {w:?}; plain row {plain}"
+                        ));
+                    }
+                    // Cell 6 shows ש's left edge, where ל meets it: the caret goes between them
+                    // (offset 5), not to the logical cell 6 (offset 9).
+                    let p = pos(app, 0, 6.0);
+                    c.click(p, NONE);
+                    c.mark = 1;
+                    return Step::Wait;
+                }
+                let caret = doc(app).view.caret;
+                if caret != 5 {
+                    return if c.waited() > Duration::from_secs(10) {
+                        Step::Fail(format!("caret after the click {caret}"))
+                    } else {
+                        Step::Wait
+                    };
+                }
+                c.mark = 0;
+                // "b ש" selected: it shows as two pieces, "b " and ש at the right of the word.
+                let d = doc(app);
+                d.set_caret(1, false);
+                d.set_caret(5, true);
+                Step::Next
+            }),
+        );
+        s(
+            "screenshot: right-to-left text in reading order",
+            shot_step("selftest-bidi.png"),
+        );
+        s(
+            "right-to-left text: View → Right-to-left text in reading order turns it off and on, and is remembered",
+            Box::new(|app, _c| {
+                use crate::app::commands::Cmd;
+                use bigtext::text::{bidi, rows};
+                let Some(ctx) = app.test_ctx() else {
+                    return Step::Fail("no context".into());
+                };
+                let probe = |app: &mut BigTextApp| {
+                    let saved = app.test_state_round_trip().bidi;
+                    let on = (app.settings.bidi, bidi::enabled(), saved);
+                    let d = doc(app);
+                    let row = rows::row_at(&d.buf, 0, None).ok();
+                    let shown = row.map(|r| {
+                        (
+                            rows::visual(&d.buf, &r).ok().flatten().is_some(),
+                            rows::shown_cell_of_offset(&d.buf, &r, 3).ok(),
+                        )
+                    });
+                    (on, shown)
+                };
+                app.run(&ctx, Cmd::ReadingOrder);
+                let off = probe(app);
+                app.run(&ctx, Cmd::ReadingOrder);
+                let on = probe(app);
+                check(
+                    off == ((false, false, Some(false)), Some((false, Some(3))))
+                        && on == ((true, true, Some(true)), Some((true, Some(7)))),
+                    format!("off {off:?}, on {on:?}"),
+                )
+            }),
+        );
+        s(
+            "right-to-left text: Arabic and Hebrew cells of a CSV table read in order",
+            Box::new(|app, c| {
+                if c.first() {
+                    if let Err(e) = std::fs::write(c.file("rtl.csv"), RTL_CSV) {
+                        return Step::Fail(e.to_string());
+                    }
+                    app.open_path(c.file("rtl.csv"));
+                    return Step::Wait;
+                }
+                if !wait_ready(app) || doc(app).table_state.header_cells.is_empty() {
+                    return if c.waited() > Duration::from_secs(8) {
+                        Step::Fail(format!("table {}", doc(app).table))
+                    } else {
+                        Step::Wait
+                    };
+                }
+                let d = doc(app);
+                let (table, cols) = (d.table, d.table_state.header_cells.len());
+                let t = text(app);
+                let cell = t
+                    .lines()
+                    .nth(2)
+                    .and_then(|l| l.split(',').nth(1))
+                    .unwrap_or_default()
+                    .to_string();
+                let pieces = bigtext::text::bidi::display_pieces(&cell).map(|(p, rtl)| {
+                    (
+                        p.iter()
+                            .map(|(r, _)| cell[r.clone()].to_string())
+                            .collect::<Vec<_>>(),
+                        rtl,
+                    )
+                });
+                check(
+                    table
+                        && cols == 3
+                        && t == RTL_CSV
+                        && pieces == Some((vec!["עולם".into(), " ".into(), "שלום".into()], true)),
+                    format!("table {table} columns {cols} cell {cell:?} pieces {pieces:?}"),
+                )
+            }),
+        );
+        s(
+            "screenshot: right-to-left cells in a table",
+            shot_step("selftest-bidi-table.png"),
+        );
+        s(
+            "right-to-left text: tabs closed",
+            Box::new(|app, _c| {
+                let ids: Vec<u64> = app
+                    .docs
+                    .iter()
+                    .filter(|d| d.title == "bidi.txt" || d.title == "rtl.csv")
+                    .map(|d| d.id)
+                    .collect();
+                let n = ids.len();
+                for id in ids {
+                    app.test_close(id);
+                }
+                let left = app
+                    .docs
+                    .iter()
+                    .filter(|d| d.title == "bidi.txt" || d.title == "rtl.csv")
+                    .count();
+                check(n == 2 && left == 0, format!("closed {n}, left {left}"))
             }),
         );
         s("open alerts.log", open_step("alerts.log"));

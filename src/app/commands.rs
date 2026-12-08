@@ -147,6 +147,7 @@ pub enum Cmd {
     Zen,
     LineNumbers,
     ColumnRuler,
+    ReadingOrder,
     Toolbar,
     CsvBar,
     Cut,
@@ -221,7 +222,7 @@ impl Cmd {
         Cmd::UnfoldAll,
     ];
 
-    pub const ALL: [Cmd; 147] = [
+    pub const ALL: [Cmd; 148] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenHex,
@@ -336,6 +337,7 @@ impl Cmd {
         Cmd::Zen,
         Cmd::LineNumbers,
         Cmd::ColumnRuler,
+        Cmd::ReadingOrder,
         Cmd::Toolbar,
         Cmd::CsvBar,
         Cmd::Cut,
@@ -537,6 +539,7 @@ impl Cmd {
             Cmd::Zen => "Zen mode",
             Cmd::LineNumbers => "Line numbers",
             Cmd::ColumnRuler => "Column ruler",
+            Cmd::ReadingOrder => "Right-to-left text in reading order",
             Cmd::Toolbar => "Toolbar",
             Cmd::CsvBar => "CSV toolbar",
             Cmd::Cut => "Cut",
@@ -1195,6 +1198,11 @@ impl BigTextApp {
                 self.settings.column_ruler = !self.settings.column_ruler;
                 self.persist_state();
             }
+            Cmd::ReadingOrder => {
+                self.settings.bidi = !self.settings.bidi;
+                bigtext::text::bidi::set_enabled(self.settings.bidi);
+                self.persist_state();
+            }
             Cmd::Toolbar => {
                 self.settings.toolbar = !self.settings.toolbar;
                 self.persist_state();
@@ -1282,6 +1290,7 @@ impl BigTextApp {
             Cmd::Sidebar => self.folder.visible && self.folder.root.is_some(),
             Cmd::LineNumbers => self.settings.show_gutter,
             Cmd::ColumnRuler => self.settings.column_ruler,
+            Cmd::ReadingOrder => self.settings.bidi,
             Cmd::Toolbar => self.settings.toolbar,
             Cmd::CsvBar => self.settings.csv_bar,
             Cmd::Scale(s) => self.settings.scale == s,
@@ -1375,6 +1384,7 @@ impl BigTextApp {
                 | Cmd::Zen
                 | Cmd::LineNumbers
                 | Cmd::ColumnRuler
+                | Cmd::ReadingOrder
                 | Cmd::Toolbar
                 | Cmd::CsvBar
                 | Cmd::JsonCrumb
@@ -1673,7 +1683,7 @@ impl BigTextApp {
                     }
                 });
                 ui.separator();
-                for c in [Cmd::Syntax, Cmd::ShowWhitespace, Cmd::ShowBreaks, Cmd::JsonCrumb] {
+                for c in [Cmd::Syntax, Cmd::ShowWhitespace, Cmd::ShowBreaks, Cmd::ReadingOrder, Cmd::JsonCrumb] {
                     run = run.or(self.item(ui, c));
                 }
                 let mut lang_changed = false;

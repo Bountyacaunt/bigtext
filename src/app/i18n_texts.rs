@@ -1185,6 +1185,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["The document has no timestamps to go by.", "В документе нет отметок времени.", "Hujjatda vaqt belgilari yo'q."],
     ["Line numbers", "Номера строк", "Satr raqamlari"],
     ["Column ruler", "Линейка столбцов", "Ustunlar chizg'ichi"],
+    ["Right-to-left text in reading order", "Текст справа налево в порядке чтения", "O'ngdan chapga matn o'qish tartibida"],
     ["Toolbar", "Панель инструментов", "Asboblar paneli"],
     ["Cut", "Вырезать", "Kesish"],
     ["Paste", "Вставить", "Qo'yish"],

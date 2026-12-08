@@ -1009,6 +1009,7 @@ pub static ES: &[(&str, &str)] = &[
     ("The document has no timestamps to go by.", "El documento no tiene marcas de tiempo en las que basarse."),
     ("Line numbers", "Números de línea"),
     ("Column ruler", "Regla de columnas"),
+    ("Right-to-left text in reading order", "Texto de derecha a izquierda en orden de lectura"),
     ("Toolbar", "Barra de herramientas"),
     ("Cut", "Cortar"),
     ("Paste", "Pegar"),

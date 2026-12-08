@@ -43,6 +43,14 @@ All notable changes to BigText. Each release on
   `--jsonl`, `--columns A,B` and `--head N` write the rows. A damaged file is an error that
   says so, never a crash. Parquet and Arrow support is the `parquet` Cargo feature, on by
   default.
+- **Right-to-left text in reading order**: lines with Arabic or Hebrew are laid out by the
+  Unicode Bidirectional Algorithm, each line on its own with its first letter's direction:
+  right-to-left words read right to left with Arabic letters joined, and numbers and Latin
+  words keep their order inside them. The caret, clicks and the selection follow the letters
+  as they show, table cells are laid out the same way (aligned right when they start in Arabic
+  or Hebrew), and rows without right-to-left letters cost nothing more. Explicit direction
+  controls are not applied, so they cannot rearrange code ("Trojan Source"). **View → Right-to-left text in reading order**
+  turns it off; kept across sessions.
 
 ### Added (contributed by Bountyacaunt)
 

@@ -51,6 +51,7 @@ fn shareable(p: &Persisted) -> Persisted {
         wrap_column: p.wrap_column,
         ruler: p.ruler,
         column_ruler: p.column_ruler,
+        bidi: p.bidi,
         toolbar: p.toolbar,
         csv_bar: p.csv_bar,
         custom_delim: p.custom_delim,
@@ -115,6 +116,9 @@ impl BigTextApp {
         }
         if let Some(v) = p.column_ruler {
             s.column_ruler = v;
+        }
+        if let Some(v) = p.bidi {
+            s.bidi = v;
         }
         if let Some(v) = p.toolbar {
             s.toolbar = v;
