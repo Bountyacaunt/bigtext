@@ -1858,7 +1858,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Connection", "Подключение", "Ulanish"],
     ["Add to / remove from highlights", "Добавить в подсветку / убрать", "Ajratishga qo'shish / olib tashlash"],
     ["Filter by this text", "Фильтровать по этому тексту", "Shu matn bo'yicha filtrlash"],
-    ["Filter out this text", "Отфильтровать этот текст", "Shu matnli satrlarni yashirish"],
+    ["Filter out this text", "Скрыть строки с этим текстом", "Shu matnli satrlarni yashirish"],
     ["Convert the selection", "Преобразовать выделенное", "Belgilanganni o'zgartirish"],
     ["Encode / decode", "Кодировать / декодировать", "Kodlash / dekodlash"],
     ["Sort lines", "Сортировка строк", "Satrlarni saralash"],
