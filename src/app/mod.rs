@@ -70,6 +70,7 @@ pub mod portable;
 pub mod problems_panel;
 pub mod properties;
 pub mod quick_open;
+pub mod raise;
 pub mod recovery;
 pub mod remote;
 pub mod run_command;
@@ -125,6 +126,8 @@ pub struct StartOptions {
     pub hex: bool,
     /// Temporary file that standard input is copied into.
     pub stdin: Option<PathBuf>,
+    /// The desktop's permission to bring the running window to the front (Wayland).
+    pub activation: Option<String>,
 }
 
 pub struct Opened {
@@ -541,6 +544,7 @@ pub struct BigTextApp {
     instance: Option<crate::instance::Server>,
     /// A later launch handed over its files: [`eframe::App::logic`] brings the window back.
     to_front: Arc<AtomicBool>,
+    raiser: raise::Raiser,
     pub(crate) tab_bar_seen: tabs::TabBarSeen,
     pub(crate) status_seen: status_bar::StatusSeen,
     pub clips: clipboard::ClipHistory,
@@ -1072,6 +1076,11 @@ impl BigTextApp {
             column_editor: None,
             instance: None,
             to_front: Arc::new(AtomicBool::new(false)),
+            raiser: if persist {
+                raise::Raiser::new(cc)
+            } else {
+                raise::Raiser::default()
+            },
             tab_bar_seen: tabs::TabBarSeen::default(),
             status_seen: status_bar::StatusSeen::default(),
             clips: clipboard::ClipHistory::default(),
@@ -2845,6 +2854,7 @@ impl BigTextApp {
             self.tx.clone(),
             self.waker.clone(),
             self.to_front.clone(),
+            self.raiser.clone(),
         );
     }
 
@@ -3480,6 +3490,7 @@ impl eframe::App for BigTextApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.raiser.close();
         notify::hide();
         self.apply_update_on_exit();
         // Unpacked copies are deleted once nothing maps them any more.
