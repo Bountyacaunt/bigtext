@@ -74,6 +74,8 @@ pub struct TableState {
     reveal_col: Option<usize>,
     /// What the right-click menu is open on, and the document's version then.
     menu: Option<(u64, MenuPlace)>,
+    /// The document's version when the right button last went down on the table.
+    menu_press: Option<u64>,
     /// The cell being edited in place.
     pub editing: Option<CellEdit>,
     /// For the CSV toolbar, as of the last frame: how many columns, and the names of the
@@ -152,6 +154,7 @@ impl Default for TableState {
             cell_col: None,
             reveal_col: None,
             menu: None,
+            menu_press: None,
             editing: None,
             ncols: 0,
             selected_names: Vec::new(),
@@ -707,6 +710,11 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
     {
         resp.request_focus();
     }
+    // Before a cell being edited is saved below: that moves the rows.
+    let right_down = ui.input(|i| i.pointer.button_pressed(egui::PointerButton::Secondary));
+    if right_down && (resp.contains_pointer() || gutter_resp.contains_pointer()) {
+        doc.table_state.menu_press = Some(doc.version);
+    }
     let menu_resp = [&resp, &gutter_resp]
         .into_iter()
         .find(|r| r.secondary_clicked())
@@ -1236,8 +1244,12 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
     if let Some(r) = menu_resp {
         if let (true, Some(pos)) = (r.secondary_clicked(), r.interact_pointer_pos()) {
             let (i, col) = hit(pos);
-            // Saving a cell in this frame moved the rows: the next click has them.
-            let line = lines.get(i).filter(|_| doc.version == rows_version);
+            // Saving a cell when the button went down or in this frame moved the rows (in a
+            // file with multiline records they are lines until the records are read again):
+            // the next click has them.
+            let moved =
+                doc.version != rows_version || doc.table_state.menu_press != Some(doc.version);
+            let line = lines.get(i).filter(|_| !moved);
             doc.table_state.menu = line.map(|l| {
                 let place = match col {
                     Some(c) => MenuPlace::Cell(menu_cell(&codec, dialect, l, c, len)),

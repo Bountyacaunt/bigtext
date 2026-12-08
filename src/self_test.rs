@@ -6254,6 +6254,30 @@ impl SelfTest {
                     c.right_click(p);
                     Ok(())
                 }),
+                // The press saved the cell, which moved the rows (they are lines until the
+                // records are read again): that click opens no menu on them.
+                Box::new(|app, _| {
+                    ensure(
+                        doc(app).table_state.editing.is_none(),
+                        "the cell was not saved",
+                    )?;
+                    let menu = menu_labels(app);
+                    ensure(
+                        menu.is_empty(),
+                        format!("a menu on the moved rows: {menu:?}"),
+                    )
+                }),
+            ]),
+        );
+        s("the records after the save", records_step());
+        s(
+            "right click on a row number after the save: Delete lines",
+            parts(vec![
+                Box::new(|app, c| {
+                    let p = table_pos(app, 3, None);
+                    c.right_click(p);
+                    Ok(())
+                }),
                 Box::new(|app, c| menu_click(app, c, "Delete lines")),
                 Box::new(|app, c| {
                     let t = text(app);
