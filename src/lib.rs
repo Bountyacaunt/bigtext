@@ -68,6 +68,7 @@ pub mod table_export;
 pub mod text;
 pub mod textops;
 pub mod timestamp;
+pub mod trace;
 pub mod unified;
 pub mod update;
 pub mod watch;

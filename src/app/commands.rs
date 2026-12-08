@@ -105,6 +105,7 @@ pub enum Cmd {
     TimeGaps,
     Patterns,
     CompareLogs,
+    Traces,
     LogReport,
     Alerts,
     CheckJson,
@@ -219,7 +220,7 @@ impl Cmd {
         Cmd::UnfoldAll,
     ];
 
-    pub const ALL: [Cmd; 145] = [
+    pub const ALL: [Cmd; 146] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenHex,
@@ -308,6 +309,7 @@ impl Cmd {
         Cmd::TimeGaps,
         Cmd::Patterns,
         Cmd::CompareLogs,
+        Cmd::Traces,
         Cmd::LogReport,
         Cmd::Alerts,
         Cmd::CheckJson,
@@ -506,6 +508,7 @@ impl Cmd {
             Cmd::TimeGaps => "Find time gaps…",
             Cmd::Patterns => "Message patterns…",
             Cmd::CompareLogs => "Compare logs (before / after)…",
+            Cmd::Traces => "Trace waterfall…",
             Cmd::LogReport => "Web log report…",
             Cmd::Alerts => "Alerts on new lines…",
             Cmd::CheckJson => "Check JSON",
@@ -661,6 +664,7 @@ impl Cmd {
             | Cmd::TimeGaps
             | Cmd::Patterns
             | Cmd::CompareLogs
+            | Cmd::Traces
             | Cmd::LogReport
             | Cmd::CheckJson
             | Cmd::MatchBracket => "Search",
@@ -1079,6 +1083,7 @@ impl BigTextApp {
             Cmd::TimeGaps => self.open_gaps(),
             Cmd::Patterns => self.open_patterns(),
             Cmd::CompareLogs => self.open_compare_logs(),
+            Cmd::Traces => self.open_traces(),
             Cmd::LogReport => self.open_log_report(),
             Cmd::Alerts => self.open_alerts(),
             Cmd::CheckJson => self.check_json(None),
@@ -1643,7 +1648,7 @@ impl BigTextApp {
                     run = run.or(self.item(ui, c));
                 }
                 ui.separator();
-                for c in [Cmd::NextDiff, Cmd::PrevDiff, Cmd::OnlyIn, Cmd::NavBack, Cmd::NavForward, Cmd::GotoFile, Cmd::GotoSymbol, Cmd::GotoLine, Cmd::GotoOffset, Cmd::GotoTime, Cmd::TimeAllTabs, Cmd::MatchBracket, Cmd::Timeline, Cmd::TimeGaps, Cmd::Patterns, Cmd::CompareLogs, Cmd::LogReport, Cmd::CheckJson] {
+                for c in [Cmd::NextDiff, Cmd::PrevDiff, Cmd::OnlyIn, Cmd::NavBack, Cmd::NavForward, Cmd::GotoFile, Cmd::GotoSymbol, Cmd::GotoLine, Cmd::GotoOffset, Cmd::GotoTime, Cmd::TimeAllTabs, Cmd::MatchBracket, Cmd::Timeline, Cmd::TimeGaps, Cmd::Patterns, Cmd::CompareLogs, Cmd::Traces, Cmd::LogReport, Cmd::CheckJson] {
                     run = run.or(self.item(ui, c));
                 }
             });

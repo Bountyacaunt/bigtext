@@ -372,6 +372,18 @@ keyboard shortcuts.
   `"traceId": "…"`, bare UUIDs) show as chips in the status bar; a click or Ctrl+Shift+I filters
   the file to that id's whole log entries and shows when it was first and last seen, how long it
   took and how many errors it had. **Search → Id patterns…** edits the keys.
+- **Trace waterfall** (Search → Trace waterfall…): the distributed traces of an OpenTelemetry
+  export (OTLP JSON, as the collector's file exporter writes it), a Jaeger or Zipkin JSON export,
+  or JSON log lines that carry a trace id, a span id and a duration or an end time. The traces
+  are listed slowest first (or by errors, spans, start time; filtered by id, span name or
+  service), and the chosen one is drawn as a waterfall: each span under its parent with a bar
+  for when it ran, coloured by service and red for errors, spans whose parent is not in the
+  file marked. ▸ folds a span's children; a click goes to the span's record (its id selected
+  when a line holds many spans); **Filter the log to this trace** follows its id. The trace on
+  the caret's line is chosen when the window opens. A 400 MB export of a million spans is read
+  in about a second; `bigtext-cli traces FILE [TRACE_ID]` lists the traces as CSV or prints one
+  as a text waterfall. Plain text logs are not guessed at: a line without a duration and a
+  parent span id says nothing about which call made which.
 - **Log fields** (View, Ctrl+Shift+L): the caret's JSON Lines or logfmt (`key=value`) line as a
   key → value table that follows the caret (nested objects as `user.id`, escaped stack traces
   shown as lines). Each field can filter the file to its value or away from it, highlight it,

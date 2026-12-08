@@ -90,6 +90,7 @@ pub mod time_link;
 pub mod time_range;
 pub mod timeline;
 pub mod toolbar;
+pub mod traces;
 pub mod update;
 pub mod welcome;
 
@@ -500,6 +501,7 @@ pub struct BigTextApp {
     /// Search → Compare logs.
     pub compare_logs: compare_logs::CompareLogsUi,
     pub case: case_window::CaseUi,
+    pub traces: traces::TracesUi,
     pub sql_dump: sql_dump::DumpUi,
     pub share: share::ShareUi,
     pub nav: nav::NavHistory,
@@ -967,6 +969,7 @@ impl BigTextApp {
             bookmarks: bookmarks::BookmarksUi::default(),
             compare_logs: compare_logs::CompareLogsUi::default(),
             case: case_window::CaseUi::default(),
+            traces: traces::TracesUi::default(),
             sql_dump: sql_dump::DumpUi::default(),
             share: share::ShareUi::default(),
             nav: nav::NavHistory::default(),
@@ -3276,6 +3279,7 @@ impl eframe::App for BigTextApp {
         self.bookmarks_window(&ctx);
         self.compare_logs_window(&ctx);
         self.case_window(&ctx);
+        self.traces_window(&ctx);
         self.sql_dump_window(&ctx);
         self.share_window(&ctx);
         self.symbols_window(&ctx);

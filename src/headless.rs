@@ -83,6 +83,15 @@ COMMAND --help (or -h) prints only that command's part of this help;
         places); report prints the case as Markdown; add puts line LINE of
         FILE (and the N-1 after it) into the case with a note, creating the
         case. The files themselves are never copied into the case.
+  traces FILE [TRACE_ID] [--sort slowest|errors|spans|start] [--top N]
+          [--grep TEXT]
+        Distributed traces in OpenTelemetry (OTLP JSON), Jaeger or Zipkin
+        JSON exports, or JSON log lines with trace and span ids and a
+        duration or end time: the traces as CSV (slowest first; --grep keeps
+        those whose id, span names or services contain TEXT); with TRACE_ID,
+        that trace's waterfall: each span's start after the trace, its
+        duration and its name under its parent. Exit code 1 when there are
+        no spans or no such trace.
   patterns FILE [--top N] [--rare] [-o OUT]
         The log's message templates (numbers, ids, IPs and paths replaced by
         <n>, <hex>, <ip>, <path>) with how many lines each has, as CSV, most
@@ -259,7 +268,7 @@ Exit codes: 0 done, 1 nothing found (for diff, only-in, jsondiff, diff-table
 and validate: the files differ, or there are problems), 2 error.
 ";
 
-const COMMANDS: [&str; 38] = [
+const COMMANDS: [&str; 39] = [
     "filter",
     "levels",
     "count",
@@ -275,6 +284,7 @@ const COMMANDS: [&str; 38] = [
     "patterns",
     "compare-logs",
     "case",
+    "traces",
     "extract",
     "validate",
     "join",
@@ -3433,6 +3443,73 @@ fn cmd_case(args: &[String], out: &mut dyn Write) -> Res<i32> {
     }
 }
 
+fn cmd_traces(args: &[String], out: &mut dyn Write) -> Res<i32> {
+    use crate::trace::{self, Sort};
+    let a = Args::parse(args, &[], &["--sort", "--top", "--grep"])?;
+    let (file, id) = match &a.rest[..] {
+        [f] => (f, None),
+        [f, id] => (f, Some(id.as_str())),
+        _ => return fail("needs FILE [TRACE_ID]"),
+    };
+    let sort = match a.opt(&["--sort"]).unwrap_or("slowest") {
+        "slowest" => Sort::Slowest,
+        "errors" => Sort::Errors,
+        "spans" => Sort::Spans,
+        "start" => Sort::Start,
+        s => {
+            return fail(format!(
+                "--sort is slowest, errors, spans or start, not {s}"
+            ))
+        }
+    };
+    let top = match a.opt(&["--top"]) {
+        Some(n) => Some(
+            n.parse::<usize>()
+                .ok()
+                .filter(|&n| n > 0)
+                .ok_or_else(|| Fail(format!("not a number: {n}")))?,
+        ),
+        None => None,
+    };
+    let (buf, _) = open(Path::new(file))?;
+    let tr = trace::read(&buf, &CancelToken::new(), None)
+        .map_err(|e| Fail(format!("{file}: {e}")))?
+        .unwrap_or_default();
+    if tr.traces.is_empty() {
+        if tr.log_lines > 0 {
+            eprintln!(
+                "no spans: {} JSON lines have trace and span ids but no duration or end time \
+                 (log lines written inside spans; filter --any by the id to follow one)",
+                tr.log_lines
+            );
+        } else {
+            eprintln!("no spans (OTLP JSON, Jaeger, Zipkin or JSON lines with trace ids)");
+        }
+        return Ok(1);
+    }
+    if tr.dropped > 0 {
+        eprintln!(
+            "only the first {} spans were read; {} more were left out",
+            trace::SPANS_MAX,
+            tr.dropped
+        );
+    }
+    if let Some(id) = id {
+        let Some(t) = tr.find(id) else {
+            eprintln!("no trace {id} in {file}");
+            return Ok(1);
+        };
+        out.write_all(tr.waterfall_text(t).as_bytes())?;
+        return Ok(0);
+    }
+    let mut order = tr.sorted(sort, a.opt(&["--grep"]).unwrap_or(""));
+    if let Some(n) = top {
+        order.truncate(n);
+    }
+    tr.to_csv(&order, &mut &mut *out)?;
+    Ok(if order.is_empty() { 1 } else { 0 })
+}
+
 fn cmd_gaps(args: &[String], out: &mut dyn Write) -> Res<i32> {
     let a = Args::parse(args, &[], &["--min"])?;
     let [file] = &a.rest[..] else {
@@ -3761,6 +3838,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         "sqldump" => cmd_sqldump(rest, out),
         "values" => cmd_values(rest, out),
         "gaps" => cmd_gaps(rest, out),
+        "traces" => cmd_traces(rest, out),
         "patterns" => cmd_patterns(rest, out),
         "compare-logs" => cmd_compare_logs(rest, out),
         "case" => cmd_case(rest, out),
@@ -4842,6 +4920,59 @@ mod tests {
         );
         assert_eq!(run_args(&["compare-logs"]).0, 2);
         assert_eq!(run_args(&["compare-logs", &log, "--a-to", "soon"]).0, 2);
+    }
+
+    #[test]
+    fn distributed_traces() {
+        let d = tempfile::tempdir().unwrap();
+        let log = file(
+            &d,
+            "spans.jsonl",
+            concat!(
+                r#"{"trace_id":"t1","span_id":"a","name":"GET /cart","service":"web","start":1765166400000,"duration_ms":900}"#,
+                "\n",
+                r#"{"trace_id":"t1","span_id":"b","parent_span_id":"a","name":"pay","service":"api","start":1765166400100,"duration_ms":500,"level":"ERROR"}"#,
+                "\n",
+                r#"{"trace_id":"t2","span_id":"c","name":"GET /","service":"web","start":1765166401000,"duration_ms":5}"#,
+                "\n"
+            )
+            .as_bytes(),
+        );
+        let (code, out, err) = run_args(&["traces", &log]);
+        assert_eq!(code, 0, "{err}");
+        assert_eq!(
+            out,
+            "trace_id,start_utc,duration_ms,spans,errors,orphans,services,root\n\
+             t1,2025-12-08 04:00:00.000,900.000,2,1,0,2,web: GET /cart\n\
+             t2,2025-12-08 04:00:01.000,5.000,1,0,0,1,web: GET /\n"
+        );
+        let (code, out, _) = run_args(&["traces", &log, "--sort", "start", "--top", "1"]);
+        assert_eq!(code, 0);
+        assert_eq!(out.lines().count(), 2);
+        let (code, out, _) = run_args(&["traces", &log, "--grep", "API"]);
+        assert_eq!(code, 0);
+        assert!(
+            out.ends_with("\nt1,2025-12-08 04:00:00.000,900.000,2,1,0,2,web: GET /cart\n"),
+            "{out}"
+        );
+        let (code, out, _) = run_args(&["traces", &log, "T1"]);
+        assert_eq!(code, 0);
+        assert_eq!(
+            out,
+            "trace t1  2 spans, 2 services, 900.0 ms, 1 errors, starts 2025-12-08 04:00:00.000\n\
+             \x20      +0 ns     900.0 ms  web: GET /cart\n\
+             \x20  +100.0 ms     500.0 ms    api: pay  ERROR\n"
+        );
+        // No such trace, no spans, a wrong option.
+        assert_eq!(run_args(&["traces", &log, "t9"]).0, 1);
+        let plain = file(
+            &d,
+            "plain.log",
+            b"10:00:00 INFO trace_id=t1 span_id=a hello\n",
+        );
+        assert_eq!(run_args(&["traces", &plain]).0, 1);
+        assert_eq!(run_args(&["traces", &log, "--sort", "size"]).0, 2);
+        assert_eq!(run_args(&["traces", &log, "--top", "0"]).0, 2);
     }
 
     #[test]

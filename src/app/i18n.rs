@@ -231,6 +231,7 @@ mod tests {
         "app" / "log_formats.rs",
         "app" / "bookmarks.rs",
         "app" / "case_window.rs",
+        "app" / "traces.rs",
         "app" / "compare_logs.rs",
         "app" / "share.rs",
         "app" / "sql_dump.rs",
@@ -321,6 +322,8 @@ mod tests {
         "Lines {n}",
         "File",
         "Size",
+        // The error of a trace file in another encoding (bigtext::trace).
+        "Traces are read from UTF-8 JSON files",
         // The Markdown of a log comparison (bigtext::log_compare).
         "Log comparison",
         "And {n} more.",

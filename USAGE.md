@@ -63,6 +63,8 @@ bigtext-cli values FIELD FILE [-o OUT]                         a JSON Lines / lo
 bigtext-cli gaps FILE [--min 30s]                              time gaps, with line numbers
 bigtext-cli patterns FILE [--top N] [--rare] [-o OUT]          message templates with counts
 bigtext-cli compare-logs BEFORE AFTER [--top N]                 before / after a deploy, as Markdown
+bigtext-cli traces FILE [--sort slowest|errors|spans|start] [--top N]  distributed traces (OTLP, Jaeger, Zipkin JSON) as CSV
+bigtext-cli traces FILE TRACE_ID                                one trace as a text waterfall
 bigtext-cli case CASE add FILE:LINE [--lines N] [--note TEXT]   a line into an investigation case
 bigtext-cli case CASE [show | check [--relocate] | report [-o OUT]]  its files and lines, are they in place
 bigtext-cli ask FILE QUESTION... [--plan] [--json]            the AI assistant (AI → AI settings)
@@ -95,7 +97,7 @@ lines from `LINE` on; `check` reads only each file's start and the evidence's by
 | Code | Meaning | Commands |
 | --- | --- | --- |
 | 0 | Done: something was found, or the files are the same | all |
-| 1 | Nothing was found | `filter`, `grep`, `count`, `levels`, `extract`, `jsonl` / `query`, `values`, `gaps`, `report` (no requests), `csv … where`, `head`, `tail`, `slice`, `replace`, `saved`, `sqldump tables` and `sqldump split` (no tables), `sqldump rows` (no rows), `split` (an empty file) |
+| 1 | Nothing was found | `filter`, `grep`, `count`, `levels`, `extract`, `jsonl` / `query`, `values`, `gaps`, `traces` (no spans, or no such trace), `report` (no requests), `csv … where`, `head`, `tail`, `slice`, `replace`, `saved`, `sqldump tables` and `sqldump split` (no tables), `sqldump rows` (no rows), `split` (an empty file) |
 | 1 | The files differ, or the check found problems | `diff`, `only-in` (lines only in A), `jsondiff`, `diff-table`, `validate`, `case check` (a line not in place or not checked) |
 | 2 | An error: a wrong option, a file that cannot be read or written; with several files, any of them; for `ask`, the provider's error | all |
 

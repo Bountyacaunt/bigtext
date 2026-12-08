@@ -16,6 +16,13 @@ All notable changes to BigText. Each release on
   were written above them, a click opens the file at the lines, and the case is sorted by time
   and saved as a Markdown report. `bigtext-cli case CASE add FILE:LINE`, `show`, `check
   [--relocate]` (exit code 1 when a line is not in place) and `report`.
+- **Search → Trace waterfall…**: the distributed traces of an OpenTelemetry (OTLP JSON), Jaeger
+  or Zipkin JSON export, or of JSON log lines with trace and span ids and durations, listed
+  slowest first, and the chosen one as a waterfall: each span under its parent with a bar for
+  when it ran, errors in red, spans whose parent is not in the file marked. A click goes to the
+  span's record, ▸ folds its children, and the log can be filtered to the trace. The caret's
+  trace is chosen when the window opens. `bigtext-cli traces FILE` lists the traces as CSV and
+  `bigtext-cli traces FILE TRACE_ID` prints one as text.
 
 ### Added (contributed by Bountyacaunt)
 

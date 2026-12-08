@@ -56,6 +56,23 @@ const INCIDENT_LOG: &str = "2026-12-08T09:00:00+05:00 INFO checkout started\n\
                             2026-12-08T09:01:05+05:00 WARN retry order=7\n\
                             2026-12-08T09:02:00+05:00 ERROR pay failed order=7\n";
 
+/// An OpenTelemetry file export (two export requests, one per line) for the trace steps: a
+/// trace of four spans in two services with two errors, and a span whose parent is elsewhere.
+const TRACES_JSONL: &str = concat!(
+    r#"{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeSpans":[{"spans":["#,
+    r#"{"traceId":"5B8EFFF798038103D269B633813FC60C","spanId":"EEE19B7EC3C1B174","parentSpanId":"","name":"GET /cart","startTimeUnixNano":"1765184400000000000","endTimeUnixNano":"1765184400900000000"},"#,
+    r#"{"traceId":"5B8EFFF798038103D269B633813FC60C","spanId":"EEE19B7EC3C1B175","parentSpanId":"EEE19B7EC3C1B174","name":"SELECT cart","startTimeUnixNano":"1765184400010000000","endTimeUnixNano":"1765184400030000000"}"#,
+    r#"]}]},{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"payment"}}]},"scopeSpans":[{"spans":["#,
+    r#"{"traceId":"5B8EFFF798038103D269B633813FC60C","spanId":"EEE19B7EC3C1B176","parentSpanId":"EEE19B7EC3C1B174","name":"grpc Charge","startTimeUnixNano":"1765184400100000000","endTimeUnixNano":"1765184400600000000","status":{"code":2}},"#,
+    r#"{"traceId":"5B8EFFF798038103D269B633813FC60C","spanId":"EEE19B7EC3C1B177","parentSpanId":"EEE19B7EC3C1B176","name":"POST /bank","startTimeUnixNano":"1765184400200000000","endTimeUnixNano":"1765184400500000000","status":{"code":"STATUS_CODE_ERROR"}}"#,
+    r#"]}]}]}"#,
+    "\n",
+    r#"{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"email"}}]},"scopeSpans":[{"spans":["#,
+    r#"{"traceId":"0af7651916cd43dd8448eb211c80319c","spanId":"b7ad6b7169203331","parentSpanId":"00f067aa0ba902b7","name":"send mail","startTimeUnixNano":"1765184401000000000","endTimeUnixNano":"1765184401050000000"}"#,
+    r#"]}]}]}"#,
+    "\n"
+);
+
 pub struct Ctx {
     queue: VecDeque<(Vec<Event>, Modifiers)>,
     pub copied: Vec<String>,
@@ -457,6 +474,7 @@ fn setup_files(dir: &Path) -> std::io::Result<()> {
     )?;
     std::fs::write(dir.join("alerts.log"), "INFO start\nERROR old\n")?;
     std::fs::write(dir.join("incident.log"), INCIDENT_LOG)?;
+    std::fs::write(dir.join("traces.jsonl"), TRACES_JSONL)?;
     std::fs::write(dir.join("shop.sql"), SHOP_SQL)?;
     std::fs::write(
         dir.join("excel.csv"),
@@ -9987,6 +10005,133 @@ r-2
                 }
                 app.case = Default::default();
                 Step::Next
+            }),
+        );
+        s("open traces.jsonl", open_step("traces.jsonl"));
+        s(
+            "trace waterfall: the traces of an OTLP export, the caret's chosen, each span under its parent",
+            Box::new(|app, c| {
+                if c.first() {
+                    let Some(ctx) = app.test_ctx() else {
+                        return Step::Fail("no context".into());
+                    };
+                    app.traces = Default::default();
+                    doc(app).set_caret(0, false);
+                    app.run(&ctx, crate::app::commands::Cmd::Traces);
+                    return Step::Wait;
+                }
+                let ready = app.traces.open && !app.traces.running() && app.traces.data.is_some();
+                if !ready {
+                    return if c.waited() > Duration::from_secs(5) {
+                        Step::Fail(format!(
+                            "open {}, running {}, {:?}",
+                            app.traces.open,
+                            app.traces.running(),
+                            app.traces.error
+                        ))
+                    } else {
+                        Step::Wait
+                    };
+                }
+                let t = app.traces.traces().unwrap();
+                let big = t.find("5b8efff798038103d269b633813fc60c");
+                let rows: Vec<String> = app
+                    .traces
+                    .visible
+                    .iter()
+                    .map(|r| format!("{}{}", "  ".repeat(r.depth as usize), t.label(&t.spans[r.span])))
+                    .collect();
+                check(
+                    t.traces.len() == 2
+                        && t.spans.len() == 5
+                        && t.format == Some(bigtext::trace::Format::Otlp)
+                        && big.is_some()
+                        && app.traces.selected == big
+                        && rows
+                            == [
+                                "checkout: GET /cart",
+                                "  checkout: SELECT cart",
+                                "  payment: grpc Charge",
+                                "    payment: POST /bank",
+                            ],
+                    format!("{} traces, selected {:?}, rows {rows:?}", t.traces.len(), app.traces.selected),
+                )
+            }),
+        );
+        s(
+            "screenshot: trace waterfall",
+            shot_step("selftest-traces.png"),
+        );
+        s(
+            "trace waterfall: ▸ folds a span's children, a click selects the span's id in its record",
+            Box::new(|app, _c| {
+                let t = app.traces.traces().unwrap();
+                let span = |name: &str| {
+                    app.traces
+                        .visible
+                        .iter()
+                        .find(|r| t.name(t.spans[r.span].name) == name)
+                        .map(|r| r.span)
+                };
+                let (Some(charge), Some(bank)) = (span("grpc Charge"), span("POST /bank")) else {
+                    return Step::Fail("no grpc Charge or POST /bank row".into());
+                };
+                app.traces.toggle(charge);
+                let folded = app.traces.visible.len();
+                app.traces.toggle(charge);
+                let unfolded = app.traces.visible.len();
+                app.goto_trace_span(bank);
+                let d = doc(app);
+                let (a, b) = d.selection();
+                let picked = d
+                    .buf
+                    .read(a..b)
+                    .map(|x| String::from_utf8_lossy(&x).into_owned())
+                    .unwrap_or_default();
+                check(
+                    folded == 3
+                        && unfolded == 4
+                        && d.title == "traces.jsonl"
+                        && picked == "EEE19B7EC3C1B177",
+                    format!("folded {folded}, unfolded {unfolded}, {} picked {picked:?}", d.title),
+                )
+            }),
+        );
+        s(
+            "trace waterfall: the caret's trace id chooses its trace; Filter the log to this trace",
+            Box::new(|app, c| {
+                if c.first() {
+                    let second = TRACES_JSONL.find('\n').unwrap() as u64 + 1;
+                    doc(app).set_caret(second + 2, false);
+                    app.open_traces();
+                    let t = app.traces.traces().unwrap();
+                    let mail = t.find("0af7651916cd43dd8448eb211c80319c");
+                    let orphan = app.traces.visible.first().is_some_and(|r| r.orphan);
+                    if app.traces.running() || app.traces.selected != mail || !orphan {
+                        return Step::Fail(format!(
+                            "running {}, selected {:?}, want {mail:?}, orphan {orphan}",
+                            app.traces.running(),
+                            app.traces.selected
+                        ));
+                    }
+                    app.filter_to_trace();
+                    return Step::Wait;
+                }
+                let q = app.search.query.pattern.clone();
+                let on = doc(app).filter.is_some();
+                if !(on && q == "0af7651916cd43dd8448eb211c80319c")
+                    && c.waited() < Duration::from_secs(3)
+                {
+                    return Step::Wait;
+                }
+                doc(app).filter = None;
+                app.search.open = false;
+                app.search.query = Default::default();
+                app.traces = Default::default();
+                check(
+                    on && q == "0af7651916cd43dd8448eb211c80319c",
+                    format!("filter {on}, query {q:?}"),
+                )
             }),
         );
         s("open access.log", open_step("access.log"));
