@@ -31,6 +31,28 @@ pub enum ViewAction {
     CopyLarge { cut: bool, len: u64 },
     /// Esc with nothing to collapse (it closes the find bar, or leaves zen mode).
     Escape,
+    /// The right-click menu of the text or the line numbers is open (sent every frame it is).
+    Menu(Menu),
+}
+
+/// An open right-click menu.
+pub struct Menu {
+    /// The widget it belongs to.
+    pub resp: egui::Response,
+    pub doc: u64,
+    pub place: MenuPlace,
+}
+
+/// What was right-clicked.
+#[derive(Clone, Debug)]
+pub enum MenuPlace {
+    Text,
+    /// The line number of the line that starts here.
+    Line(u64),
+    /// A cell of the table view (`None`: in a row too long to have all of it).
+    Cell(Option<super::table_view::MenuCell>),
+    /// A row number of the table view: the row's bytes with its line break (`None`: too long).
+    Row(Option<Range<u64>>),
 }
 
 /// Ranges to paint behind the text, with their colours.
@@ -43,6 +65,11 @@ pub struct ViewEnv<'a> {
     pub highlight: &'a dyn Fn(&TextBuf, Range<u64>) -> Highlights,
     pub actions: &'a mut Vec<ViewAction>,
     pub focus: bool,
+    /// The keys go to this pane when it has the focus (not while the pane beside it has a
+    /// right-click menu open).
+    pub keys: bool,
+    /// A right click opens the menu (a pane that takes no keys can have one).
+    pub menu: bool,
     /// Syntax highlighting for the visible rows.
     pub lang: super::highlight::Lang,
     /// Which split pane this is (0 = primary).
@@ -398,6 +425,11 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
         )
     });
     let focused = resp.has_focus();
+    // The menu has the keys while it is open: Esc closes it and leaves the selection alone.
+    let mut menu_open = env.menu
+        && (resp.secondary_clicked()
+            || (super::context_menu::is_open(&resp, doc.view.menu_line.is_some())
+                && !resp.clicked()));
 
     let (line_est, _) = doc.buf.line_count();
     // Without line numbers a strip stays for the bookmark marks.
@@ -495,13 +527,24 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv) {
         ) {
             handle_wheel(ui, doc, &resp, m, wrap, env);
             handle_mouse(ui, doc, &resp, text_rect, m, wrap, &rows, active_pane);
+            if menu_open && resp.secondary_clicked() {
+                menu_open = right_click(doc, &resp, text_rect, m, &rows);
+            }
             epoch_tooltip(ui, doc, &resp, text_rect, m, &rows);
             note_tooltip(doc, &resp, gutter_rect, text_rect, m, &rows);
-            if focused {
+            if focused && env.keys && !menu_open {
                 handle_keys(ui, doc, wrap, env);
             }
         } else {
             pending = true;
+            menu_open &= !resp.secondary_clicked();
+        }
+        if menu_open {
+            env.actions.push(ViewAction::Menu(Menu {
+                resp: resp.clone(),
+                doc: doc.id,
+                place: doc.view.menu_line.map_or(MenuPlace::Text, MenuPlace::Line),
+            }));
         }
         if active_pane && (doc.view.scroll_to_caret || doc.view.center_caret) {
             let center = doc.view.center_caret;
@@ -2099,6 +2142,67 @@ fn handle_mouse(
     }
 }
 
+/// A right click: outside the selection it moves the caret there (on the line numbers, to the
+/// start of the line). Returns whether the place has a menu (the column ruler has none).
+fn right_click(
+    doc: &mut Document,
+    resp: &egui::Response,
+    text_rect: Rect,
+    m: Metrics,
+    rows: &[Row],
+) -> bool {
+    let Some(pos) = resp.interact_pointer_pos() else {
+        return false;
+    };
+    if pos.y < text_rect.top() || pos.y >= text_rect.bottom() || pos.x >= text_rect.right() {
+        return false;
+    }
+    let on_gutter = pos.x < text_rect.left() - GUTTER_GAP;
+    let in_text = pos2(pos.x.max(text_rect.left()), pos.y);
+    let Some((row, _)) = hit_cell(doc, rows, text_rect, m, in_text) else {
+        return false;
+    };
+    let (sel_start, sel_end) = doc.selection();
+    let (off, keep) = if on_gutter {
+        let (start, next) = doc.line_range(row.start).unwrap_or((row.start, row.end));
+        doc.view.menu_line = Some(start);
+        let in_block = doc.view.block.is_some_and(|b| b.contains_row(row.start));
+        let in_selection =
+            sel_start < sel_end && sel_start < next.max(start + 1) && start < sel_end;
+        (
+            start,
+            doc.view.extra.is_empty() && (in_block || in_selection),
+        )
+    } else {
+        doc.view.menu_line = None;
+        let Some(off) = hit_test(doc, rows, text_rect, m, in_text) else {
+            return false;
+        };
+        // The cell under the pointer, not the nearest place for the caret.
+        let cell = ((in_text.x - text_rect.left() + doc.view.scroll_x) / m.cw).max(0.0) as u32;
+        let keep = match doc.view.block {
+            Some(b) => {
+                let (lo, hi) = b.cells();
+                b.contains_row(row.start) && (lo..hi).contains(&cell)
+            }
+            None => rows::char_at_cell(&doc.buf, &row, cell).is_ok_and(|at| {
+                super::multi::selections(doc)
+                    .iter()
+                    .any(|&(s, e, _)| (s..e).contains(&at))
+            }),
+        };
+        (off, keep)
+    };
+    if !keep {
+        doc.view.block = None;
+        doc.view.extra.clear();
+        doc.set_caret(off, false);
+        doc.view.desired_cell = None;
+        doc.view.scroll_to_caret = false;
+    }
+    true
+}
+
 /// Selects whole lines from `first` (a line's start and the next line's start) to the line
 /// holding `off`: down to the end of that line, or up from the end of `first`.
 fn select_lines(doc: &mut Document, first: (u64, u64), off: u64) {
@@ -2166,27 +2270,38 @@ fn is_word_char(c: char) -> bool {
 }
 
 pub(crate) fn select_word(doc: &mut Document, off: u64, wrap: Option<usize>) {
-    let Ok(row) = rows::row_at(&doc.buf, off, wrap) else {
-        return;
-    };
+    if let Some((range, _)) = word_range(doc, off, wrap) {
+        doc.select(range.start, range.end);
+        doc.view.scroll_to_caret = false;
+    }
+}
+
+/// The word the caret is in or next to.
+pub(crate) fn word_at_caret(doc: &Document) -> Option<Range<u64>> {
+    let (caret, wrap) = (doc.view.caret, wrap_cols(&doc.view));
+    [caret, doc.buf.prev_char(caret)]
+        .into_iter()
+        .filter_map(|off| word_range(doc, off, wrap))
+        .find(|(r, word)| *word && r.start <= caret && caret <= r.end)
+        .map(|(r, _)| r)
+}
+
+/// The word at `off`, or the one character there when it is not part of a word (`false`).
+fn word_range(doc: &Document, off: u64, wrap: Option<usize>) -> Option<(Range<u64>, bool)> {
+    let row = rows::row_at(&doc.buf, off, wrap).ok()?;
     let lo = off.saturating_sub(1024).max(row.seg.start);
     let hi = (off + 1024).min(row.seg.content_end);
-    let Some(bytes) = doc.buf.read(lo..hi) else {
-        return;
-    };
+    let bytes = doc.buf.read(lo..hi)?;
     let codec = doc.buf.codec;
     let mut chars: Vec<(u64, u64, char)> = Vec::new();
     rows::for_each_cell(&codec, &bytes, lo, |c| {
         chars.push((c.off, c.off + c.len as u64, c.ch));
         true
     });
-    let Some(i) = chars
+    let i = chars
         .iter()
         .position(|&(s, e, _)| off >= s && off < e)
-        .or_else(|| chars.len().checked_sub(1))
-    else {
-        return;
-    };
+        .or_else(|| chars.len().checked_sub(1))?;
     let word = is_word_char(chars[i].2);
     let mut a = i;
     while a > 0 && is_word_char(chars[a - 1].2) == word && word {
@@ -2196,8 +2311,7 @@ pub(crate) fn select_word(doc: &mut Document, off: u64, wrap: Option<usize>) {
     while b + 1 < chars.len() && is_word_char(chars[b + 1].2) == word && word {
         b += 1;
     }
-    doc.select(chars[a].0, chars[b].1);
-    doc.view.scroll_to_caret = false;
+    Some((chars[a].0..chars[b].1, word))
 }
 
 /// Turns on the input method with its window at `caret`. egui-winit places the window by
@@ -2345,7 +2459,7 @@ fn loose_jobs(
 
 /// Input while a block selection is active. Returns true if the event was used; keys that
 /// move the caret or edit normally end the block first.
-fn handle_block_event(ui: &mut Ui, doc: &mut Document, ev: &Event) -> bool {
+fn handle_block_event(ctx: &egui::Context, doc: &mut Document, ev: &Event) -> bool {
     let Some(mut b) = doc.view.block else {
         return false;
     };
@@ -2371,7 +2485,7 @@ fn handle_block_event(ui: &mut Ui, doc: &mut Document, ev: &Event) -> bool {
         }
         Event::Copy | Event::Cut => {
             if let Some(t) = block_text(doc, &b) {
-                ui.ctx().copy_text(t);
+                ctx.copy_text(t);
             }
             if matches!(ev, Event::Cut) {
                 edit_block(doc, &mut b, BlockEdit::Insert(String::new()));
@@ -2525,100 +2639,111 @@ fn block_key(doc: &mut Document, ev: &Event, wrap: Option<usize>) -> bool {
 }
 
 fn handle_keys(ui: &mut Ui, doc: &mut Document, wrap: Option<usize>, env: &mut ViewEnv) {
-    let events = ui.input(|i| i.events.clone());
-    for ev in events {
-        match &ev {
-            Event::Ime(egui::ImeEvent::Preedit {
-                text,
-                active_range_chars,
-            }) => {
-                let shown = doc.editable() && !text.is_empty();
-                doc.view.preedit = if shown {
-                    Preedit {
-                        text: text.clone(),
-                        cursor: active_range_chars.as_ref().map(|r| r.end),
-                        at: doc.view.caret,
-                    }
-                } else {
-                    Preedit::default()
-                };
-                continue;
-            }
-            Event::Ime(egui::ImeEvent::Commit(_)) => doc.view.preedit = Preedit::default(),
-            _ => {}
-        }
-        if block_key(doc, &ev, wrap)
-            || handle_block_event(ui, doc, &ev)
-            || crate::view::multi::handle_event(ui, doc, &ev, wrap)
-        {
-            continue;
-        }
-        match ev {
-            Event::Text(t) => {
-                if doc.editable()
-                    && !t.chars().all(|c| c.is_control())
-                    && !super::pairs::typed(doc, &t, env.lang)
-                {
-                    doc.insert_text(&t);
-                }
-            }
-            // Brackets and quotes in code: an empty pair goes at once, Enter opens a block.
-            Event::Key {
-                key: Key::Backspace,
-                pressed: true,
-                modifiers,
-                ..
-            } if modifiers.is_none() && super::pairs::backspace(doc, env.lang) => {}
-            Event::Key {
-                key: Key::Enter,
-                pressed: true,
-                modifiers,
-                ..
-            } if modifiers.is_none() && {
-                let unit = " ".repeat(doc.view.indent_unit.map_or(4, |u| u.1 as usize));
-                super::pairs::enter(doc, env.lang, &unit)
-            } => {}
-            Event::Ime(egui::ImeEvent::Commit(t)) => {
-                if doc.editable() && !t.is_empty() {
-                    doc.insert_text(&t);
-                }
-            }
-            Event::Copy => copy(ui, doc, env, false),
-            Event::Cut => {
-                if doc.editable() {
-                    copy(ui, doc, env, true)
-                }
-            }
-            Event::Paste(s) => {
-                if doc.editable() {
-                    paste(doc, &s);
-                }
-            }
-            Event::Key {
-                key: Key::Escape,
-                pressed: true,
-                ..
-            } if !doc.has_selection() => env.actions.push(ViewAction::Escape),
-            Event::Key {
-                key,
-                pressed: true,
-                modifiers,
-                ..
-            } => handle_key(doc, key, modifiers, wrap),
-            _ => {}
-        }
+    for ev in ui.input(|i| i.events.clone()) {
+        handle_event(ui.ctx(), doc, ev, wrap, env.lang, env.actions);
     }
 }
 
-fn copy(ui: &mut Ui, doc: &mut Document, env: &mut ViewEnv, cut: bool) {
+/// One key, clipboard or input method event on the text (the right-click menu sends them too).
+pub(crate) fn handle_event(
+    ctx: &egui::Context,
+    doc: &mut Document,
+    ev: Event,
+    wrap: Option<usize>,
+    lang: super::highlight::Lang,
+    actions: &mut Vec<ViewAction>,
+) {
+    match &ev {
+        Event::Ime(egui::ImeEvent::Preedit {
+            text,
+            active_range_chars,
+        }) => {
+            let shown = doc.editable() && !text.is_empty();
+            doc.view.preedit = if shown {
+                Preedit {
+                    text: text.clone(),
+                    cursor: active_range_chars.as_ref().map(|r| r.end),
+                    at: doc.view.caret,
+                }
+            } else {
+                Preedit::default()
+            };
+            return;
+        }
+        Event::Ime(egui::ImeEvent::Commit(_)) => doc.view.preedit = Preedit::default(),
+        _ => {}
+    }
+    if block_key(doc, &ev, wrap)
+        || handle_block_event(ctx, doc, &ev)
+        || crate::view::multi::handle_event(ctx, doc, &ev, wrap)
+    {
+        return;
+    }
+    match ev {
+        Event::Text(t) => {
+            if doc.editable()
+                && !t.chars().all(|c| c.is_control())
+                && !super::pairs::typed(doc, &t, lang)
+            {
+                doc.insert_text(&t);
+            }
+        }
+        // Brackets and quotes in code: an empty pair goes at once, Enter opens a block.
+        Event::Key {
+            key: Key::Backspace,
+            pressed: true,
+            modifiers,
+            ..
+        } if modifiers.is_none() && super::pairs::backspace(doc, lang) => {}
+        Event::Key {
+            key: Key::Enter,
+            pressed: true,
+            modifiers,
+            ..
+        } if modifiers.is_none() && {
+            let unit = " ".repeat(doc.view.indent_unit.map_or(4, |u| u.1 as usize));
+            super::pairs::enter(doc, lang, &unit)
+        } => {}
+        Event::Ime(egui::ImeEvent::Commit(t)) => {
+            if doc.editable() && !t.is_empty() {
+                doc.insert_text(&t);
+            }
+        }
+        Event::Copy => copy(ctx, doc, actions, false),
+        Event::Cut => {
+            if doc.editable() {
+                copy(ctx, doc, actions, true)
+            }
+        }
+        Event::Paste(s) => {
+            if doc.editable() {
+                paste(doc, &s);
+            }
+        }
+        Event::Key {
+            key: Key::Escape,
+            pressed: true,
+            ..
+        } if !doc.has_selection() => actions.push(ViewAction::Escape),
+        Event::Key {
+            key,
+            pressed: true,
+            modifiers,
+            ..
+        } => handle_key(doc, key, modifiers, wrap),
+        _ => {}
+    }
+}
+
+fn copy(ctx: &egui::Context, doc: &mut Document, actions: &mut Vec<ViewAction>, cut: bool) {
     match doc.selection_text(SYNC_COPY_MAX) {
         Some(Ok(text)) => {
-            ui.ctx().copy_text(text);
+            ctx.copy_text(text);
             if cut {
                 doc.delete_selection();
             }
         }
-        Some(Err(len)) => env.actions.push(ViewAction::CopyLarge { cut, len }),
+        Some(Err(len)) => actions.push(ViewAction::CopyLarge { cut, len }),
         None => {}
     }
 }

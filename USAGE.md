@@ -174,6 +174,7 @@ Network and removable drives (and, on Linux, spinning disks) always use one thre
 | Ctrl+\\ | Split view |
 | Double / triple click | Select word / line |
 | Alt+drag, Shift+Alt+arrows | Column (block) selection |
+| Right click | Menu for the text, a line number, a table cell or a row number |
 | F12 | Performance overlay (frame time, private memory, index size) |
 
 View → Hex view (File → Open in hex view… opens a file in it; there Shift+arrows or a drag

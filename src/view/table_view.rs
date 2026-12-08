@@ -22,7 +22,7 @@ use bigtext::text::rows::{self, Pending, Row};
 use bigtext::text::TextBuf;
 
 use super::highlight::Lang;
-use super::text_view;
+use super::text_view::{self, MenuPlace};
 use crate::app::document::Document;
 use crate::app::i18n::{tr, trf as tr_f};
 
@@ -72,6 +72,8 @@ pub struct TableState {
     cell_col: Option<(u64, usize)>,
     /// Scroll sideways to show this column (after a move with the keys).
     reveal_col: Option<usize>,
+    /// What the right-click menu is open on, and the document's version then.
+    menu: Option<(u64, MenuPlace)>,
     /// The cell being edited in place.
     pub editing: Option<CellEdit>,
     /// For the CSV toolbar, as of the last frame: how many columns, and the names of the
@@ -80,6 +82,14 @@ pub struct TableState {
     pub selected_names: Vec<String>,
     /// A delimiter chosen before the file could be read: applied once the rest is guessed.
     pub want_delim: Option<u8>,
+}
+
+/// The cell a right-click menu is open on.
+#[derive(Clone, Debug)]
+pub struct MenuCell {
+    pub value: String,
+    /// The value as it is written in the file (quotes inside it doubled), to filter by.
+    pub written: String,
 }
 
 /// A cell edited in place (Enter, or typing over it).
@@ -141,6 +151,7 @@ impl Default for TableState {
             custom: false,
             cell_col: None,
             reveal_col: None,
+            menu: None,
             editing: None,
             ncols: 0,
             selected_names: Vec::new(),
@@ -278,6 +289,8 @@ pub enum TableAction {
     /// Escape with nothing to drop in the table (no columns selected): the app closes the find
     /// bar, as Escape in the text does.
     Escape,
+    /// The right-click menu of a cell or a row number is open (sent every frame it is).
+    Menu(text_view::Menu),
     /// Delete these columns (sorted) with their values from every row, after asking.
     DeleteColumns {
         cols: Vec<usize>,
@@ -364,6 +377,12 @@ struct Line {
 }
 
 impl Line {
+    /// Where the caret goes in column `col` (the row's end when the row has fewer fields).
+    fn cell_start(&self, col: usize) -> u64 {
+        let f = self.fields.get(col);
+        f.map_or(self.row.end, |f| self.base + f.start as u64)
+    }
+
     fn value(&self, codec: &bigtext::encoding::Codec, d: Dialect, col: usize) -> Option<String> {
         let r = self.fields.get(col)?;
         Some(display(&csv::field_value(codec, d, &self.bytes[r.clone()])))
@@ -677,13 +696,26 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
 
     // Input, against the current layout.
     let resp = ui.interact(body, id, Sense::click_and_drag());
+    let rows_gutter = Rect::from_min_max(pos2(gutter.left(), body.top()), gutter.max);
+    let gutter_resp = ui.interact(rows_gutter, id.with("rows"), Sense::click());
+    // A press on the row numbers takes the keys too, which saves a cell being edited.
     if env.focus
         && (resp.clicked()
             || resp.is_pointer_button_down_on()
+            || gutter_resp.is_pointer_button_down_on()
             || ui.memory(|m| m.focused().is_none()))
     {
         resp.request_focus();
     }
+    let menu_resp = [&resp, &gutter_resp]
+        .into_iter()
+        .find(|r| r.secondary_clicked())
+        .or_else(|| {
+            [&resp, &gutter_resp]
+                .into_iter()
+                .find(|r| super::context_menu::is_open(r, false) && !r.clicked())
+        })
+        .filter(|_| env.focus);
     ui.memory_mut(|m| {
         m.set_focus_lock_filter(
             id,
@@ -700,7 +732,8 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
         if ui.rect_contains_pointer(area) {
             handle_wheel(ui, doc, rh, env);
         }
-        if resp.has_focus() {
+        // The menu has the keys while it is open.
+        if resp.has_focus() && menu_resp.is_none() {
             let escape;
             (delete_key, escape) = handle_keys(ui, doc, dialect, n_rows, data_start, cw);
             if escape {
@@ -725,7 +758,8 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
         }
     }
 
-    // Rows on screen.
+    // Rows on screen, as of this version of the document.
+    let rows_version = doc.version;
     let rows: Vec<Row> = if doc.is_ready() && doc.view.top < len {
         match table_rows(&doc.buf, &rec_idx).layout(doc.view.top, n_rows) {
             Ok(r) => r.into_iter().filter(|r| r.start < len).collect(),
@@ -1029,7 +1063,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
         }
         let editable = doc.editable();
         // The menu acts on the selected columns when it opens on one of them.
-        r.context_menu(|ui| {
+        super::context_menu::show(&r, false, |ui| {
             let cols: Vec<usize> = if selected.contains(&col) {
                 selected.iter().copied().collect()
             } else {
@@ -1162,6 +1196,17 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
         }
     }
 
+    // The row and the column under the pointer.
+    let hit = |pos: egui::Pos2| {
+        let row = ((pos.y - body.top()) / rh).floor().max(0.0) as usize;
+        let col = visible
+            .iter()
+            .copied()
+            .find(|&c| pos.x >= left(c) && pos.x < right(c) && (c < frozen || pos.x >= split))
+            .filter(|_| pos.x >= body.left());
+        (row, col)
+    };
+
     // Clicks in the body: a click puts the caret in the cell, a double click opens it for
     // editing, as Enter does (in the text view when it cannot be edited in place). egui counts
     // a double click as a triple one when another click came less than 0.6 s before it, on any
@@ -1172,18 +1217,9 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
         .filter(|_| resp.clicked() || resp.double_clicked() || resp.triple_clicked())
     {
         let double = resp.double_clicked() || resp.triple_clicked();
-        let i = ((pos.y - body.top()) / rh).floor().max(0.0) as usize;
-        let col = visible
-            .iter()
-            .copied()
-            .find(|&c| pos.x >= left(c) && pos.x < right(c) && (c < frozen || pos.x >= split));
+        let (i, col) = hit(pos);
         if let (Some(l), Some(col)) = (lines.get(i), col) {
-            let off = l
-                .fields
-                .get(col)
-                .map(|r| l.base + r.start as u64)
-                .unwrap_or(l.row.end);
-            doc.set_caret(off, false);
+            doc.set_caret(l.cell_start(col), false);
             doc.view.desired_cell = None;
             if double {
                 if !start_edit(doc, dialect, data_start, None) {
@@ -1193,6 +1229,34 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut TableEnv) {
             } else {
                 doc.view.scroll_to_caret = false;
             }
+        }
+    }
+
+    // A right click puts the caret in the cell too; on a row number, at the row's start.
+    if let Some(r) = menu_resp {
+        if let (true, Some(pos)) = (r.secondary_clicked(), r.interact_pointer_pos()) {
+            let (i, col) = hit(pos);
+            // Saving a cell in this frame moved the rows: the next click has them.
+            let line = lines.get(i).filter(|_| doc.version == rows_version);
+            doc.table_state.menu = line.map(|l| {
+                let place = match col {
+                    Some(c) => MenuPlace::Cell(menu_cell(&codec, dialect, l, c, len)),
+                    None => MenuPlace::Row(whole_row(doc, &rec_idx, &l.row)),
+                };
+                doc.set_caret(col.map_or(l.base, |c| l.cell_start(c)), false);
+                doc.view.desired_cell = None;
+                doc.view.scroll_to_caret = false;
+                (doc.version, place)
+            });
+        }
+        // After a change (an edit, the file read again) the place may be another one.
+        let place = doc.table_state.menu.as_ref();
+        if let Some((_, place)) = place.filter(|(v, _)| *v == doc.version) {
+            env.actions.push(TableAction::Menu(text_view::Menu {
+                resp: r.clone(),
+                doc: doc.id,
+                place: place.clone(),
+            }));
         }
     }
 
@@ -1487,6 +1551,48 @@ fn handle_wheel(ui: &mut Ui, doc: &mut Document, rh: f32, env: &mut TableEnv) {
     }
 }
 
+/// Whether the row holds its whole record: longer ones are shown in pieces of 64 KB.
+fn is_whole(row: &Row, len: u64) -> bool {
+    row.seg.line_start && (row.seg.has_nl || row.seg.is_last(len))
+}
+
+/// Cell `col` of a row, for its menu; `None` when the row is a piece of a longer one that may
+/// hold only a part of the cell (the first piece has all its cells but the last).
+fn menu_cell(
+    codec: &bigtext::encoding::Codec,
+    d: Dialect,
+    l: &Line,
+    col: usize,
+    len: u64,
+) -> Option<MenuCell> {
+    let before_last = l.row.seg.line_start && col + 1 < l.fields.len();
+    if !is_whole(&l.row, len) && !before_last {
+        return None;
+    }
+    let raw = l.fields.get(col).map_or(&[][..], |f| &l.bytes[f.clone()]);
+    let value = csv::field_value(codec, d, raw);
+    let q = d.quote as char;
+    let written = if codec.decode_lossy(raw).starts_with(q) {
+        value.replace(q, &format!("{q}{q}"))
+    } else {
+        value.clone()
+    };
+    Some(MenuCell { value, written })
+}
+
+/// The bytes of the whole row (a record can span lines) with its line break. `None`: a row too
+/// long to be sure of.
+fn whole_row(doc: &Document, idx: &Option<Arc<RecordIndex>>, row: &Row) -> Option<Range<u64>> {
+    if is_whole(row, doc.buf.len()) {
+        return Some(row.seg.start.max(doc.min_caret())..row.seg.next);
+    }
+    // Only when rows are lines is it the line around the piece.
+    match idx {
+        Some(i) if i.covers(row.start) => None,
+        _ => doc.line_range(row.start).map(|(a, b)| a..b),
+    }
+}
+
 /// The arrow keys and paging move the caret from cell to cell; with Ctrl they scroll. Enter
 /// edits the caret's cell, and typing replaces its value. Also undo / redo and the column
 /// selection keys. Returns whether Delete was pressed, and Escape with no columns selected.
@@ -1728,11 +1834,7 @@ fn move_cell(doc: &mut Document, d: Dialect, data_start: u64, mv: CellMove) {
         return;
     };
     let c = col.min(line.fields.len().saturating_sub(1));
-    let off = line
-        .fields
-        .get(c)
-        .map_or(line.row.start, |f| line.base + f.start as u64);
-    doc.set_caret(off, false);
+    doc.set_caret(line.cell_start(c), false);
     doc.view.desired_cell = None;
     doc.table_state.cell_col = Some((doc.view.caret, col));
     doc.table_state.reveal_col = Some(c);

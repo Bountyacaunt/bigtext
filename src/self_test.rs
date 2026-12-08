@@ -51,6 +51,7 @@ pub struct Ctx {
     pub frames: u32,
     t0: Instant,
     pub mark: u64,
+    mark_pos: Option<Pos2>,
     mark_time: Instant,
     log: Vec<String>,
     shot: Option<PathBuf>,
@@ -70,6 +71,7 @@ pub struct Ctx {
 }
 
 type StepFn = Box<dyn FnMut(&mut BigTextApp, &mut Ctx) -> Step>;
+type PartFn = Box<dyn FnMut(&mut BigTextApp, &mut Ctx) -> Result<(), String>>;
 
 pub struct SelfTest {
     steps: Vec<(&'static str, StepFn)>,
@@ -143,6 +145,92 @@ fn pos(app: &mut BigTextApp, row: usize, col: f32) -> Pos2 {
     )
 }
 
+/// The middle of the line number of `row`.
+fn gutter_pos(app: &mut BigTextApp, row: usize) -> Pos2 {
+    let p = pos(app, row, 0.0);
+    Pos2::new(p.x - 20.0, p.y)
+}
+
+/// The middle of a cell of the table view (`col` 0-based; `None`: the row number).
+fn table_pos(app: &mut BigTextApp, row: usize, col: Option<usize>) -> Pos2 {
+    let d = doc(app);
+    let body = d.view.text_rect.unwrap_or(egui::Rect::ZERO);
+    let x = match col {
+        Some(c) => d
+            .table_state
+            .header_cells
+            .iter()
+            .find(|h| h.0 == c)
+            .map_or(0.0, |h| h.1.center().x),
+        None => body.left() - 10.0,
+    };
+    Pos2::new(x, body.top() + (row as f32 + 0.5) * d.view.cell.y)
+}
+
+/// Waits until the records of the table (rows that span lines) are known after a change.
+fn records_step() -> StepFn {
+    Box::new(|app, c| {
+        let d = doc(app);
+        let done = d
+            .records
+            .as_ref()
+            .is_some_and(|r| r.version == d.version && r.data.lock().unwrap().done);
+        if !done {
+            return Step::Wait;
+        }
+        // One more frame, drawn with them.
+        c.mark += 1;
+        if c.mark < 3 {
+            Step::Wait
+        } else {
+            Step::Next
+        }
+    })
+}
+
+/// Clicks an entry of the text's right-click menu, which must be open with it enabled.
+fn menu_click(app: &BigTextApp, c: &mut Ctx, label: &str) -> Result<(), String> {
+    match app.context_entries.iter().find(|e| e.label == label) {
+        Some(e) if e.enabled => {
+            c.click(e.rect.center(), NONE);
+            Ok(())
+        }
+        Some(_) => Err(format!("{label:?} is greyed out")),
+        None => Err(format!("no {label:?} in the menu {:?}", menu_labels(app))),
+    }
+}
+
+fn menu_labels(app: &BigTextApp) -> Vec<&'static str> {
+    app.context_entries.iter().map(|e| e.label).collect()
+}
+
+/// Whether an entry of the open menu can be clicked.
+fn menu_enabled(app: &BigTextApp, label: &str) -> bool {
+    app.context_entries
+        .iter()
+        .any(|e| e.label == label && e.enabled)
+}
+
+/// A step made of parts, run one after another, each once the input of the one before is done.
+fn parts(mut list: Vec<PartFn>) -> StepFn {
+    Box::new(move |app, c| {
+        let i = c.mark as usize;
+        // The input of the last part is done too.
+        let Some(part) = list.get_mut(i) else {
+            return Step::Next;
+        };
+        if let Err(e) = part(app, c) {
+            return Step::Fail(format!("part {}: {e}", i + 1));
+        }
+        c.mark += 1;
+        Step::Wait
+    })
+}
+
+fn ensure(ok: bool, msg: impl Into<String>) -> Result<(), String> {
+    ok.then_some(()).ok_or_else(|| msg.into())
+}
+
 /// The clickable widgets on the panel `bar` in the last frame, left to right.
 fn bar_buttons(ctx: &egui::Context, bar: &str) -> Vec<egui::Rect> {
     let Some(panel) = egui::PanelState::load(ctx, egui::Id::new(bar)) else {
@@ -179,12 +267,18 @@ impl Ctx {
         self.queue.push_back((events, m));
     }
     fn click(&mut self, p: Pos2, m: Modifiers) {
+        self.click_with(PointerButton::Primary, p, m);
+    }
+    fn right_click(&mut self, p: Pos2) {
+        self.click_with(PointerButton::Secondary, p, NONE);
+    }
+    fn click_with(&mut self, button: PointerButton, p: Pos2, m: Modifiers) {
         self.push(
             vec![
                 Event::PointerMoved(p),
                 Event::PointerButton {
                     pos: p,
-                    button: PointerButton::Primary,
+                    button,
                     pressed: true,
                     modifiers: m,
                 },
@@ -194,7 +288,7 @@ impl Ctx {
         self.push(
             vec![Event::PointerButton {
                 pos: p,
-                button: PointerButton::Primary,
+                button,
                 pressed: false,
                 modifiers: m,
             }],
@@ -287,6 +381,7 @@ fn setup_files(dir: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     std::fs::write(dir.join("edit.txt"), ORIGINAL)?;
     std::fs::write(dir.join("ai.log"), LEVELS_LOG)?;
+    std::fs::write(dir.join("term.json"), "{\"a\": \".level\"}\n")?;
     std::fs::write(dir.join("ro.txt"), "read only content\n")?;
     let mut p = std::fs::metadata(dir.join("ro.txt"))?.permissions();
     p.set_readonly(true);
@@ -464,6 +559,8 @@ fn setup_files(dir: &Path) -> std::io::Result<()> {
     )?;
     std::fs::write(dir.join("table.csv"), CSV)?;
     std::fs::write(dir.join("multiline.csv"), MULTILINE_CSV)?;
+    let long = format!("id,note\n1,{}\n2,b\n", "x".repeat(300_000));
+    std::fs::write(dir.join("long-cell.csv"), long)?;
     std::fs::write(dir.join("secrets.log"), SECRETS_LOG)?;
     std::fs::write(
         dir.join("data.json"),
@@ -1546,6 +1643,439 @@ impl SelfTest {
                 }
                 check(text(app) == ORIGINAL, "undo paste failed")
             }),
+        );
+        s(
+            "right click in the text: the caret, the selection, Esc, Copy, Select all",
+            parts(vec![
+                Box::new(|app, c| {
+                    c.copied.clear();
+                    doc(app).set_caret(0, false);
+                    let p = pos(app, 0, 7.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let sel = doc(app).selection();
+                    ensure(sel == (7, 7), format!("the caret is at {sel:?}"))?;
+                    ensure(!app.context_entries.is_empty(), "no menu")?;
+                    for l in ["Cut", "Copy", "Convert the selection"] {
+                        ensure(!menu_enabled(app, l), format!("{l} with nothing selected"))?;
+                    }
+                    for l in ["Paste", "Delete", "Select all", "Filter by this text"] {
+                        ensure(menu_enabled(app, l), format!("{l} is greyed out"))?;
+                    }
+                    c.key(Key::Escape, NONE);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(app.context_entries.is_empty(), "Esc left the menu open")?;
+                    // The find bar moves the text down, so the click waits for the next part.
+                    app.search.open = true;
+                    c.push(vec![], NONE);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    doc(app).select(6, 10);
+                    let p = pos(app, 0, 7.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(
+                        menu_enabled(app, "Convert the selection"),
+                        "Convert is grey",
+                    )?;
+                    c.key(Key::Escape, NONE);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let sel = doc(app).selection();
+                    ensure(sel == (6, 10), format!("Esc left {sel:?} selected"))?;
+                    ensure(app.search.open, "Esc closed the find bar too")?;
+                    app.search.open = false;
+                    c.push(vec![], NONE);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let p = pos(app, 0, 7.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Copy")),
+                Box::new(|app, c| {
+                    ensure(app.context_entries.is_empty(), "a click left the menu open")?;
+                    ensure(c.copied == ["beta"], format!("copied {:?}", c.copied))?;
+                    let p = pos(app, 2, 3.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(
+                        !doc(app).has_selection(),
+                        "a click outside kept the selection",
+                    )?;
+                    menu_click(app, c, "Select all")
+                }),
+                Box::new(|app, _| {
+                    let sel = doc(app).selection();
+                    ensure(
+                        sel == (0, ORIGINAL.len() as u64),
+                        format!("Select all selected {sel:?}"),
+                    )
+                }),
+            ]),
+        );
+        s(
+            "right click: Paste goes into the text at the place clicked",
+            parts(vec![
+                Box::new(|app, c| {
+                    doc(app).set_caret(0, false);
+                    let p = pos(app, 0, 6.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    menu_click(app, c, "Paste")?;
+                    // The clipboard's answer, in the frame after the click.
+                    c.event(Event::Paste("PASTED ".into()), NONE);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let t = text(app);
+                    ensure(t.starts_with("alpha PASTED beta"), format!("pasted: {t:?}"))?;
+                    c.key(Key::Z, CTRL);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(text(app) == ORIGINAL, "undo failed")?;
+                    doc(app).select(6, 10);
+                    let p = pos(app, 0, 7.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+            ]),
+        );
+        s(
+            "screenshot: the text's right-click menu",
+            shot_step("selftest-text-menu.png"),
+        );
+        s(
+            "right click on a line number for a screenshot",
+            parts(vec![
+                Box::new(|_, c| {
+                    c.key(Key::Escape, NONE);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let p = gutter_pos(app, 1);
+                    c.right_click(p);
+                    Ok(())
+                }),
+            ]),
+        );
+        s(
+            "screenshot: the line numbers' right-click menu",
+            shot_step("selftest-line-menu.png"),
+        );
+        s(
+            "Esc closes the menu",
+            parts(vec![
+                Box::new(|_, c| {
+                    c.key(Key::Escape, NONE);
+                    Ok(())
+                }),
+                Box::new(|app, _| ensure(app.context_entries.is_empty(), "still open")),
+            ]),
+        );
+        s(
+            "right click again and again: the menu opens every time, at the new place",
+            parts(vec![
+                Box::new(|app, c| {
+                    doc(app).set_caret(0, false);
+                    let p = pos(app, 3, 1.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Bookmarks")),
+                // Left of the open menu and its submenu, so on the text.
+                Box::new(|app, c| {
+                    let open = menu_labels(app).contains(&"Note on this line…");
+                    ensure(open, "the submenu did not open")?;
+                    c.mark_pos = app.context_entries.first().map(|e| e.rect.min);
+                    let p = pos(app, 1, 0.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let menu = menu_labels(app);
+                    ensure(menu.contains(&"Copy"), "the second right click closed it")?;
+                    let sub = menu.contains(&"Note on this line…");
+                    ensure(!sub, "the submenu is still open")?;
+                    let at = app.context_entries.first().map(|e| e.rect.min);
+                    ensure(at != c.mark_pos, "the menu did not move")?;
+                    let caret = doc(app).view.caret;
+                    ensure(caret == 17, format!("the caret is at {caret}"))?;
+                    // The same place once more: the pointer is on the menu's corner.
+                    let p = pos(app, 1, 0.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(
+                        menu_enabled(app, "Paste"),
+                        "the third right click closed it",
+                    )?;
+                    let p = gutter_pos(app, 2);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(
+                        menu_enabled(app, "Copy lines"),
+                        "no menu on the line number",
+                    )?;
+                    let p = pos(app, 0, 3.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    // The text's menu is wider; its entries stay on one line each.
+                    let h: Vec<f32> = app
+                        .context_entries
+                        .iter()
+                        .map(|e| e.rect.height())
+                        .collect();
+                    let one_line = h.iter().all(|x| (x - h[0]).abs() < 1.0);
+                    ensure(
+                        menu_enabled(app, "Paste") && one_line,
+                        format!("heights {h:?}"),
+                    )?;
+                    // A left click on the text closes it.
+                    let p = pos(app, 0, 60.0);
+                    c.click(p, NONE);
+                    Ok(())
+                }),
+                Box::new(|app, _| {
+                    ensure(app.context_entries.is_empty(), "a left click left it open")
+                }),
+            ]),
+        );
+        s(
+            "right click with a column block and with several cursors",
+            parts(vec![
+                Box::new(|app, c| {
+                    c.copied.clear();
+                    let d = doc(app);
+                    d.set_caret(0, false);
+                    let mut b = crate::view::block::Block::at(0, 0);
+                    b.caret = 35;
+                    b.caret_cell = 4;
+                    d.view.block = Some(b);
+                    let p = pos(app, 1, 2.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Copy")),
+                Box::new(|app, c| {
+                    let want = ["alph\n    \nthir"];
+                    ensure(c.copied == want, format!("copied {:?}", c.copied))?;
+                    let p = pos(app, 1, 2.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Delete")),
+                Box::new(|app, c| {
+                    let t = text(app);
+                    let want = "a beta gamma\nindented line\nd line here\n";
+                    ensure(t.starts_with(want), format!("Delete on a block left {t:?}"))?;
+                    c.key(Key::Z, CTRL);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(text(app) == ORIGINAL, "undo failed")?;
+                    let d = doc(app);
+                    d.view.block = None;
+                    d.select(0, 5);
+                    crate::view::multi::add_cursor(d, 11, 16);
+                    let p = pos(app, 0, 2.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Delete")),
+                Box::new(|app, c| {
+                    let t = text(app);
+                    ensure(t.starts_with(" beta \n"), format!("Delete left {t:?}"))?;
+                    c.key(Key::Z, CTRL);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(text(app) == ORIGINAL, "undo failed")?;
+                    let d = doc(app);
+                    d.select(0, 5);
+                    crate::view::multi::add_cursor(d, 11, 16);
+                    let p = pos(app, 0, 2.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Select all")),
+                Box::new(|app, _| {
+                    let d = doc(app);
+                    let (sel, extra) = (d.selection(), d.view.extra.len());
+                    ensure(
+                        sel == (0, ORIGINAL.len() as u64) && extra == 0,
+                        format!("Select all: {sel:?}, {extra} more cursors"),
+                    )
+                }),
+            ]),
+        );
+        s(
+            "right click on the line numbers: whole lines and bookmarks",
+            parts(vec![
+                Box::new(|app, c| {
+                    c.copied.clear();
+                    doc(app).set_caret(0, false);
+                    let p = gutter_pos(app, 2);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let sel = doc(app).selection();
+                    ensure(sel == (35, 35), format!("the caret is at {sel:?}"))?;
+                    ensure(!menu_enabled(app, "Next bookmark"), "Next bookmark is on")?;
+                    menu_click(app, c, "Copy lines")
+                }),
+                Box::new(|app, c| {
+                    let want = ["third line here\n"];
+                    ensure(c.copied == want, format!("copied {:?}", c.copied))?;
+                    ensure(!doc(app).has_selection(), "copying selected the line")?;
+                    // From inside line 1 to inside line 2; the caret is on line 2.
+                    doc(app).select(6, 25);
+                    let p = gutter_pos(app, 0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let sel = doc(app).selection();
+                    ensure(sel == (6, 25), format!("the selection is now {sel:?}"))?;
+                    menu_click(app, c, "Toggle bookmark")
+                }),
+                Box::new(|app, c| {
+                    let b = doc(app).bookmarks.clone();
+                    ensure(b == [0], format!("bookmarks at {b:?}"))?;
+                    let p = gutter_pos(app, 0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Clear bookmarks")),
+                Box::new(|app, c| {
+                    ensure(doc(app).bookmarks.is_empty(), "the bookmark is still there")?;
+                    let p = gutter_pos(app, 1);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Cut lines")),
+                Box::new(|app, c| {
+                    let cut = c.copied.last().cloned().unwrap_or_default();
+                    let t = text(app);
+                    ensure(
+                        cut == "alpha beta gamma\n    indented line\n"
+                            && t == "third line here\nfoo bar foo baz\nlast line\n",
+                        format!("cut {cut:?}, left {t:?}"),
+                    )?;
+                    c.key(Key::Z, CTRL);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(text(app) == ORIGINAL, "undo failed")?;
+                    // Up to the start of line 5, which is not selected.
+                    doc(app).select(35, 67);
+                    let p = gutter_pos(app, 3);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Delete lines")),
+                Box::new(|app, c| {
+                    let t = text(app);
+                    let want = "alpha beta gamma\n    indented line\nlast line\n";
+                    ensure(t == want, format!("left {t:?}"))?;
+                    c.key(Key::Z, CTRL);
+                    Ok(())
+                }),
+                Box::new(|app, _| ensure(text(app) == ORIGINAL, "undo failed")),
+            ]),
+        );
+        s(
+            "right click: highlight, filter by and filter out the word; a submenu",
+            parts(vec![
+                Box::new(|app, c| {
+                    app.search.query = bigtext::search::Query {
+                        pattern: "x+".into(),
+                        regex: true,
+                        ..Default::default()
+                    };
+                    doc(app).set_caret(0, false);
+                    let p = pos(app, 3, 1.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Filter out this text")),
+                Box::new(|app, c| {
+                    let q = app.search.query.clone();
+                    ensure(
+                        q.pattern == "foo" && !q.regex && app.search.invert && app.search.open,
+                        format!("{q:?}, invert {}", app.search.invert),
+                    )?;
+                    let r = doc(app).filter.as_ref().map(|f| f.spec.invert);
+                    ensure(r == Some(true), format!("the filter's invert is {r:?}"))?;
+                    let p = pos(app, 3, 1.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Filter by this text")),
+                Box::new(|app, c| {
+                    let r = doc(app).filter.as_ref().map(|f| f.spec.invert);
+                    ensure(
+                        r == Some(false) && !app.search.invert,
+                        format!("the filter's invert is {r:?}"),
+                    )?;
+                    doc(app).filter = None;
+                    app.search.open = false;
+                    app.search.query = Default::default();
+                    c.push(vec![], NONE);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let p = pos(app, 3, 1.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Add to / remove from highlights")),
+                Box::new(|app, c| {
+                    let on = app.settings.marks.iter().any(|m| m.query.pattern == "foo");
+                    ensure(on, "not highlighted")?;
+                    let p = pos(app, 3, 1.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Add to / remove from highlights")),
+                Box::new(|app, c| {
+                    let on = app.settings.marks.iter().any(|m| m.query.pattern == "foo");
+                    ensure(!on, "still highlighted")?;
+                    doc(app).select(0, 5);
+                    let p = pos(app, 0, 2.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Convert the selection")),
+                Box::new(|app, c| menu_click(app, c, "UPPERCASE")),
+                Box::new(|app, c| {
+                    let t = text(app);
+                    ensure(t.starts_with("ALPHA beta"), format!("converted to {t:?}"))?;
+                    c.key(Key::Z, CTRL);
+                    Ok(())
+                }),
+                Box::new(|app, _| ensure(text(app) == ORIGINAL, "undo failed")),
+            ]),
         );
         s(
             "Ctrl+Shift+D duplicates line, Ctrl+Shift+K deletes it",
@@ -4628,8 +5158,22 @@ impl SelfTest {
                 if b_top != 1601 && !waited {
                     return Step::Wait;
                 }
+                // The other file's right-click menu only copies; a command would go to A.
+                if c.mark == 1 {
+                    let rect = r.side.as_ref().and_then(|s| s.doc.view.text_rect);
+                    let Some(rect) = rect else {
+                        return Step::Fail("B has not been shown".into());
+                    };
+                    c.right_click(rect.left_top() + egui::vec2(20.0, 20.0));
+                    c.mark = 2;
+                    return Step::Wait;
+                }
+                let menu = menu_labels(app);
                 app.side_by_side = false;
                 app.diff = None;
+                if menu != ["Copy", "Select all"] {
+                    return Step::Fail(format!("B's right-click menu: {menu:?}"));
+                }
                 check(
                     b_top == 1601 && spans == 2,
                     format!("B top line {b_top}, {spans} spans in B"),
@@ -5572,6 +6116,251 @@ impl SelfTest {
                     return Step::Wait;
                 }
                 Step::Next
+            }),
+        );
+        s(
+            "right click in the table: a cell's value, a filter by it",
+            parts(vec![
+                Box::new(|app, c| {
+                    c.copied.clear();
+                    let p = table_pos(app, 2, Some(1));
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let want = [
+                        "Filter by this text",
+                        "Filter out this text",
+                        "Undo",
+                        "Redo",
+                        "Copy",
+                    ];
+                    let menu = menu_labels(app);
+                    ensure(menu == want, format!("the menu is {menu:?}"))?;
+                    menu_click(app, c, "Copy")
+                }),
+                Box::new(|app, c| {
+                    let want = ["a,\"b\"\nc\nd"];
+                    ensure(c.copied == want, format!("copied {:?}", c.copied))?;
+                    app.search.filter_column = Some(0);
+                    let p = table_pos(app, 1, Some(1));
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Filter by this text")),
+                Box::new(|app, c| {
+                    let q = app.search.query.pattern.clone();
+                    let column = doc(app).filter.as_ref().map(|f| f.spec.column.is_some());
+                    ensure(
+                        q == "plain" && column == Some(false),
+                        format!("filter by {q:?}, one column: {column:?}"),
+                    )?;
+                    doc(app).filter = None;
+                    app.search.open = false;
+                    app.search.query = Default::default();
+                    c.push(vec![], NONE);
+                    Ok(())
+                }),
+            ]),
+        );
+        s(
+            "right click again and again in the table: cells and a row number",
+            parts(vec![
+                Box::new(|app, c| {
+                    let p = table_pos(app, 3, Some(2));
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(menu_enabled(app, "Copy"), "no menu on the first cell")?;
+                    let p = table_pos(app, 1, Some(1));
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(
+                        menu_enabled(app, "Copy"),
+                        "the second right click closed it",
+                    )?;
+                    c.copied.clear();
+                    menu_click(app, c, "Copy")
+                }),
+                Box::new(|app, c| {
+                    ensure(c.copied == ["plain"], format!("copied {:?}", c.copied))?;
+                    let p = table_pos(app, 1, Some(1));
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let p = table_pos(app, 0, None);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(menu_enabled(app, "Copy lines"), "no menu on the row number")?;
+                    c.key(Key::Escape, NONE);
+                    Ok(())
+                }),
+            ]),
+        );
+        s(
+            "right click on a row number of the table: the whole record",
+            parts(vec![
+                Box::new(|app, c| {
+                    c.copied.clear();
+                    let p = table_pos(app, 0, None);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(!menu_labels(app).contains(&"Paste"), "Paste in the table")?;
+                    menu_click(app, c, "Copy lines")
+                }),
+                Box::new(|app, c| {
+                    let want = ["1,\"first\nsecond line\",5\n"];
+                    ensure(c.copied == want, format!("copied {:?}", c.copied))?;
+                    let p = table_pos(app, 0, None);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Duplicate line")),
+                Box::new(|app, c| {
+                    let t = text(app);
+                    let row = "1,\"first\nsecond line\",5\n";
+                    let want = format!("id,note,qty\n{row}{row}2,plain,6\n");
+                    ensure(t.starts_with(&want), format!("duplicated: {t:?}"))?;
+                    c.key(Key::Z, CTRL);
+                    Ok(())
+                }),
+            ]),
+        );
+        s("the records after the undo", records_step());
+        s(
+            "right click on a row number while a cell is edited: the edit is saved first",
+            parts(vec![
+                Box::new(|app, c| {
+                    let p = table_pos(app, 1, Some(1));
+                    c.click(p, NONE);
+                    c.key(Key::Enter, NONE);
+                    Ok(())
+                }),
+                Box::new(|_, c| {
+                    c.typed(" longer");
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(doc(app).table_state.editing.is_some(), "no cell editor")?;
+                    let p = table_pos(app, 3, None);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Delete lines")),
+                Box::new(|app, c| {
+                    let t = text(app);
+                    let want = MULTILINE_CSV
+                        .replace("plain", "plain longer")
+                        .replace("4,last,8\n", "");
+                    ensure(t == want, format!("left {t:?}"))?;
+                    c.key(Key::Z, CTRL);
+                    c.key(Key::Z, CTRL);
+                    Ok(())
+                }),
+            ]),
+        );
+        s("the records after the undo of both", records_step());
+        s(
+            "right click on a row number of the table: Delete lines, undo, Esc",
+            parts(vec![
+                Box::new(|app, c| {
+                    ensure(text(app) == MULTILINE_CSV, "undo failed")?;
+                    let p = table_pos(app, 2, None);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| menu_click(app, c, "Delete lines")),
+                Box::new(|app, c| {
+                    let t = text(app);
+                    ensure(t.ends_with("2,plain,6\n4,last,8\n"), format!("left {t:?}"))?;
+                    c.key(Key::Z, CTRL);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    ensure(text(app) == MULTILINE_CSV, "undo failed")?;
+                    app.search.open = true;
+                    c.push(vec![], NONE);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let p = table_pos(app, 1, Some(1));
+                    c.right_click(p);
+                    Ok(())
+                }),
+            ]),
+        );
+        s(
+            "screenshot: a table cell's right-click menu",
+            shot_step("selftest-cell-menu.png"),
+        );
+        s(
+            "Esc closes the table's menu only",
+            parts(vec![
+                Box::new(|app, c| {
+                    ensure(!app.context_entries.is_empty(), "no menu")?;
+                    c.key(Key::Escape, NONE);
+                    Ok(())
+                }),
+                Box::new(|app, _| {
+                    let open = app.search.open;
+                    app.search.open = false;
+                    ensure(app.context_entries.is_empty(), "the menu is still open")?;
+                    ensure(open, "Esc closed the find bar too")
+                }),
+            ]),
+        );
+        s(
+            "right click on a cell too long to show whole: Copy does not copy a part of it",
+            Box::new(|app, c| {
+                if c.first() {
+                    c.copied.clear();
+                    app.open_path(c.file("long-cell.csv"));
+                    return Step::Wait;
+                }
+                if !wait_ready(app) || doc(app).table_state.header_cells.len() < 2 {
+                    return Step::Wait;
+                }
+                c.mark += 1;
+                match c.mark {
+                    1 => {
+                        let p = table_pos(app, 0, Some(1));
+                        c.right_click(p);
+                        Step::Wait
+                    }
+                    2 if menu_enabled(app, "Filter by this text") => {
+                        Step::Fail("a filter by a part of the value".into())
+                    }
+                    2 => match menu_click(app, c, "Copy") {
+                        Ok(()) => Step::Wait,
+                        Err(e) => Step::Fail(e),
+                    },
+                    3 => {
+                        if !c.copied.is_empty() {
+                            return Step::Fail(format!("copied {} bytes", c.copied[0].len()));
+                        }
+                        // The cell before it is there whole.
+                        let p = table_pos(app, 0, Some(0));
+                        c.right_click(p);
+                        Step::Wait
+                    }
+                    4 => match menu_click(app, c, "Copy") {
+                        Ok(()) => Step::Wait,
+                        Err(e) => Step::Fail(e),
+                    },
+                    _ => {
+                        let id = doc(app).id;
+                        app.test_close(id);
+                        check(c.copied == ["1"], format!("copied {:?}", c.copied))
+                    }
+                }
             }),
         );
         s(
@@ -9810,6 +10599,48 @@ r-2
             }),
         );
         s(
+            "right click in a read-only file: nothing that changes the text",
+            parts(vec![
+                Box::new(|app, c| {
+                    doc(app).select(0, 4);
+                    let p = pos(app, 0, 2.0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    for l in [
+                        "Cut",
+                        "Paste",
+                        "Delete",
+                        "Convert the selection",
+                        "Sort lines",
+                    ] {
+                        ensure(!menu_enabled(app, l), format!("{l} is on"))?;
+                    }
+                    ensure(menu_enabled(app, "Copy"), "Copy is greyed out")?;
+                    c.key(Key::Escape, NONE);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    let p = gutter_pos(app, 0);
+                    c.right_click(p);
+                    Ok(())
+                }),
+                Box::new(|app, c| {
+                    for l in ["Cut lines", "Paste", "Delete lines", "Duplicate line"] {
+                        ensure(!menu_enabled(app, l), format!("{l} is on"))?;
+                    }
+                    ensure(menu_enabled(app, "Copy lines"), "Copy lines is greyed out")?;
+                    c.key(Key::Escape, NONE);
+                    Ok(())
+                }),
+                Box::new(|app, _| {
+                    doc(app).set_caret(0, false);
+                    Ok(())
+                }),
+            ]),
+        );
+        s(
             "saving over a read-only file fails cleanly",
             Box::new(|app, c| {
                 if c.first() {
@@ -10608,6 +11439,32 @@ r-2
                         if got != want && c.waited() < Duration::from_secs(3) {
                             return Step::Wait;
                         }
+                        // Commands would go to the left log: the right one's menu only copies.
+                        if c.mark == 3 {
+                            let Some(r) = app.docs[ib].view.text_rect else {
+                                return Step::Fail("b has not been shown".into());
+                            };
+                            c.right_click(r.left_top() + egui::vec2(20.0, 20.0));
+                            c.mark = 4;
+                            return Step::Wait;
+                        }
+                        let menu = menu_labels(app);
+                        if c.mark == 4 {
+                            if menu != ["Copy", "Select all"] {
+                                return Step::Fail(format!("b's right-click menu: {menu:?}"));
+                            }
+                            app.docs[ia].select(0, 4);
+                            app.docs[ia].view.scroll_to_caret = false;
+                            c.key(Key::Escape, NONE);
+                            c.mark = 5;
+                            return Step::Wait;
+                        }
+                        if !menu.is_empty() || app.docs[ia].selection() != (0, 4) {
+                            return Step::Fail(format!(
+                                "after Esc, the menu or a's selection: {menu:?}, {:?}",
+                                app.docs[ia].selection()
+                            ));
+                        }
                         app.unlink();
                         let (a_id, b_id) = (app.docs[ia].id, app.docs[ib].id);
                         app.test_close(a_id);
@@ -10617,6 +11474,48 @@ r-2
                             got == want,
                             format!("by time with skew: b's top {got} instead of {want}"),
                         )
+                    }
+                }
+            }),
+        );
+        s(
+            "right click: a filter that waits for the time range stays a text filter",
+            Box::new(|app, c| {
+                if c.first() {
+                    app.open_path(c.file("term.json"));
+                    return Step::Wait;
+                }
+                if !wait_ready(app) {
+                    return Step::Wait;
+                }
+                match c.mark {
+                    0 => {
+                        app.apply_range("10:00:00".into(), "11:00:00".into());
+                        // `.level`, which typed in the find bar would be a field query.
+                        doc(app).select(7, 13);
+                        let p = pos(app, 0, 9.0);
+                        c.right_click(p);
+                        c.mark = 1;
+                        Step::Wait
+                    }
+                    1 => {
+                        c.mark = 2;
+                        match menu_click(app, c, "Filter by this text") {
+                            Ok(()) => Step::Wait,
+                            Err(e) => Step::Fail(e),
+                        }
+                    }
+                    _ => {
+                        let Some(f) = &doc(app).filter else {
+                            return Step::Wait;
+                        };
+                        let fields = f.json.is_some();
+                        let id = doc(app).id;
+                        app.apply_range(String::new(), String::new());
+                        app.search.open = false;
+                        app.search.query = Default::default();
+                        app.test_close(id);
+                        check(!fields, "it became a field query")
                     }
                 }
             }),
@@ -12091,6 +12990,7 @@ r-2
                 frames: 0,
                 t0: Instant::now(),
                 mark: 0,
+                mark_pos: None,
                 mark_time: Instant::now(),
                 log: Vec::new(),
                 shot: shot_dir,

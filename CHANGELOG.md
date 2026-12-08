@@ -3,6 +3,22 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Added
+
+- **Right-click menus in the text**: cut, copy, paste, delete and select all; highlight, filter by
+  or filter out the selection or the word at the caret; submenus for converting the selection,
+  encoding and decoding, bookmarks, folding and sorting. On the line numbers the menu works on
+  whole lines (cut, copy, delete, duplicate) and bookmarks.
+- **Right-click menus in the table**: a cell's value to copy or filter by, and on a row number the
+  same line commands on the whole record, also one that spans lines.
+
+### Fixed
+
+- A right click with the menu already open, on a table header or in the hex view, opens it again at
+  the pointer instead of only closing it.
+
 ## 0.22.0 — 2026-12-08
 
 ### Added

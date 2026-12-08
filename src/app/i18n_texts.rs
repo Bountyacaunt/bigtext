@@ -1856,4 +1856,12 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Sel: {bytes} bytes", "Выделено: байт {bytes}", "Belgilangan: {bytes} bayt"],
     // AI settings: the group of connection fields.
     ["Connection", "Подключение", "Ulanish"],
+    ["Add to / remove from highlights", "Добавить в подсветку / убрать", "Ajratishga qo'shish / olib tashlash"],
+    ["Filter by this text", "Фильтровать по этому тексту", "Shu matn bo'yicha filtrlash"],
+    ["Filter out this text", "Отфильтровать этот текст", "Shu matnli satrlarni yashirish"],
+    ["Convert the selection", "Преобразовать выделенное", "Belgilanganni o'zgartirish"],
+    ["Encode / decode", "Кодировать / декодировать", "Kodlash / dekodlash"],
+    ["Sort lines", "Сортировка строк", "Satrlarni saralash"],
+    ["Cut lines", "Вырезать строки", "Satrlarni kesish"],
+    ["The line is too long for this command; select the text instead", "Строка слишком длинная для этой команды; выделите текст", "Satr bu buyruq uchun juda uzun; matnni belgilang"],
 ];

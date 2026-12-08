@@ -151,6 +151,14 @@ impl BigTextApp {
             self.start_field_filter(&pattern);
             return;
         }
+        self.start_text_filter();
+    }
+
+    /// Filters by the search query as a pattern, even one that looks like a field query.
+    pub(crate) fn start_text_filter(&mut self) {
+        let Some(d) = self.docs.get(self.active).filter(|d| d.is_ready()) else {
+            return;
+        };
         let m = match self.search.matcher(d.buf.codec) {
             Ok(m) => m,
             Err(e) => {
@@ -163,7 +171,7 @@ impl BigTextApp {
             .filter_column
             .and_then(|c| Some((d.table_state.dialect?, c)))
             .filter(|_| d.table);
-        let range = match self.time_window(After::Filter) {
+        let range = match self.time_window(After::TextFilter) {
             Window::Wait => return,
             Window::Bytes(a, b) => Some((a, b)),
             Window::All => None,

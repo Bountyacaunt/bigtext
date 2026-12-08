@@ -1096,6 +1096,8 @@ pub(super) fn show_side_by_side(
             highlight: &hl,
             actions: &mut *env.actions,
             focus: env.focus,
+            keys: env.keys,
+            menu: env.menu,
             lang: env.lang,
             pane: 0,
             show_ws: env.show_ws,
@@ -1133,6 +1135,8 @@ pub(super) fn show_side_by_side(
             highlight: &hl,
             actions: &mut actions,
             focus: env.focus,
+            keys: env.keys,
+            menu: env.menu,
             lang,
             pane: 1,
             show_ws: env.show_ws,
@@ -1148,6 +1152,8 @@ pub(super) fn show_side_by_side(
         ui.scope_builder(egui::UiBuilder::new().max_rect(right), |ui| {
             text_view::show(ui, &mut side.doc, &mut e)
         });
+        let menu = |a: &text_view::ViewAction| matches!(a, text_view::ViewAction::Menu(_));
+        env.actions.extend(actions.into_iter().filter(menu));
     }
     if !outdated && a.is_ready() && side.doc.is_ready() {
         sync_tops(a, side, hunks, lead_b);

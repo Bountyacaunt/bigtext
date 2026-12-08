@@ -251,6 +251,7 @@ mod tests {
         "app" / "theme.rs",
         "app" / "toolbar.rs",
         "app" / "time_link.rs",
+        "app" / "text_menu.rs",
         "app" / "text_tools.rs",
         "app" / "time_range.rs",
         "app" / "timeline.rs",
@@ -279,6 +280,15 @@ mod tests {
 
     /// Texts translated through a variable rather than a literal at the call.
     const DYNAMIC: &[&str] = &[
+        // The right-click menus of the text.
+        "Add to / remove from highlights",
+        "Filter by this text",
+        "Filter out this text",
+        "Convert the selection",
+        "Encode / decode",
+        "Sort lines",
+        "Cut lines",
+        "Delete lines",
         "MySQL / MariaDB dump",
         "PostgreSQL dump",
         "SQLite dump",

@@ -1680,4 +1680,12 @@ pub static ZH: &[(&str, &str)] = &[
     ("Sel: {bytes} bytes", "选中：{bytes} 字节"),
     // AI settings: the group of connection fields.
     ("Connection", "连接"),
+    ("Add to / remove from highlights", "添加到高亮 / 移除"),
+    ("Filter by this text", "按此文本筛选"),
+    ("Filter out this text", "排除此文本"),
+    ("Convert the selection", "转换所选内容"),
+    ("Encode / decode", "编码 / 解码"),
+    ("Sort lines", "排序行"),
+    ("Cut lines", "剪切行"),
+    ("The line is too long for this command; select the text instead", "该行过长，无法使用此命令；请改为选择文本"),
 ];
