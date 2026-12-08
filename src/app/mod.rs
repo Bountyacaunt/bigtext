@@ -82,6 +82,7 @@ pub mod symbols;
 pub mod table_compare;
 pub mod tabs;
 pub mod tasks;
+pub mod text_menu;
 pub mod text_tools;
 pub mod theme;
 pub mod time_link;
@@ -523,6 +524,8 @@ pub struct BigTextApp {
     pub properties: Option<properties::PropertiesUi>,
     pub recovery: recovery::RecoveryState,
     pub text_result: Option<text_tools::TextResult>,
+    /// The entries of the text's right-click menu, while it is open.
+    pub context_entries: Vec<text_menu::Entry>,
     pub column_editor: Option<column_editor::ColumnEditor>,
     /// Listening for other launches (dropped on exit, removing the lock).
     instance: Option<crate::instance::Server>,
@@ -984,6 +987,7 @@ impl BigTextApp {
             properties: None,
             recovery: recovery::RecoveryState::new(),
             text_result: None,
+            context_entries: Vec::new(),
             column_editor: None,
             instance: None,
             to_front: Arc::new(AtomicBool::new(false)),
@@ -1857,8 +1861,45 @@ impl BigTextApp {
         self.persist_state();
     }
 
+    fn on_view_action(&mut self, a: text_view::ViewAction) {
+        match a {
+            // Esc that the text had no use for closes the find bar, then leaves zen mode.
+            text_view::ViewAction::Escape => {
+                if self.search.open {
+                    self.search.open = false;
+                } else if self.settings.zen {
+                    self.settings.zen = false;
+                }
+            }
+            text_view::ViewAction::CopyLarge { cut, len } => {
+                if let Some(id) = self.docs.get(self.active).map(|d| d.id) {
+                    self.copy_large(id, cut, len);
+                }
+            }
+            text_view::ViewAction::Menu(m) => self.text_context_menu(m),
+        }
+    }
+
+    /// Copies (or cuts) the selection of document `id`, `len` bytes, on a worker; asks first when
+    /// it is very large.
+    fn copy_large(&mut self, id: u64, cut: bool, len: u64) {
+        if len > 100 * 1024 * 1024 {
+            self.confirm = Some(Confirm {
+                title: i18n::tr("Large copy").into(),
+                message: i18n::trf(
+                    "Copy {size} to the clipboard? This needs that much memory.",
+                    &[("size", &human_bytes(len))],
+                ),
+                action: ConfirmAction::CopyLarge { doc: id, cut },
+                checkbox: None,
+            });
+        } else {
+            self.start_copy_job(id, cut);
+        }
+    }
+
     fn start_copy_job(&mut self, id: u64, cut: bool) {
-        let Some(d) = self.docs.iter().find(|d| d.id == id) else {
+        let Some(d) = self.menu_doc(id) else {
             return;
         };
         let (s, e) = d.selection();
@@ -2981,6 +3022,7 @@ impl eframe::App for BigTextApp {
             self.settings.wrap_column.map(usize::from),
             self.settings.ruler.map(usize::from),
         );
+        let menu_shown = !self.context_entries.is_empty();
         let mut hex_notice = None;
         egui::CentralPanel::no_frame().show(ui, |ui| {
             // Two linked logs side by side; the right one follows and takes no keys.
@@ -3006,6 +3048,8 @@ impl eframe::App for BigTextApp {
                         highlight: &hl,
                         actions: &mut actions,
                         focus,
+                        keys: !menu_shown,
+                        menu: !modal_open,
                         lang,
                         pane: 0,
                         show_ws,
@@ -3052,6 +3096,8 @@ impl eframe::App for BigTextApp {
                                 highlight: &hl,
                                 actions: &mut actions,
                                 focus: !modal_open,
+                                keys: true,
+                                menu: !modal_open,
                                 lang,
                                 pane: 0,
                                 show_ws,
@@ -3069,6 +3115,8 @@ impl eframe::App for BigTextApp {
                                 highlight: &hl,
                                 actions: &mut actions,
                                 focus: !modal_open,
+                                keys: true,
+                                menu: !modal_open,
                                 lang,
                                 pane: 0,
                                 show_ws,
@@ -3103,6 +3151,8 @@ impl eframe::App for BigTextApp {
                                     highlight: &hl,
                                     actions: &mut actions,
                                     focus: !modal_open,
+                                    keys: true,
+                                    menu: !modal_open,
                                     lang,
                                     pane: 0,
                                     show_ws,
@@ -3121,6 +3171,8 @@ impl eframe::App for BigTextApp {
                                     highlight: &hl,
                                     actions: &mut actions,
                                     focus: !modal_open,
+                                    keys: true,
+                                    menu: !modal_open,
                                     lang,
                                     pane: 1,
                                     show_ws,
@@ -3142,6 +3194,7 @@ impl eframe::App for BigTextApp {
         if let Some(n) = hex_notice {
             self.notify(n, None);
         }
+        self.context_entries.clear();
         for a in table_actions {
             self.on_table_action(a);
         }
@@ -3154,33 +3207,7 @@ impl eframe::App for BigTextApp {
             self.persist_state();
         }
         for a in actions {
-            match a {
-                // Esc that the text had no use for closes the find bar, then leaves zen mode.
-                text_view::ViewAction::Escape => {
-                    if self.search.open {
-                        self.search.open = false;
-                    } else if self.settings.zen {
-                        self.settings.zen = false;
-                    }
-                }
-                text_view::ViewAction::CopyLarge { cut, len } => {
-                    if let Some(id) = self.docs.get(self.active).map(|d| d.id) {
-                        if len > 100 * 1024 * 1024 {
-                            self.confirm = Some(Confirm {
-                                title: i18n::tr("Large copy").into(),
-                                message: i18n::trf(
-                                    "Copy {size} to the clipboard? This needs that much memory.",
-                                    &[("size", &human_bytes(len))],
-                                ),
-                                action: ConfirmAction::CopyLarge { doc: id, cut },
-                                checkbox: None,
-                            });
-                        } else {
-                            self.start_copy_job(id, cut);
-                        }
-                    }
-                }
-            }
+            self.on_view_action(a);
         }
 
         self.dialogs(&ctx);

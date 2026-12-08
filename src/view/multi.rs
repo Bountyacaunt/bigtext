@@ -2,7 +2,7 @@
 //! Typing, pasting, Backspace, Delete, Enter and Tab change the text at every cursor as one
 //! undoable edit; Left/Right/Home/End move them all; Esc goes back to one cursor.
 
-use egui::{Event, Key, Ui};
+use egui::{Context, Event, Key};
 
 use bigtext::text::rows;
 
@@ -169,7 +169,7 @@ fn selected_text(doc: &Document) -> String {
 }
 
 /// Handles an input event when there are several cursors; returns true if it was used.
-pub fn handle_event(ui: &Ui, doc: &mut Document, ev: &Event, wrap: Option<usize>) -> bool {
+pub fn handle_event(ctx: &Context, doc: &mut Document, ev: &Event, wrap: Option<usize>) -> bool {
     if doc.view.extra.is_empty() {
         return false;
     }
@@ -191,7 +191,7 @@ pub fn handle_event(ui: &Ui, doc: &mut Document, ev: &Event, wrap: Option<usize>
             edit_all(doc, e);
         }
         Event::Copy | Event::Cut => {
-            ui.ctx().copy_text(selected_text(doc));
+            ctx.copy_text(selected_text(doc));
             // Selections over 1 MB are left out of the clipboard, so a cut deletes nothing.
             let all_copied = selections(doc).iter().all(|(s, e, _)| e - s <= 1 << 20);
             if matches!(ev, Event::Cut) && all_copied {

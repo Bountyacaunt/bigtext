@@ -474,6 +474,20 @@ pub fn offset_at_cell(buf: &TextBuf, row: &Row, col: u32) -> Result<u64, Pending
     Ok(result)
 }
 
+/// Start of the character that covers cell `col` of `row` (the row's end: past its content).
+pub fn char_at_cell(buf: &TextBuf, row: &Row, col: u32) -> Result<u64, Pending> {
+    let bytes = read(buf, row.start..row.end)?;
+    let mut result = row.end;
+    for_each_cell(&buf.codec, &bytes, row.start, |c| {
+        if col < c.cell + c.width {
+            result = c.off;
+            return false;
+        }
+        true
+    });
+    Ok(result)
+}
+
 /// Cell column of offset `off` within `row`.
 pub fn cell_of_offset(buf: &TextBuf, row: &Row, off: u64) -> Result<u32, Pending> {
     let end = off.clamp(row.start, row.end);
@@ -620,6 +634,11 @@ mod tests {
         assert_eq!(cell_of_offset(&t, &n, 19).unwrap(), 5);
         assert_eq!(offset_at_cell(&t, &n, 4).unwrap(), 18);
         assert_eq!(offset_at_cell(&t, &n, 99).unwrap(), 19);
+        // The last cell of a tab is nearer to the next character, but still the tab's.
+        assert_eq!(offset_at_cell(&t, &n, 3).unwrap(), 18);
+        assert_eq!(char_at_cell(&t, &n, 3).unwrap(), 17);
+        assert_eq!(char_at_cell(&t, &n, 4).unwrap(), 18);
+        assert_eq!(char_at_cell(&t, &n, 99).unwrap(), 19);
     }
 
     #[test]

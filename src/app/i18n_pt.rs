@@ -1683,4 +1683,12 @@ pub static PT: &[(&str, &str)] = &[
     ("Sel: {bytes} bytes", "Sel: {bytes} bytes"),
     // AI settings: the group of connection fields.
     ("Connection", "Conexão"),
+    ("Add to / remove from highlights", "Adicionar aos destaques / remover"),
+    ("Filter by this text", "Filtrar por este texto"),
+    ("Filter out this text", "Excluir este texto"),
+    ("Convert the selection", "Converter a seleção"),
+    ("Encode / decode", "Codificar / decodificar"),
+    ("Sort lines", "Ordenar linhas"),
+    ("Cut lines", "Recortar linhas"),
+    ("The line is too long for this command; select the text instead", "A linha é longa demais para este comando; selecione o texto"),
 ];

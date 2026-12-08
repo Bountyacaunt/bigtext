@@ -422,6 +422,11 @@ keyboard shortcuts.
   the language's line comment (`//`, `#`, `--`) at their common indentation, or lose it when
   they all have it; blank lines are left alone. XML and HTML get `<!-- … -->` around the lines.
   One undo step; the caret moves with the text.
+- **Right-click menus**: in the text, the clipboard commands, highlighting and filtering by the
+  selection or the word at the caret, and submenus for the text tools, bookmarks and folding; on
+  the line numbers, whole lines (cut, copy, delete, duplicate) and bookmarks. A click outside the
+  selection moves the caret there. In the table, a cell's value to copy or filter by, and on a
+  row number the whole record.
 - **Multiple cursors**: Ctrl+D adds the next occurrence of the selection, Alt+click adds a
   cursor; typing, paste, Backspace, Delete, Enter and Tab change the text at all of them.
 - **Matching brackets and tags** highlighted next to the caret; Ctrl+] jumps to the partner.

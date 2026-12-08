@@ -1683,4 +1683,12 @@ pub static TR: &[(&str, &str)] = &[
     ("Sel: {bytes} bytes", "Seçim: {bytes} bayt"),
     // AI settings: the group of connection fields.
     ("Connection", "Bağlantı"),
+    ("Add to / remove from highlights", "Vurgulara ekle / kaldır"),
+    ("Filter by this text", "Bu metne göre filtrele"),
+    ("Filter out this text", "Bu metni filtreyle gizle"),
+    ("Convert the selection", "Seçimi dönüştür"),
+    ("Encode / decode", "Kodla / kodunu çöz"),
+    ("Sort lines", "Satırları sırala"),
+    ("Cut lines", "Satırları kes"),
+    ("The line is too long for this command; select the text instead", "Satır bu komut için çok uzun; bunun yerine metni seçin"),
 ];

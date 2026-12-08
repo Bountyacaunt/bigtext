@@ -171,6 +171,7 @@ impl BigTextApp {
                     self.settings.zen = false;
                 }
             }
+            TableAction::Menu(m) => self.text_context_menu(m),
             TableAction::DeleteColumns { cols, names } => self.ask_delete_columns(cols, names),
             TableAction::Sort { col, desc } => {
                 let header = self

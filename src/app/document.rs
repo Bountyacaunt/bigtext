@@ -78,6 +78,8 @@ pub struct ViewState {
     pub caret: u64,
     pub anchor: u64,
     pub desired_cell: Option<u32>,
+    /// The right-click menu is on the line numbers: the start of the line clicked.
+    pub menu_line: Option<u64>,
     pub wrap: bool,
     pub rows_on_screen: usize,
     pub text_cols: usize,
@@ -139,6 +141,7 @@ impl Default for ViewState {
             caret: 0,
             anchor: 0,
             desired_cell: None,
+            menu_line: None,
             wrap: false,
             rows_on_screen: 40,
             text_cols: 120,
@@ -993,7 +996,12 @@ impl Document {
 
     /// Toggles a bookmark on the line containing the caret.
     pub fn toggle_bookmark(&mut self) {
-        let Some((ls, _, _)) = self.line_bounds(self.view.caret, LINE_CMD_LIMIT) else {
+        self.toggle_bookmark_at(self.view.caret);
+    }
+
+    /// Adds or removes the bookmark of the line holding `off`.
+    pub fn toggle_bookmark_at(&mut self, off: u64) {
+        let Some((ls, _, _)) = self.line_bounds(off, LINE_CMD_LIMIT) else {
             return;
         };
         match self.bookmarks.binary_search(&ls) {
@@ -1289,7 +1297,49 @@ impl Document {
             ));
             return;
         };
-        let start = if next == self.buf.len() && ls > 0 && !self.ends_with_nl() {
+        self.delete_lines(ls..next);
+    }
+
+    /// The whole lines the selection (or the column block) touches, or the caret's line. `None`:
+    /// the first or the last of them is too long for line commands.
+    pub fn selected_lines(&self) -> Option<std::ops::Range<u64>> {
+        let (s, e) = match self.view.block {
+            Some(b) => b.span(),
+            None => self.selection(),
+        };
+        let first = self.line_range(s)?;
+        let last = self.line_range(e)?;
+        // A selection up to the start of a line does not touch that line.
+        let end = if self.view.block.is_none() && s < e && last.0 == e {
+            e
+        } else {
+            last.1
+        };
+        Some(first.0..end)
+    }
+
+    /// Puts a copy of whole lines after them, the caret at its start.
+    pub fn duplicate_lines(&mut self, lines: std::ops::Range<u64>) {
+        let Some(mut bytes) = self.buf.read(lines.clone()).map(|b| b.into_owned()) else {
+            return;
+        };
+        let mut start = lines.end;
+        if lines.end == self.buf.len() && !self.ends_with_nl() {
+            let br = self.buf.codec.line_break(self.line_ending);
+            start += br.len() as u64;
+            bytes.splice(0..0, br);
+        }
+        self.edit(lines.end..lines.end, &bytes, EditKind::Other);
+        self.set_caret(start, false);
+    }
+
+    /// Deletes whole lines, `lines` from the start of the first to the start of the next.
+    pub fn delete_lines(&mut self, lines: std::ops::Range<u64>) {
+        if !self.editable() {
+            return;
+        }
+        let (ls, next) = (lines.start, lines.end);
+        let start = if next == self.buf.len() && ls > self.min_caret() && !self.ends_with_nl() {
             // Last line: also remove the preceding line break.
             self.crlf_before(ls)
                 .map(|n| ls - n)

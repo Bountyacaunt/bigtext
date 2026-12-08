@@ -198,6 +198,24 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 impl Cmd {
+    /// The bookmark and folding commands, as the menus list them.
+    pub const BOOKMARKS: [Cmd; 7] = [
+        Cmd::ToggleBookmark,
+        Cmd::NoteOnLine,
+        Cmd::NextBookmark,
+        Cmd::PrevBookmark,
+        Cmd::Bookmarks,
+        Cmd::ExportBookmarks,
+        Cmd::ClearBookmarks,
+    ];
+    pub const FOLDING: [Cmd; 5] = [
+        Cmd::Fold,
+        Cmd::Unfold,
+        Cmd::FoldAll1,
+        Cmd::FoldAll2,
+        Cmd::UnfoldAll,
+    ];
+
     pub const ALL: [Cmd; 143] = [
         Cmd::New,
         Cmd::Open,
@@ -1596,7 +1614,7 @@ impl BigTextApp {
                 run = run.or(self.item(ui, Cmd::ColumnEditor));
                 run = run.or(self.item(ui, Cmd::PasteHistory));
                 ui.separator();
-                for c in [Cmd::ToggleBookmark, Cmd::NoteOnLine, Cmd::NextBookmark, Cmd::PrevBookmark, Cmd::Bookmarks, Cmd::ExportBookmarks, Cmd::ClearBookmarks] {
+                for c in Cmd::BOOKMARKS {
                     run = run.or(self.item(ui, c));
                 }
                 ui.separator();
@@ -1621,7 +1639,7 @@ impl BigTextApp {
                 }
                 self.link_menu(ui);
                 ui.menu_button(tr("Folding"), |ui| {
-                    for c in [Cmd::Fold, Cmd::Unfold, Cmd::FoldAll1, Cmd::FoldAll2, Cmd::UnfoldAll] {
+                    for c in Cmd::FOLDING {
                         run = run.or(self.item(ui, c));
                     }
                 });

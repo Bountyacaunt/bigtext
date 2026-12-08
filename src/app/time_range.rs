@@ -12,6 +12,8 @@ use super::{BigTextApp, Msg};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum After {
     Filter,
+    /// A filter by the pattern, even one that looks like a field query.
+    TextFilter,
     FindAll,
     Levels(Levels),
     Refilter,
@@ -127,6 +129,7 @@ impl BigTextApp {
         }
         match after {
             After::Filter => self.start_filter(),
+            After::TextFilter => self.start_text_filter(),
             After::FindAll => self.find_all(),
             After::Levels(lv) => self.filter_levels(lv),
             After::Refilter => self.rerun_filter(),

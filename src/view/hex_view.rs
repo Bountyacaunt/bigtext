@@ -184,7 +184,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, font_size: f32, take_focus: bool) -
         }
     }
     let mut copy_offset = false;
-    resp.context_menu(|ui| {
+    super::context_menu::show(&resp, false, |ui| {
         if ui.button(tr("Copy as hex")).clicked() {
             copy = true;
             ui.close();
