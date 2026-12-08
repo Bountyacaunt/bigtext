@@ -3,7 +3,7 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
-## Unreleased
+## 0.23.0 — 2026-12-09
 
 ### Added
 
@@ -45,12 +45,12 @@ All notable changes to BigText. Each release on
   default.
 - **Right-to-left text in reading order**: lines with Arabic or Hebrew are laid out by the
   Unicode Bidirectional Algorithm, each line on its own with its first letter's direction:
-  right-to-left words read right to left with Arabic letters joined, and numbers and Latin
-  words keep their order inside them. The caret, clicks and the selection follow the letters
-  as they show, table cells are laid out the same way (aligned right when they start in Arabic
-  or Hebrew), and rows without right-to-left letters cost nothing more. Explicit direction
-  controls are not applied, so they cannot rearrange code ("Trojan Source"). **View → Right-to-left text in reading order**
-  turns it off; kept across sessions.
+  right-to-left words read right to left with Arabic letters joined, and numbers and Latin words
+  keep their order inside them. The caret, clicks and the selection follow the letters as they
+  show, table cells are laid out the same way (aligned right when they start in Arabic or
+  Hebrew), and rows without right-to-left letters cost nothing more. Explicit direction controls
+  are not applied, so they cannot rearrange code ("Trojan Source"). **View → Right-to-left text
+  in reading order** turns it off; kept across sessions.
 
 ### Added (contributed by Bountyacaunt)
 
