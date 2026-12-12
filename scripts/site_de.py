@@ -83,7 +83,7 @@ T = {
          "Export nach JSON, Markdown oder Excel."),
         ("Vergleichen, wie Sie wollen", "Nebeneinander oder als Unified Diff, nächster und vorheriger Unterschied, "
          "Leerraum, Groß-/Kleinschreibung oder Zeitstempel ignorieren, Zeilen, die nur in einer Datei vorkommen, CSV "
-         "nach Schlüssel verglichen und Patches angewendet. Datei → Zwei Texte vergleichen… vergleicht auch zwei eingefügte Texte, ohne sie vorher als Dateien zu speichern."),
+         "nach Schlüssel verglichen und Patches angewendet. Datei → Zwei Texte vergleichen… vergleicht auch zwei eingefügte Texte, ohne sie vorher als Dateien zu speichern. Datei → Binärdateien vergleichen… vergleicht zwei Dateien Byte für Byte, nebeneinander in der Hex-Ansicht, und markiert die abweichenden Bytes."),
         ("Archive und große Änderungen", "Dateien in zip- und tar-Archiven, .xz- und .bz2-Dateien, die schon beim "
          "Entpacken angezeigt werden, direktes Speichern als .gz oder .zst, mehrere Cursor, ein Spalteneditor und "
          "Sortieren, Entdoppeln oder ein beliebiger Befehl für eine Datei jeder Größe."),

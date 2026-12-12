@@ -81,7 +81,7 @@ T = {
          "calculadas, gráficos de columnas, columnas fijas y ocultas, comprobación de filas y exportación a JSON, "
          "Markdown o Excel."),
         ("Compara a tu manera", "Lado a lado o como diff unificado, diferencia siguiente y anterior, ignorar espacios, "
-         "mayúsculas o marcas de tiempo, líneas que están en un solo archivo, CSV comparado por clave y parches aplicados. Archivo → Comparar dos textos… compara también dos textos pegados, sin guardarlos antes en archivos."),
+         "mayúsculas o marcas de tiempo, líneas que están en un solo archivo, CSV comparado por clave y parches aplicados. Archivo → Comparar dos textos… compara también dos textos pegados, sin guardarlos antes en archivos. Archivo → Comparar archivos binarios… compara dos archivos byte a byte, lado a lado en la vista hexadecimal, con los bytes distintos marcados."),
         ("Archivos comprimidos y grandes ediciones", "Archivos dentro de zip y tar, archivos .xz y .bz2 mostrados "
          "mientras se descomprimen, guardado directo a .gz o .zst, varios cursores, un editor de columnas y ordenar, "
          "quitar duplicados o ejecutar cualquier comando sobre un archivo de cualquier tamaño."),

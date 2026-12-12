@@ -77,7 +77,7 @@ T = {
          "Excel'e dışa aktarma."),
         ("İstediğiniz gibi karşılaştırın", "Yan yana ya da birleşik diff olarak, sonraki ve önceki fark; boşlukları, "
          "büyük/küçük harfi veya zaman damgalarını yok sayma; yalnızca bir dosyada olan satırlar, anahtara göre CSV "
-         "karşılaştırma ve yamaların uygulanması. Dosya → İki metni karşılaştır… yapıştırılan iki metni de önce dosyaya kaydetmeden karşılaştırır."),
+         "karşılaştırma ve yamaların uygulanması. Dosya → İki metni karşılaştır… yapıştırılan iki metni de önce dosyaya kaydetmeden karşılaştırır. Dosya → İkili dosyaları karşılaştır… iki dosyayı bayt bayt, hex görünümünde yan yana karşılaştırır ve farklı baytları işaretler."),
         ("Arşivler ve büyük düzenlemeler", "zip ve tar arşivlerindeki dosyalar, açılırken gösterilen .xz ve .bz2 dosyaları, "
          "doğrudan .gz veya .zst olarak kaydetme, çoklu imleç, bir sütun düzenleyici ve her boyutta dosyada sıralama, "
          "tekrar kaldırma veya herhangi bir komutu çalıştırma."),
