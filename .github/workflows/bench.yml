@@ -53,7 +53,14 @@ jobs:
           gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "${{ matrix.asset }}" -D dl
           cd dl
           case "${{ matrix.asset }}" in
-            *.zip) unzip -q "${{ matrix.asset }}" ;;
+            # The Windows runner's Git Bash has had no unzip since December 2026; Windows' own
+            # tar reads zip archives.
+            *.zip)
+              if command -v unzip > /dev/null; then
+                unzip -q "${{ matrix.asset }}"
+              else
+                "$SYSTEMROOT/System32/tar.exe" -xf "${{ matrix.asset }}"
+              fi ;;
             *) tar -xzf "${{ matrix.asset }}" ;;
           esac
           echo "BIN=$PWD/bigtext-${{ matrix.name }}" >> "$GITHUB_ENV"
