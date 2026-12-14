@@ -1668,6 +1668,29 @@ impl SelfTest {
             }),
         );
         s(
+            // Sogou and WeChat on macOS insert Chinese punctuation with no composition before
+            // it: the window library now passes it on as a bare commit (#37).
+            "input method: punctuation committed without composing",
+            Box::new(|app, c| {
+                if c.first() {
+                    c.key(Key::Home, CTRL);
+                    c.event(Event::Ime(egui::ImeEvent::Commit("。".into())), NONE);
+                    return Step::Wait;
+                }
+                if c.frames == 2 {
+                    let t = text(app);
+                    let caret = doc(app).view.caret;
+                    if t != format!("。{ORIGINAL}") || caret != 3 {
+                        return Step::Fail(format!("text {t:?}, caret {caret}"));
+                    }
+                    c.key(Key::Z, CTRL);
+                    return Step::Wait;
+                }
+                let t = text(app);
+                check(t == ORIGINAL, format!("undo left {t:?}"))
+            }),
+        );
+        s(
             "clipboard: Ctrl+A + copy",
             Box::new(|_app, c| {
                 if c.first() {

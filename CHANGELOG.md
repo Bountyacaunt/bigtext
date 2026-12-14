@@ -3,6 +3,17 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Fixed
+
+- **macOS: Chinese punctuation from Sogou, WeChat and other input methods** (#37): `。`, `，`,
+  `！` and the rest came out as `.`, `,`, `!`. These input methods insert punctuation without
+  composing it first, and the window library BigText uses (winit 0.30) passed on only the key
+  that was pressed. BigText now builds with a copy of winit 0.30.13 that takes such text from
+  the input method (`vendor/README.md`). Plain typing and keyboard layouts such as Russian
+  still arrive as keys.
+
 ## 0.25.0 — 2026-12-13
 
 ### Added

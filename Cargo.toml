@@ -128,3 +128,11 @@ opt-level = 1
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# winit 0.30.13 with one macOS fix: text that a Chinese or Japanese input method inserts without
+# composing first (Sogou's or WeChat's 。，！ for . , !) reached BigText as the plain key (#37).
+# Only src/platform_impl/macos/view.rs differs from the published crate; vendor/README.md says
+# what changed and when to drop this. [patch] applies to this repository's builds only, not to
+# `cargo install bigtext`.
+[patch.crates-io]
+winit = { path = "vendor/winit" }
