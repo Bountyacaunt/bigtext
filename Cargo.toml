@@ -45,6 +45,8 @@ memchr = "2.7"
 regex-automata = { version = "0.4", features = ["syntax", "meta", "perf", "unicode"] }
 regex-syntax = "0.8"
 encoding_rs = "0.8"
+# The encoding of zip member names made without the UTF-8 flag (GBK, Shift_JIS, CP866...).
+chardetng = "1"
 eframe = { version = "0.36", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11", "links"] }
 egui = "0.36"
 rfd = "0.17"

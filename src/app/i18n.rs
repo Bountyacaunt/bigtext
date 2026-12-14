@@ -88,7 +88,7 @@ pub fn lang() -> Lang {
 
 /// The language the system is set to, when BigText speaks it (for a first start).
 pub fn system_lang() -> Option<Lang> {
-    locale_lang(&os_locale()?)
+    locale_lang(&bigtext::sysinfo::os_locale()?)
 }
 
 /// The language of a locale tag such as `zh_TW.UTF-8` or `zh-Hant-HK`.
@@ -106,24 +106,6 @@ fn locale_lang(tag: &str) -> Option<Lang> {
         return Some(if traditional { Lang::ZhTw } else { Lang::Zh });
     }
     Lang::from_code(&primary)
-}
-
-#[cfg(windows)]
-fn os_locale() -> Option<String> {
-    use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
-    let mut buf = [0u16; 85];
-    // SAFETY: the buffer is as long as the length passed.
-    let n = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32) };
-    (n > 1).then(|| String::from_utf16_lossy(&buf[..n as usize - 1]))
-}
-
-#[cfg(not(windows))]
-fn os_locale() -> Option<String> {
-    ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| {
-        std::env::var(k)
-            .ok()
-            .filter(|v| !v.is_empty() && v != "C" && v != "POSIX")
-    })
 }
 
 type Table = HashMap<&'static str, &'static str>;

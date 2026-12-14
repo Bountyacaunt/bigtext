@@ -13,6 +13,12 @@ All notable changes to BigText. Each release on
   that was pressed. BigText now builds with a copy of winit 0.30.13 that takes such text from
   the input method (`vendor/README.md`). Plain typing and keyboard layouts such as Russian
   still arrive as keys.
+- **Zip files from Chinese, Japanese, Korean and Russian Windows** (#38): their file names
+  were garbled in the list of files (`╨┬╜¿╬─╝■╝╨` for `新建文件夹`). Zip tools there write
+  names in the system's code page (GBK, Big5, Shift_JIS, EUC-KR, CP866) without marking it.
+  BigText now tells which one from all the names in the archive, with the system's language
+  as a hint, and the unpacked file's tab gets the real name too. Names in UTF-8 and Western
+  names (code page 437) read as before.
 
 ## 0.25.0 — 2026-12-13
 

@@ -1,6 +1,29 @@
-//! Process memory statistics (for the status/debug overlay and benchmarks) and free disk space.
+//! Process memory statistics (for the status/debug overlay and benchmarks), free disk space and
+//! the system's locale.
 
 use std::path::Path;
+
+/// The system's locale tag, such as `zh-CN` (Windows) or `zh_CN.UTF-8` (`LC_ALL`, `LC_MESSAGES`
+/// or `LANG` elsewhere).
+#[cfg(windows)]
+pub fn os_locale() -> Option<String> {
+    use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+    let mut buf = [0u16; 85];
+    // SAFETY: the buffer is as long as the length passed.
+    let n = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32) };
+    (n > 1).then(|| String::from_utf16_lossy(&buf[..n as usize - 1]))
+}
+
+/// The system's locale tag, such as `zh-CN` (Windows) or `zh_CN.UTF-8` (`LC_ALL`, `LC_MESSAGES`
+/// or `LANG` elsewhere).
+#[cfg(not(windows))]
+pub fn os_locale() -> Option<String> {
+    ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| {
+        std::env::var(k)
+            .ok()
+            .filter(|v| !v.is_empty() && v != "C" && v != "POSIX")
+    })
+}
 
 /// Bytes this user may still write on the drive holding `dir` (or its nearest existing
 /// parent). `BIGTEXT_FAKE_FREE` overrides it, for tests. Slow on a dead network share: call it

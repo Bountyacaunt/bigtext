@@ -235,6 +235,84 @@ fn damaged(what: &str, e: impl std::fmt::Display) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, format!("The {what} archive is damaged or uses a kind of compression that cannot be read ({e})."))
 }
 
+/// The code page of a zip archive's member names that are not UTF-8, when it is not the
+/// spec's code page 437: zip tools on Chinese, Japanese, Korean and Russian Windows write names
+/// in the system's code page without saying so (#38). One guess for the whole archive, from
+/// all such names (one alone is often too short), helped by the system's locale; taken only
+/// when every one of them reads in it.
+fn zip_name_encoding<'a>(
+    names: impl Iterator<Item = &'a [u8]>,
+    locale: Option<&[u8]>,
+) -> Option<&'static encoding_rs::Encoding> {
+    // The code pages zip tools write names in, besides 437 (which chardetng does not know;
+    // its windows-125x guesses for Western names are wrong for zip files).
+    const CODE_PAGES: [&encoding_rs::Encoding; 5] = [
+        encoding_rs::GBK,
+        encoding_rs::BIG5,
+        encoding_rs::SHIFT_JIS,
+        encoding_rs::EUC_KR,
+        encoding_rs::IBM866,
+    ];
+    let odd: Vec<&[u8]> = names.filter(|n| std::str::from_utf8(n).is_err()).collect();
+    if odd.is_empty() {
+        return None;
+    }
+    let mut detector = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Deny);
+    let mut fed = 0;
+    for n in &odd {
+        if fed >= 64 << 10 {
+            break;
+        }
+        detector.feed(n, false);
+        detector.feed(b"\n", false);
+        fed += n.len() + 1;
+    }
+    detector.feed(b"", true);
+    let enc = detector.guess(locale, chardetng::Utf8Detection::Deny);
+    (CODE_PAGES.contains(&enc)
+        && odd.iter().all(|n| {
+            enc.decode_without_bom_handling_and_without_replacement(n)
+                .is_some()
+        }))
+    .then_some(enc)
+}
+
+/// The country [`zip_name_encoding`] takes as a hint, from a locale tag such as `zh_CN.UTF-8`
+/// or `zh-Hant-TW`: short Chinese, Japanese and Korean names read in each other's code pages
+/// too, and a system most likely gets zip files written in its own.
+fn locale_country(tag: &str) -> Option<&'static [u8]> {
+    let mut parts = tag
+        .split(['-', '_', '.', '@'])
+        .map(|p| p.to_ascii_lowercase());
+    match parts.next()?.as_str() {
+        "zh" => {
+            let rest: Vec<String> = parts.collect();
+            let has = |s: &str| rest.iter().any(|p| p == s);
+            let traditional = !has("hans") && (has("hant") || has("tw") || has("hk") || has("mo"));
+            Some(if traditional { b"tw" } else { b"cn" })
+        }
+        "ja" => Some(b"jp"),
+        "ko" => Some(b"kr"),
+        _ => None,
+    }
+}
+
+/// [`zip_name_encoding`] for this archive, with the system's locale as the hint.
+fn zip_code_page<R: Read + Seek>(z: &zip::ZipArchive<R>) -> Option<&'static encoding_rs::Encoding> {
+    static COUNTRY: std::sync::OnceLock<Option<&'static [u8]>> = std::sync::OnceLock::new();
+    let country = *COUNTRY.get_or_init(|| locale_country(&crate::sysinfo::os_locale()?));
+    zip_name_encoding(z.file_names_raw(), country)
+}
+
+/// A zip member's name read in `code_page` when it is not UTF-8; `None` when the `zip` crate's
+/// own reading is right (UTF-8, or code page 437 as the spec says).
+fn zip_name(raw: &[u8], code_page: Option<&'static encoding_rs::Encoding>) -> Option<String> {
+    match (std::str::from_utf8(raw), code_page) {
+        (Ok(_), _) | (_, None) => None,
+        (Err(_), Some(enc)) => Some(enc.decode_without_bom_handling(raw).0.into_owned()),
+    }
+}
+
 /// The regular files of an archive (at most [`MEMBERS_MAX`]). `None` when cancelled.
 pub fn list_members(
     path: &Path,
@@ -249,13 +327,17 @@ pub fn list_members(
                 let mut z =
                     zip::ZipArchive::new(File::open(path)?).map_err(|e| damaged("zip", e))?;
                 progress.set_total(z.len() as u64);
+                let code_page = zip_code_page(&z);
                 for i in 0..z.len().min(MEMBERS_MAX) {
                     if cancel.is_cancelled() {
                         return Err(io::Error::other("cancelled"));
                     }
                     let f = z.by_index_raw(i).map_err(|e| damaged("zip", e))?;
                     if f.is_file() {
-                        let name = f.name().map_err(|e| damaged("zip", e))?.into_owned();
+                        let name = match zip_name(f.name_raw(), code_page) {
+                            Some(name) => name,
+                            None => f.name().map_err(|e| damaged("zip", e))?.into_owned(),
+                        };
                         out.push(Member {
                             name,
                             size: f.size(),
@@ -335,7 +417,16 @@ pub fn unpack_member(
             Archive::Zip => {
                 let mut z =
                     zip::ZipArchive::new(File::open(path)?).map_err(|e| damaged("zip", e))?;
-                let f = z.by_name(member).map_err(|e| damaged("zip", e))?;
+                // The name as listed; then as the `zip` crate reads it (UTF-8 or code page
+                // 437), which is also how BigText 0.25 and before listed names in other code
+                // pages (saved sessions).
+                let code_page = zip_code_page(&z);
+                let i = z
+                    .file_names_raw()
+                    .position(|raw| zip_name(raw, code_page).as_deref() == Some(member))
+                    .or_else(|| z.index_for_name(member))
+                    .ok_or_else(|| damaged("zip", zip::result::ZipError::FileNotFound))?;
+                let f = z.by_index(i).map_err(|e| damaged("zip", e))?;
                 progress.set_total(f.size());
                 io::copy(
                     &mut Counting {
@@ -1078,6 +1169,156 @@ mod tests {
             b.append_data(&mut h, name, *data).unwrap();
         }
         b.into_inner().unwrap()
+    }
+
+    /// A zip whose member names are the raw bytes given, without the UTF-8 flag, as zip tools
+    /// on Chinese, Japanese or Russian Windows write them: written with ASCII stand-ins of the
+    /// same length, which are then swapped in both headers.
+    fn zip_with_raw_names(files: &[(&[u8], &[u8])]) -> Vec<u8> {
+        let stand_in = |i: usize, len: usize| format!("{i}{}", "~".repeat(len - 1));
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (i, (name, data)) in files.iter().enumerate() {
+            z.start_file(
+                stand_in(i, name.len()),
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+            z.write_all(data).unwrap();
+        }
+        let mut bytes = z.finish().unwrap().into_inner();
+        for (i, (name, _)) in files.iter().enumerate() {
+            let from = stand_in(i, name.len()).into_bytes();
+            let mut at = 0;
+            let mut swapped = 0;
+            while let Some(p) = memchr::memmem::find(&bytes[at..], &from) {
+                bytes[at + p..at + p + from.len()].copy_from_slice(name);
+                at += p + from.len();
+                swapped += 1;
+            }
+            assert_eq!(swapped, 2, "local and central header");
+        }
+        bytes
+    }
+
+    /// Names without the UTF-8 flag read in the archive's own code page (#38): GBK from Chinese
+    /// Windows, Shift_JIS, CP866; code page 437 stays the default, and a name as an older
+    /// BigText listed it (code page 437) still unpacks, for sessions saved before.
+    #[test]
+    fn zip_names_in_legacy_code_pages() {
+        let dir = tempfile::tempdir().unwrap();
+        let gbk = |s: &str| encoding_rs::GBK.encode(s).0.into_owned();
+        // Each zip: its members' raw names and how they should read.
+        type Names = Vec<(Vec<u8>, &'static str)>;
+        let cases: [(Names, &str); 4] = [
+            (
+                vec![
+                    (gbk("新建文件夹/说明.txt"), "新建文件夹/说明.txt"),
+                    (gbk("数据/用户表.csv"), "数据/用户表.csv"),
+                    (b"plain.log".to_vec(), "plain.log"),
+                ],
+                "gbk.zip",
+            ),
+            (
+                vec![(
+                    encoding_rs::SHIFT_JIS
+                        .encode("新しいフォルダー/報告書.txt")
+                        .0
+                        .into_owned(),
+                    "新しいフォルダー/報告書.txt",
+                )],
+                "sjis.zip",
+            ),
+            (
+                vec![(
+                    encoding_rs::IBM866
+                        .encode("Новая папка/журнал ошибок.log")
+                        .0
+                        .into_owned(),
+                    "Новая папка/журнал ошибок.log",
+                )],
+                "cp866.zip",
+            ),
+            (
+                vec![(b"Caf\x82/R\x82sum\x82.txt".to_vec(), "Café/Résumé.txt")],
+                "cp437.zip",
+            ),
+        ];
+        for (files, zip_name) in cases {
+            let raw: Vec<(&[u8], &[u8])> = files
+                .iter()
+                .map(|(n, _)| (n.as_slice(), n.as_slice()))
+                .collect();
+            let p = dir.path().join(zip_name);
+            fs::write(&p, zip_with_raw_names(&raw)).unwrap();
+            let listed = list_members(&p, Archive::Zip, &CancelToken::new(), &Progress::default())
+                .unwrap()
+                .unwrap();
+            let names: Vec<&str> = listed.iter().map(|m| m.name.as_str()).collect();
+            let want: Vec<&str> = files.iter().map(|(_, s)| *s).collect();
+            assert_eq!(names, want, "{zip_name}");
+            for (raw_name, name) in &files {
+                let out = unpack_member(
+                    &p,
+                    Archive::Zip,
+                    name,
+                    &CancelToken::new(),
+                    &Progress::default(),
+                )
+                .unwrap()
+                .unwrap();
+                assert_eq!(&fs::read(&out).unwrap(), raw_name, "{zip_name}: {name}");
+                assert_eq!(
+                    out.file_name().unwrap().to_string_lossy(),
+                    member_file_name(name)
+                );
+            }
+        }
+        // As BigText 0.25 and before listed a GBK name (code page 437), for saved sessions.
+        let p = dir.path().join("gbk.zip");
+        let old = "╨┬╜¿╬─╝■╝╨/╦╡├≈.txt";
+        let out = unpack_member(
+            &p,
+            Archive::Zip,
+            old,
+            &CancelToken::new(),
+            &Progress::default(),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(fs::read(&out).unwrap(), gbk("新建文件夹/说明.txt"));
+    }
+
+    /// A short name alone reads in several code pages; the system's locale decides then.
+    #[test]
+    fn zip_name_encoding_takes_the_locale_as_a_hint() {
+        let short = encoding_rs::GBK.encode("备份.sql").0.into_owned();
+        let names = || std::iter::once(short.as_slice());
+        assert_eq!(
+            zip_name_encoding(names(), Some(b"cn")),
+            Some(encoding_rs::GBK)
+        );
+        assert_eq!(
+            zip_name_encoding(std::iter::once(&b"plain.log"[..]), Some(b"cn")),
+            None
+        );
+        // Western names keep code page 437, even on a Chinese system: "Café" is not GBK.
+        assert_eq!(
+            zip_name_encoding(std::iter::once(&b"Caf\x82.txt"[..]), Some(b"cn")),
+            None
+        );
+        let cases: [(&str, Option<&[u8]>); 8] = [
+            ("zh-CN", Some(b"cn")),
+            ("zh_CN.UTF-8", Some(b"cn")),
+            ("zh-Hans-HK", Some(b"cn")),
+            ("zh-TW", Some(b"tw")),
+            ("zh_HK.UTF-8", Some(b"tw")),
+            ("ja-JP", Some(b"jp")),
+            ("ko_KR.UTF-8", Some(b"kr")),
+            ("en-US", None),
+        ];
+        for (tag, want) in cases {
+            assert_eq!(locale_country(tag), want, "{tag}");
+        }
     }
 
     #[test]
