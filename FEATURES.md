@@ -484,8 +484,11 @@ keyboard shortcuts.
   the line numbers, whole lines (cut, copy, delete, duplicate) and bookmarks. A click outside the
   selection moves the caret there. In the table, a cell's value to copy or filter by, and on a
   row number the whole record.
-- **Multiple cursors**: Ctrl+D adds the next occurrence of the selection, Alt+click adds a
-  cursor; typing, paste, Backspace, Delete, Enter and Tab change the text at all of them.
+- **Multiple cursors**: Ctrl+D adds the next occurrence of the selection, Alt+F3 selects all
+  of them, Ctrl+Alt+Up/Down add a cursor on the line above or below, Alt+Shift+I splits the
+  selection into lines, Ctrl+click and Alt+click add a cursor; typing, paste, Backspace,
+  Delete, Enter and Tab change the text at all of them, and the arrows (by words with Ctrl)
+  move them all.
 - **Matching brackets and tags** highlighted next to the caret; Ctrl+] jumps to the partner.
   **View → Show spaces and tabs** shows them as `·` and `→` (on or off for code and for other
   text separately); **View → Show line breaks and end of file** marks LF / CRLF / CR as `↓` / `↵` /

@@ -5,6 +5,19 @@ All notable changes to BigText. Each release on
 
 ## Unreleased
 
+### Added
+
+- **More ways to make multiple cursors, as in Sublime Text** (Edit → Multiple cursors):
+  **Ctrl+Alt+Up / Down** adds a cursor on the line above or below, in the same column, which
+  it keeps through shorter lines. **Alt+F3** selects every occurrence of the selection, or of
+  the word at the caret, at once. **Alt+Shift+I** splits the selection into one per line, with
+  the caret at each line's end. **Ctrl+click** adds a cursor too (Cmd+click on macOS), and a
+  Ctrl+drag adds a selection. The search for Alt+F3 runs in the background, so it never blocks
+  the window on a large file; up to 10,000 cursors at once (Find all lists more matches).
+- With several cursors, **Up / Down** move them all, each keeping its own column, and
+  **Ctrl+← / →** and **Ctrl+Backspace / Delete** move and delete by words at every cursor;
+  with Shift the arrows select. Before, these keys went back to one cursor.
+
 ### Fixed
 
 - **macOS: Chinese punctuation from Sogou, WeChat and other input methods** (#37): `。`, `，`,

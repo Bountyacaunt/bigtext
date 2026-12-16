@@ -107,8 +107,11 @@ pub struct ViewState {
     /// Column (block) selection, made with Alt+drag.
     pub block: Option<crate::view::block::Block>,
     pub block_drag: bool,
-    /// More cursors (anchor, caret) besides `anchor`/`caret` (Ctrl+D, Alt+click).
+    /// More cursors (anchor, caret) besides `anchor`/`caret` (Ctrl+D, Ctrl+click, Alt+click).
     pub extra: Vec<(u64, u64)>,
+    /// The cell column each cursor keeps through Up and Down (the main one, then `extra`'s);
+    /// any other key forgets it.
+    pub extra_goals: Vec<u32>,
     /// The document version the extra cursors belong to; any other edit drops them.
     pub extra_version: u64,
     /// The selection before an Alt+press, for adding a cursor when it turns out to be a click.
@@ -163,6 +166,7 @@ impl Default for ViewState {
             block: None,
             block_drag: false,
             extra: Vec::new(),
+            extra_goals: Vec::new(),
             extra_version: 0,
             alt_prev: None,
             a11y_last: None,

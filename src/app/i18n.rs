@@ -397,6 +397,7 @@ mod tests {
         "Select word / line",
         "Column (block) selection",
         "Add a cursor",
+        "Add a selection",
         "Back to one cursor",
         "Search history",
         "Language",

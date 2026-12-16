@@ -66,6 +66,10 @@ pub enum Cmd {
     Redo,
     SelectAll,
     AddNextOccurrence,
+    SelectAllOccurrences,
+    AddCursorAbove,
+    AddCursorBelow,
+    SplitIntoLines,
     DuplicateLine,
     DeleteLine,
     ToggleComment,
@@ -196,6 +200,13 @@ const CTRL_SHIFT_RAW: Modifiers = Modifiers {
     mac_cmd: false,
     command: false,
 };
+const ALT_SHIFT: Modifiers = Modifiers {
+    alt: true,
+    ctrl: false,
+    shift: true,
+    mac_cmd: false,
+    command: false,
+};
 const CTRL_ALT: Modifiers = Modifiers {
     alt: true,
     ctrl: false,
@@ -205,6 +216,15 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 impl Cmd {
+    /// The multiple-cursor commands, as the menus list them.
+    pub const CURSORS: [Cmd; 5] = [
+        Cmd::AddNextOccurrence,
+        Cmd::SelectAllOccurrences,
+        Cmd::AddCursorAbove,
+        Cmd::AddCursorBelow,
+        Cmd::SplitIntoLines,
+    ];
+
     /// The bookmark and folding commands, as the menus list them.
     pub const BOOKMARKS: [Cmd; 8] = [
         Cmd::ToggleBookmark,
@@ -224,7 +244,7 @@ impl Cmd {
         Cmd::UnfoldAll,
     ];
 
-    pub const ALL: [Cmd; 150] = [
+    pub const ALL: [Cmd; 154] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenHex,
@@ -274,6 +294,10 @@ impl Cmd {
         Cmd::Redo,
         Cmd::SelectAll,
         Cmd::AddNextOccurrence,
+        Cmd::SelectAllOccurrences,
+        Cmd::AddCursorAbove,
+        Cmd::AddCursorBelow,
+        Cmd::SplitIntoLines,
         Cmd::DuplicateLine,
         Cmd::DeleteLine,
         Cmd::ToggleComment,
@@ -469,6 +493,10 @@ impl Cmd {
             Cmd::Redo => "Redo",
             Cmd::SelectAll => "Select all",
             Cmd::AddNextOccurrence => "Add next occurrence (another cursor)",
+            Cmd::SelectAllOccurrences => "Select all occurrences (a cursor at each)",
+            Cmd::AddCursorAbove => "Add a cursor on the line above",
+            Cmd::AddCursorBelow => "Add a cursor on the line below",
+            Cmd::SplitIntoLines => "Split the selection into lines (a cursor on each)",
             Cmd::DuplicateLine => "Duplicate line",
             Cmd::DeleteLine => "Delete line",
             Cmd::ToggleComment => "Toggle comment",
@@ -631,6 +659,10 @@ impl Cmd {
             | Cmd::Paste
             | Cmd::SelectAll
             | Cmd::AddNextOccurrence
+            | Cmd::SelectAllOccurrences
+            | Cmd::AddCursorAbove
+            | Cmd::AddCursorBelow
+            | Cmd::SplitIntoLines
             | Cmd::DuplicateLine
             | Cmd::DeleteLine
             | Cmd::ToggleComment
@@ -715,6 +747,10 @@ impl Cmd {
             Cmd::Paste => key(CTRL, Key::V),
             Cmd::SelectAll => key(CTRL, Key::A),
             Cmd::AddNextOccurrence => key(CTRL, Key::D),
+            Cmd::SelectAllOccurrences => key(Modifiers::ALT, Key::F3),
+            Cmd::AddCursorAbove => key(CTRL_ALT, Key::ArrowUp),
+            Cmd::AddCursorBelow => key(CTRL_ALT, Key::ArrowDown),
+            Cmd::SplitIntoLines => key(ALT_SHIFT, Key::I),
             Cmd::DuplicateLine => key(CTRL_SHIFT, Key::D),
             Cmd::DeleteLine => key(CTRL_SHIFT, Key::K),
             Cmd::ToggleComment => key(CTRL, Key::Slash),
@@ -916,7 +952,8 @@ const OTHER_KEYS: &[(&str, &str)] = &[
     ("Ctrl+wheel", "Zoom"),
     ("Double / triple click", "Select word / line"),
     ("Alt+drag", "Column (block) selection"),
-    ("Alt+click", "Add a cursor"),
+    ("Ctrl+click, Alt+click", "Add a cursor"),
+    ("Ctrl+drag", "Add a selection"),
     ("Esc", "Back to one cursor"),
     ("Up / Down in the find field", "Search history"),
 ];
@@ -1025,6 +1062,10 @@ impl BigTextApp {
                 }
             }
             Cmd::AddNextOccurrence => self.add_next_occurrence(),
+            Cmd::SelectAllOccurrences => self.select_all_occurrences(),
+            Cmd::AddCursorAbove => self.add_cursor_line(true),
+            Cmd::AddCursorBelow => self.add_cursor_line(false),
+            Cmd::SplitIntoLines => self.split_into_lines(),
             Cmd::DuplicateLine => doc(self).into_iter().for_each(|d| d.duplicate_line()),
             Cmd::DeleteLine => doc(self).into_iter().for_each(|d| d.delete_line()),
             Cmd::ToggleComment => {
@@ -1654,9 +1695,14 @@ impl BigTextApp {
                     run = run.or(self.item(ui, c));
                 }
                 ui.separator();
-                for c in [Cmd::SelectAll, Cmd::AddNextOccurrence, Cmd::DuplicateLine, Cmd::DeleteLine, Cmd::ToggleComment, Cmd::CopyFileLine] {
+                for c in [Cmd::SelectAll, Cmd::DuplicateLine, Cmd::DeleteLine, Cmd::ToggleComment, Cmd::CopyFileLine] {
                     run = run.or(self.item(ui, c));
                 }
+                ui.menu_button(tr("Multiple cursors"), |ui| {
+                    for c in Cmd::CURSORS {
+                        run = run.or(self.item(ui, c));
+                    }
+                });
                 ui.menu_button(tr("Copy as"), |ui| {
                     for c in [Cmd::CopyMarkdown, Cmd::CopyHtml] {
                         run = run.or(self.item(ui, c));

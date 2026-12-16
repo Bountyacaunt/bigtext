@@ -2210,9 +2210,17 @@ fn handle_mouse(
     }
     if pressed && text_area.contains(pos) && resp.hovered() {
         doc.view.block = None;
-        doc.view.extra.clear();
+        // Ctrl+click (Cmd+click on macOS) adds a cursor; a drag from it, a selection.
+        let add = mods.command && !mods.shift;
+        if !add {
+            doc.view.extra.clear();
+        }
         if let Some(off) = hit_test(doc, rows, text_rect, m, in_text) {
-            doc.set_caret(off, mods.shift);
+            if add {
+                crate::view::multi::add_cursor(doc, off, off);
+            } else {
+                doc.set_caret(off, mods.shift);
+            }
             doc.view.desired_cell = None;
             doc.view.dragging = true;
             doc.view.scroll_to_caret = false;
@@ -2878,7 +2886,17 @@ pub fn paste(doc: &mut Document, s: &str) {
 }
 
 fn move_horizontal(doc: &Document, wrap: Option<usize>, right: bool, word: bool) -> u64 {
-    let c = doc.view.caret;
+    move_horizontal_from(doc, doc.view.caret, wrap, right, word)
+}
+
+/// Where a caret at `c` goes one character (or with `word`, one word) left or right.
+pub(crate) fn move_horizontal_from(
+    doc: &Document,
+    c: u64,
+    wrap: Option<usize>,
+    right: bool,
+    word: bool,
+) -> u64 {
     let Ok(row) = rows::row_at(&doc.buf, c, wrap) else {
         return c;
     };
@@ -2938,18 +2956,22 @@ fn word_boundary(doc: &Document, c: u64, limit: u64, right: bool) -> u64 {
     }
 }
 
-fn move_vertical(doc: &mut Document, n: i64, extend: bool, wrap: Option<usize>) {
-    let c = doc.view.caret;
-    let Ok(row) = rows::row_at(&doc.buf, c, wrap) else {
-        return;
-    };
-    let cell = match doc.view.desired_cell {
+/// Where a caret at `c` goes `n` rows down (up if negative), keeping the cell column `goal`
+/// (the caret's own if `None`), and that column. At the first or last row it goes to the
+/// row's start or end. `None` while the text there is not read yet.
+pub(crate) fn vertical_target(
+    doc: &Document,
+    c: u64,
+    n: i64,
+    wrap: Option<usize>,
+    goal: Option<u32>,
+) -> Option<(u64, u32)> {
+    let row = rows::row_at(&doc.buf, c, wrap).ok()?;
+    let cell = match goal {
         Some(x) => x,
         None => rows::shown_cell_of_offset(&doc.buf, &row, c).unwrap_or(0),
     };
-    let Ok(target) = super::folds::step_rows(&doc.buf, row, n, wrap, &doc.view.folds) else {
-        return;
-    };
+    let target = super::folds::step_rows(&doc.buf, row, n, wrap, &doc.view.folds).ok()?;
     let off = if target.start == row.start {
         if n < 0 {
             row.start
@@ -2958,6 +2980,14 @@ fn move_vertical(doc: &mut Document, n: i64, extend: bool, wrap: Option<usize>) 
         }
     } else {
         rows::shown_offset_at_cell(&doc.buf, &target, cell).unwrap_or(target.start)
+    };
+    Some((off, cell))
+}
+
+fn move_vertical(doc: &mut Document, n: i64, extend: bool, wrap: Option<usize>) {
+    let Some((off, cell)) = vertical_target(doc, doc.view.caret, n, wrap, doc.view.desired_cell)
+    else {
+        return;
     };
     doc.set_caret(off, extend);
     doc.view.desired_cell = Some(cell);

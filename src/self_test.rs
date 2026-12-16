@@ -9577,6 +9577,101 @@ r-2
                 Step::Next
             }),
         );
+        s(
+            "Ctrl+Alt+Down, Alt+F3, Alt+Shift+I and Ctrl+click make cursors; typing changes all",
+            Box::new(|app, c| {
+                const BEFORE: &str = "bar x bar y bar\nfirs\nsecon\n";
+                const ALT_SHIFT: Modifiers = Modifiers {
+                    alt: true,
+                    ctrl: false,
+                    shift: true,
+                    mac_cmd: false,
+                    command: false,
+                };
+                if c.first() {
+                    if text(app) != BEFORE {
+                        return Step::Fail(format!("the text is {:?}", text(app)));
+                    }
+                    let p = pos(app, 0, 0.0);
+                    c.click(p, NONE);
+                    c.key(Key::ArrowDown, CTRL_ALT);
+                    c.key(Key::ArrowDown, CTRL_ALT);
+                    c.typed(">");
+                    return Step::Wait;
+                }
+                let (t, n) = (text(app), doc(app).view.extra.len());
+                let idle = doc(app).find_job.is_none();
+                match c.mark {
+                    0 if t == ">bar x bar y bar\n>firs\n>secon\n" => {
+                        c.mark = 1;
+                        c.key(Key::Escape, NONE);
+                        c.key(Key::Z, CTRL);
+                        Step::Wait
+                    }
+                    // Alt+F3 in "bar": every whole "bar" gets a cursor.
+                    1 if t == BEFORE && n == 0 => {
+                        c.mark = 2;
+                        let p = pos(app, 0, 1.0);
+                        c.click(p, NONE);
+                        c.key(Key::F3, ALT);
+                        Step::Wait
+                    }
+                    2 if idle && n == 2 => {
+                        c.mark = 3;
+                        c.typed("baz");
+                        Step::Wait
+                    }
+                    3 if t == "baz x baz y baz\nfirs\nsecon\n" => {
+                        c.mark = 4;
+                        c.key(Key::Escape, NONE);
+                        // One undo step per letter typed.
+                        for _ in 0..3 {
+                            c.key(Key::Z, CTRL);
+                        }
+                        Step::Wait
+                    }
+                    // Alt+Shift+I on the last two lines: a selection on each.
+                    4 if t == BEFORE && n == 0 => {
+                        c.mark = 5;
+                        doc(app).select(16, 27);
+                        c.key(Key::I, ALT_SHIFT);
+                        c.typed("!");
+                        Step::Wait
+                    }
+                    5 if t == "bar x bar y bar\n!\n!\n" => {
+                        c.mark = 6;
+                        c.key(Key::Escape, NONE);
+                        c.key(Key::Z, CTRL);
+                        Step::Wait
+                    }
+                    // Ctrl+click adds a cursor at the end of "secon".
+                    6 if t == BEFORE && n == 0 => {
+                        c.mark = 7;
+                        let (a, b) = (pos(app, 1, 4.0), pos(app, 2, 5.0));
+                        c.click(a, NONE);
+                        c.click(b, CTRL);
+                        c.typed("?");
+                        Step::Wait
+                    }
+                    7 if t == "bar x bar y bar\nfirs?\nsecon?\n" => {
+                        c.mark = 8;
+                        c.key(Key::Escape, NONE);
+                        c.key(Key::Z, CTRL);
+                        Step::Wait
+                    }
+                    8 if t == BEFORE && n == 0 => {
+                        c.mark = 0;
+                        Step::Next
+                    }
+                    _ if c.waited() > Duration::from_secs(5) => Step::Fail(format!(
+                        "step {}: {n} extra cursors, selection {:?}, text {t:?}",
+                        c.mark,
+                        doc(app).selection()
+                    )),
+                    _ => Step::Wait,
+                }
+            }),
+        );
         s("open brackets.json", open_step("brackets.json"));
         s(
             "the bracket pair at the caret is highlighted; Ctrl+] jumps between them",

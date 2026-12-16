@@ -175,6 +175,8 @@ fn text_items(ui: &mut Ui, d: &Document, m: &mut Items) {
     );
     filter_items(ui, has_term, m);
     m.cmd(ui, Cmd::AddNextOccurrence, true);
+    m.cmd(ui, Cmd::SelectAllOccurrences, true);
+    m.cmd(ui, Cmd::SplitIntoLines, selected);
     ui.separator();
     m.cmd(ui, Cmd::Undo, edit);
     m.cmd(ui, Cmd::Redo, edit);

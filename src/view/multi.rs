@@ -1,12 +1,20 @@
-//! Multiple cursors: Ctrl+D adds the next occurrence of the selection, Alt+click adds a cursor.
-//! Typing, pasting, Backspace, Delete, Enter and Tab change the text at every cursor as one
-//! undoable edit; Left/Right/Home/End move them all; Esc goes back to one cursor.
+//! Multiple cursors: Ctrl+D adds the next occurrence of the selection, Alt+F3 selects all of
+//! them, Ctrl+Alt+Up/Down add a cursor on the line above or below, Alt+Shift+I splits the
+//! selection into lines, Ctrl+click and Alt+click add a cursor. Typing, pasting, Backspace,
+//! Delete (with Ctrl, a word), Enter and Tab change the text at every cursor as one undoable
+//! edit; the arrows (with Ctrl, by words), Home and End move them all, with Shift selecting;
+//! Esc goes back to one cursor.
 
 use egui::{Context, Event, Key};
 
 use bigtext::text::rows;
 
 use crate::app::document::Document;
+use crate::view::text_view::{move_horizontal_from, vertical_target};
+
+/// The most cursors one command makes (splitting a selection, every occurrence): edits at
+/// every cursor run on the UI thread.
+pub const MAX_CURSORS: usize = 10_000;
 
 pub enum MultiEdit {
     Insert(String),
@@ -37,6 +45,13 @@ pub fn selections(doc: &Document) -> Vec<(u64, u64, bool)> {
     out
 }
 
+/// Every cursor as (anchor, caret, primary), the primary one first, then `extra` in its order.
+fn cursors(doc: &Document) -> Vec<(u64, u64, bool)> {
+    std::iter::once((doc.view.anchor, doc.view.caret, true))
+        .chain(doc.view.extra.iter().map(|&(a, c)| (a, c, false)))
+        .collect()
+}
+
 /// Puts the cursors back: the primary one into the view's caret, the others into `extra`.
 fn set_cursors(doc: &mut Document, cursors: Vec<(u64, u64, bool)>) {
     let mut extra = Vec::with_capacity(cursors.len());
@@ -55,6 +70,24 @@ fn set_cursors(doc: &mut Document, cursors: Vec<(u64, u64, bool)>) {
     doc.view.caret = c;
     doc.view.extra = extra;
     doc.view.extra_version = doc.version;
+    doc.view.extra_goals.clear();
+    doc.view.desired_cell = None;
+}
+
+/// Makes `sels` (anchor, caret) the cursors, `sels[primary]` the main one. Nothing changes
+/// for an empty list.
+pub fn set_all(doc: &mut Document, sels: &[(u64, u64)], primary: usize) {
+    if sels.is_empty() {
+        return;
+    }
+    let list = sels
+        .iter()
+        .enumerate()
+        .map(|(i, &(a, c))| (a, c, i == primary))
+        .collect();
+    set_cursors(doc, list);
+    doc.view.block = None;
+    doc.view.scroll_to_caret = true;
 }
 
 /// Adds a cursor (or selection), keeping the current one as an extra cursor.
@@ -74,6 +107,115 @@ pub fn add_cursor(doc: &mut Document, anchor: u64, caret: u64) {
     doc.view.extra.retain(|x| *x != (anchor, caret));
     doc.view.anchor = anchor;
     doc.view.caret = caret;
+    doc.view.extra_goals.clear();
+}
+
+/// Ctrl+Alt+Up/Down: a cursor on the row above the topmost cursor (`up`) or below the lowest
+/// one, in the same cell column, which it keeps through shorter lines when pressed again.
+/// Returns false at the first or last row.
+pub fn add_cursor_line(doc: &mut Document, up: bool, wrap: Option<usize>) -> bool {
+    doc.view.block = None;
+    let all = cursors(doc);
+    let pick = all.iter().enumerate().map(|(i, x)| (x.1, i));
+    let Some((c, i)) = (if up { pick.min() } else { pick.max() }) else {
+        return false;
+    };
+    // The main cursor is the one added last; its column is the one to keep.
+    let goal = if i == 0 { doc.view.desired_cell } else { None };
+    let Some((off, cell)) = vertical_target(doc, c, if up { -1 } else { 1 }, wrap, goal) else {
+        return false;
+    };
+    let same_row = |a: u64, b: u64| {
+        rows::row_at(&doc.buf, a, wrap)
+            .ok()
+            .zip(rows::row_at(&doc.buf, b, wrap).ok())
+            .is_some_and(|(x, y)| x.start == y.start)
+    };
+    if same_row(off, c) {
+        return false;
+    }
+    add_cursor(doc, off, off);
+    doc.view.desired_cell = Some(cell);
+    doc.view.scroll_to_caret = true;
+    true
+}
+
+/// Alt+Shift+I: every selection becomes one per line it covers (without the line break), with
+/// the caret at the end of each; a selection that ends at a line's start leaves that line out.
+/// Returns how many cursors there are, or `None` (nothing changed) if there would be more than
+/// [`MAX_CURSORS`].
+pub fn split_into_lines(doc: &mut Document) -> Option<usize> {
+    let len = doc.buf.len();
+    let mut out: Vec<(u64, u64, bool)> = Vec::new();
+    for (s, e, primary) in selections(doc) {
+        if s == e {
+            out.push((s, s, primary));
+            continue;
+        }
+        let mut from = s;
+        let mut first = true;
+        let Ok(mut seg) = rows::seg_containing(&doc.buf, s) else {
+            out.push((s, e, primary));
+            continue;
+        };
+        loop {
+            if seg.has_nl || seg.is_last(len) {
+                let to = seg.content_end.min(e).max(from);
+                out.push((from, to, primary && first));
+                first = false;
+                if out.len() > MAX_CURSORS {
+                    return None;
+                }
+                from = seg.next;
+                if from >= e {
+                    break;
+                }
+            }
+            match rows::next_seg(&doc.buf, &seg) {
+                Ok(Some(n)) if n.start < e => seg = n,
+                // The rest of the selection, unread or past the end, stays one piece.
+                _ => {
+                    if from < e {
+                        out.push((from, e, primary && first));
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    let n = out.len();
+    set_cursors(doc, out);
+    doc.view.block = None;
+    doc.view.scroll_to_caret = true;
+    Some(n)
+}
+
+/// Up/Down (`n` = -1 / 1) for every cursor; each keeps its own cell column through shorter
+/// lines while Up and Down are pressed in a row.
+fn move_vertical_all(doc: &mut Document, n: i64, shift: bool, wrap: Option<usize>) {
+    let all = cursors(doc);
+    let goals = std::mem::take(&mut doc.view.extra_goals);
+    let goals = (goals.len() == all.len()).then_some(goals);
+    let mut out: Vec<(u64, u64, bool)> = Vec::with_capacity(all.len());
+    let mut kept: Vec<u32> = Vec::with_capacity(all.len());
+    for (i, (a, c, p)) in all.into_iter().enumerate() {
+        let goal = goals.as_ref().map(|g| g[i]);
+        let (off, cell) = vertical_target(doc, c, n, wrap, goal).unwrap_or((c, goal.unwrap_or(0)));
+        let m = (if shift { a } else { off }, off, p);
+        // Cursors that meet become one.
+        match out.iter_mut().find(|x| x.0 == m.0 && x.1 == m.1) {
+            Some(x) => x.2 |= m.2,
+            None => {
+                out.push(m);
+                kept.push(cell);
+            }
+        }
+    }
+    set_cursors(doc, out);
+    // The main cursor stays first and `extra` keeps the order, as `extra_goals` lists them.
+    doc.view.desired_cell = kept.first().copied();
+    doc.view.extra_goals = kept;
+    doc.view.scroll_to_caret = true;
 }
 
 /// Applies `e` at every cursor as one undoable edit. Returns false if nothing changed.
@@ -173,6 +315,21 @@ pub fn handle_event(ctx: &Context, doc: &mut Document, ev: &Event, wrap: Option<
     if doc.view.extra.is_empty() {
         return false;
     }
+    let vertical = matches!(
+        ev,
+        Event::Key {
+            key: Key::ArrowUp | Key::ArrowDown,
+            modifiers: egui::Modifiers {
+                command: false,
+                alt: false,
+                ..
+            },
+            ..
+        }
+    );
+    if !vertical {
+        doc.view.extra_goals.clear();
+    }
     match ev {
         Event::Text(t) if !t.chars().all(|c| c.is_control()) => {
             edit_all(doc, MultiEdit::Insert(t.clone()));
@@ -206,6 +363,31 @@ pub fn handle_event(ctx: &Context, doc: &mut Document, ev: &Event, wrap: Option<
         } => {
             let (shift, cmd) = (m.shift, m.command);
             match key {
+                Key::ArrowUp | Key::ArrowDown if vertical => {
+                    let n = if *key == Key::ArrowUp { -1 } else { 1 };
+                    move_vertical_all(doc, n, shift, wrap);
+                }
+                Key::ArrowLeft | Key::ArrowRight if cmd && !m.alt => {
+                    let right = *key == Key::ArrowRight;
+                    move_all(doc, |d, a, c| {
+                        let n = move_horizontal_from(d, c, wrap, right, true);
+                        (if shift { a } else { n }, n)
+                    });
+                }
+                // Ctrl+Backspace / Ctrl+Delete: the word before / after each caret (or its
+                // selection).
+                Key::Backspace | Key::Delete if cmd && !m.alt => {
+                    if doc.editable() {
+                        let right = *key == Key::Delete;
+                        move_all(doc, |d, a, c| {
+                            if a != c {
+                                return (a, c);
+                            }
+                            (move_horizontal_from(d, c, wrap, right, true), c)
+                        });
+                        edit_all(doc, MultiEdit::Insert(String::new()));
+                    }
+                }
                 Key::Backspace if !cmd => {
                     edit_all(doc, MultiEdit::Backspace);
                 }
@@ -283,6 +465,120 @@ mod tests {
 
     fn text(d: &Document) -> String {
         String::from_utf8(d.buf.read(0..d.buf.len()).unwrap().to_vec()).unwrap()
+    }
+
+    fn press(d: &mut Document, key: Key, modifiers: egui::Modifiers) -> bool {
+        let ev = Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        handle_event(&Context::default(), d, &ev, None)
+    }
+
+    fn carets(d: &Document) -> Vec<(u64, u64)> {
+        selections(d).iter().map(|x| (x.0, x.1)).collect()
+    }
+
+    #[test]
+    fn cursors_on_the_lines_above_and_below_keep_the_column() {
+        // Lines at 0..6, 7..9, 10..16.
+        let (_t, mut d) = doc("abcdef\nab\nabcdef\n");
+        d.select(4, 4);
+        assert!(add_cursor_line(&mut d, false, None));
+        // The short line gets its end, the next one column 4 again.
+        assert_eq!(carets(&d), vec![(4, 4), (9, 9)]);
+        assert!(add_cursor_line(&mut d, false, None));
+        assert_eq!(carets(&d), vec![(4, 4), (9, 9), (14, 14)]);
+        // The new cursor is the main one.
+        assert_eq!(d.view.caret, 14);
+        // Nothing above the first line.
+        assert!(!add_cursor_line(&mut d, true, None));
+        assert!(edit_all(&mut d, MultiEdit::Insert("|".into())));
+        assert_eq!(text(&d), "abcd|ef\nab|\nabcd|ef\n");
+    }
+
+    #[test]
+    fn up_and_down_move_every_cursor_in_its_own_column() {
+        // Lines at 0..6, 7..9, 10..16, 17..23.
+        let (_t, mut d) = doc("abcdef\nab\nabcdef\nabcdef");
+        d.select(4, 4);
+        add_cursor(&mut d, 14, 14);
+        let none = egui::Modifiers::NONE;
+        assert!(press(&mut d, Key::ArrowDown, none));
+        assert_eq!(carets(&d), vec![(9, 9), (21, 21)]);
+        // Through the short line the first one keeps column 4; the last one stops at the end.
+        assert!(press(&mut d, Key::ArrowDown, none));
+        assert_eq!(carets(&d), vec![(14, 14), (23, 23)]);
+        assert!(press(&mut d, Key::ArrowUp, none));
+        assert_eq!(carets(&d), vec![(9, 9), (14, 14)]);
+        // Shift+Up selects from each cursor.
+        assert!(press(&mut d, Key::ArrowUp, egui::Modifiers::SHIFT));
+        assert_eq!(carets(&d), vec![(4, 9), (9, 14)]);
+        assert_eq!(d.view.extra.len(), 1);
+    }
+
+    #[test]
+    fn words_move_and_go_at_every_cursor() {
+        let (_t, mut d) = doc("foo bar\nfoo bar\n");
+        d.select(7, 7);
+        add_cursor(&mut d, 15, 15);
+        let ctrl = egui::Modifiers::COMMAND;
+        assert!(press(&mut d, Key::ArrowLeft, ctrl));
+        assert_eq!(carets(&d), vec![(4, 4), (12, 12)]);
+        assert!(press(&mut d, Key::ArrowRight, ctrl));
+        assert_eq!(carets(&d), vec![(7, 7), (15, 15)]);
+        assert!(press(&mut d, Key::Backspace, ctrl));
+        assert_eq!(text(&d), "foo \nfoo \n");
+        assert_eq!(carets(&d), vec![(4, 4), (9, 9)]);
+        // One undo step.
+        d.undo();
+        assert_eq!(text(&d), "foo bar\nfoo bar\n");
+    }
+
+    #[test]
+    fn a_selection_splits_into_its_lines() {
+        // Lines at 0..3, 4..7, 8..13.
+        let (_t, mut d) = doc("one\ntwo\nthree\nfour");
+        d.select(1, 14);
+        assert_eq!(split_into_lines(&mut d), Some(3));
+        // Without the line breaks, and not the empty start of "four".
+        assert_eq!(carets(&d), vec![(1, 3), (4, 7), (8, 13)]);
+        assert_eq!(d.view.caret, 3);
+        d.view.extra.clear();
+        d.select(5, 21);
+        assert_eq!(split_into_lines(&mut d), Some(3));
+        assert_eq!(carets(&d), vec![(5, 7), (8, 13), (14, 18)]);
+        // Typing replaces every piece.
+        assert!(edit_all(&mut d, MultiEdit::Insert("x".into())));
+        assert_eq!(text(&d), "one\ntx\nx\nx");
+        // CRLF: the pair is left out.
+        let (_t, mut d) = doc("ab\r\ncd\r\n");
+        d.select(0, 8);
+        assert_eq!(split_into_lines(&mut d), Some(2));
+        assert_eq!(carets(&d), vec![(0, 2), (4, 6)]);
+    }
+
+    #[test]
+    fn too_many_lines_change_nothing() {
+        let (_t, mut d) = doc(&"x\n".repeat(MAX_CURSORS + 1));
+        let len = d.buf.len();
+        d.select(0, len);
+        assert_eq!(split_into_lines(&mut d), None);
+        assert!(d.view.extra.is_empty());
+        assert_eq!((d.view.anchor, d.view.caret), (0, len));
+        d.select(0, len - 2);
+        assert_eq!(split_into_lines(&mut d), Some(MAX_CURSORS));
+    }
+
+    #[test]
+    fn set_all_makes_the_given_one_the_main_cursor() {
+        let (_t, mut d) = doc("ab ab ab");
+        set_all(&mut d, &[(0, 2), (3, 5), (6, 8)], 1);
+        assert_eq!((d.view.anchor, d.view.caret), (3, 5));
+        assert_eq!(carets(&d), vec![(0, 2), (3, 5), (6, 8)]);
     }
 
     #[test]
