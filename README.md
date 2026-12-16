@@ -44,8 +44,9 @@ OS cache; how they were measured is under [Measured performance](#measured-perfo
 - **Search at about 4 GB/s** (plain text and simple regular expressions, on a file in the OS
   cache). Plain text or regex, Find All, a filter
   view that works like `grep`, and Replace All streamed through a 10 GB file with bounded memory.
-- **Real editing, safe saving.** Undo, multiple cursors, column selection, and sorting and text
-  operations on files of any size. Saves write a temporary file and replace the original
+- **Real editing, safe saving.** Undo, multiple cursors as in Sublime Text (Ctrl+D, Alt+F3,
+  Ctrl+Alt+↑/↓, Ctrl+click), column selection, and sorting and text operations on files of any
+  size. Saves write a temporary file and replace the original
   atomically, and a recovery journal brings unsaved edits back after a crash.
 - **Made for logs.** Follow mode like `tail -F` — with alerts: a system notification and a sound
   when a line like `ERROR|FATAL` arrives, an error surge, a message pattern never seen before or

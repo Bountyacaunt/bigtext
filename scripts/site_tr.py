@@ -89,7 +89,7 @@ T = {
         ("Rahat bir kod düzenleyici de", "Python, JavaScript, TypeScript, Java, C#, C/C++, Go, Rust, PHP, kabuk betikleri, "
          "YAML ve daha fazlası için One Dark, Monokai, GitHub veya Solarized renklerinde sözdizimi renkleri; Sublime "
          "Text'teki gibi bir klasör kenar çubuğu; dosya bulmak için Ctrl+P, bir dosyanın işlev ve sınıfları için Ctrl+R, "
-         "satırları yorum yapmak için Ctrl+/ ve kendiliğinden kapanan parantezler. Yalnızca ekrandaki satırlar renklenir, "
+         "satırları yorum yapmak için Ctrl+/ ve kendiliğinden kapanan parantezler. Sublime Text'teki gibi çoklu imleç: Ctrl+D, Alt+F3, Ctrl+Alt+↑/↓ ve Ctrl+tıklama. Yalnızca ekrandaki satırlar renklenir, "
          "böylece devasa bir dosya da aynı hızda kalır."),
         ("Sunuculardaki loglar", "user@server:/var/log/app.log'u anahtarlarınızla SSH üzerinden, bir https:// dosyasını ya da AWS anahtarlarınızla bir s3:// nesnesini (MinIO ve diğer S3 uyumlu depolar da) indirmeden açın: yalnızca ekrandaki kısım gelir, SSH üzerinden aramalar sunucuda çalışır. Ya da bir logun son megabaytlarını tail -F gibi izleyin."),
         ("Web sunucusu logları", "nginx ve Apache erişim logları, AWS yük dengeleyici ve IIS logları ile syslog, her alan için bir sütunu olan bir tablo olarak açılır. Web log raporu tek geçişte en çok istenen URL'leri, dakika başına 5xx hatalarını ve en yavaş istekleri verir: 1 GB'lık bir log 2 saniyeden kısa sürede. Kendi biçiminizdeki bir log da aynı şekilde açılır: Dosya → Log biçimleri… her sütun için adlandırılmış bir grubu olan bir düzenli ifade alır."),

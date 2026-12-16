@@ -96,7 +96,7 @@ T = {
         ("Auch ein angenehmer Code-Editor", "Syntaxfarben für Python, JavaScript, TypeScript, Java, C#, C/C++, Go, "
          "Rust, PHP, Shell-Skripte, YAML und mehr, in One Dark, Monokai, GitHub oder Solarized; eine Ordner-Seitenleiste "
          "wie in Sublime Text; Strg+P findet eine Datei, Strg+R die Funktionen und Klassen einer Datei, Strg+/ "
-         "kommentiert Zeilen aus, und Klammern schließen sich selbst. Eingefärbt werden nur die Zeilen auf dem "
+         "kommentiert Zeilen aus, und Klammern schließen sich selbst. Mehrere Cursor wie in Sublime Text: Strg+D, Alt+F3, Strg+Alt+↑/↓ und Strg+Klick. Eingefärbt werden nur die Zeilen auf dem "
          "Bildschirm, darum bleibt eine riesige Datei genauso schnell."),
         ("Logs auf Servern", "user@server:/var/log/app.log über SSH mit Ihren Schlüsseln öffnen, eine Datei unter https:// oder ein s3://-Objekt mit Ihren AWS-Schlüsseln (auch MinIO und andere S3-kompatible Speicher), ohne sie herunterzuladen: Nur das Angezeigte wird übertragen, und über SSH laufen Suchen auf dem Server. Oder die letzten Megabytes eines Logs wie tail -F verfolgen."),
         ("Webserver-Logs", "Zugriffslogs von nginx und Apache, Logs von AWS Load Balancern und IIS sowie syslog öffnen sich als Tabelle mit einer Spalte je Feld. Der Web-Log-Bericht liefert in einem Durchgang die Top-URLs, die 5xx-Fehler pro Minute und die langsamsten Anfragen: ein 1-GB-Log in unter 2 Sekunden. Ein Log in einem eigenen Format öffnet sich genauso: Datei → Log-Formate… nimmt einen regulären Ausdruck mit einer benannten Gruppe je Spalte."),

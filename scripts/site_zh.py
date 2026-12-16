@@ -80,7 +80,7 @@ T = {
          "以及在上次关闭的位置打开的窗口。"),
         ("也是顺手的代码编辑器", "为 Python、JavaScript、TypeScript、Java、C#、C/C++、Go、Rust、PHP、Shell 脚本、YAML 等"
          "提供 One Dark、Monokai、GitHub 或 Solarized 配色的语法高亮；类似 Sublime Text 的文件夹侧边栏；Ctrl+P 查找文件，"
-         "Ctrl+R 列出文件中的函数和类，Ctrl+/ 注释行，括号自动闭合。只给屏幕上的行着色，所以超大文件依旧飞快。"),
+         "Ctrl+R 列出文件中的函数和类，Ctrl+/ 注释行，括号自动闭合。像 Sublime Text 一样的多光标：Ctrl+D、Alt+F3、Ctrl+Alt+↑/↓ 和 Ctrl+单击。只给屏幕上的行着色，所以超大文件依旧飞快。"),
         ("服务器上的日志", "用你的密钥通过 SSH 打开 user@server:/var/log/app.log，或打开 https:// 文件，或用你的 AWS 密钥打开 s3:// 对象（MinIO 等 S3 兼容存储也可以），无需下载：只传输屏幕上的部分，通过 SSH 时搜索在服务器上运行。也可以像 tail -F 一样跟踪日志的最后几 MB。"),
         ("Web 服务器日志", "nginx 和 Apache 访问日志、AWS 负载均衡器和 IIS 日志以及 syslog 都能以表格打开，每个字段一列。Web 日志报告一次遍历即可给出热门 URL、每分钟的 5xx 错误和最慢的请求：1 GB 日志不到 2 秒。自定义格式的日志也能这样打开：在 文件 → 日志格式… 中填写每列一个命名分组的正则表达式。"),
         ("容器和服务日志", "从列表中选择 Docker 或 Podman 容器、Kubernetes Pod 或 systemd 服务，可以在本机，也可以通过 SSH 在服务器上，然后打开它的日志：最后若干行或最近若干分钟，并随增长持续跟踪。Pod 会显示重启次数，还能打开它上次重启前的运行日志，崩溃的错误就在那里。"),

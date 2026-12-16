@@ -94,7 +94,7 @@ T = {
         ("También un editor de código cómodo", "Colores de sintaxis para Python, JavaScript, TypeScript, Java, C#, "
          "C/C++, Go, Rust, PHP, scripts de shell, YAML y más, en One Dark, Monokai, GitHub o Solarized; una barra "
          "lateral de carpeta como en Sublime Text; Ctrl+P para encontrar un archivo, Ctrl+R para las funciones y clases "
-         "de un archivo, Ctrl+/ para comentar líneas y corchetes que se cierran solos. Solo se colorean las filas en "
+         "de un archivo, Ctrl+/ para comentar líneas y corchetes que se cierran solos. Varios cursores como en Sublime Text: Ctrl+D, Alt+F3, Ctrl+Alt+↑/↓ y Ctrl+clic. Solo se colorean las filas en "
          "pantalla, así que un archivo enorme sigue igual de rápido."),
         ("Logs en servidores", "Abre user@server:/var/log/app.log por SSH con tus claves, un archivo https:// o un objeto s3:// con tus claves de AWS (también MinIO y otros almacenes compatibles con S3), sin descargarlo: solo llega lo que está en pantalla, y por SSH las búsquedas se ejecutan en el servidor. O sigue los últimos megabytes de un log como tail -F."),
         ("Logs de servidores web", "Los logs de acceso de nginx y Apache, los de los balanceadores de carga de AWS y de IIS, y syslog se abren como una tabla con una columna por campo. El informe del log web da en una pasada las URL principales, los errores 5xx por minuto y las solicitudes más lentas: un log de 1 GB en menos de 2 segundos. Un log con un formato propio se abre igual: Archivo → Formatos de log… acepta una expresión regular con un grupo con nombre por columna."),
