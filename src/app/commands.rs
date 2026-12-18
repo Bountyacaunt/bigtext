@@ -725,6 +725,7 @@ impl Cmd {
             | Cmd::Portable
             | Cmd::UnpackDir
             | Cmd::CheckUpdates
+            | Cmd::PerfOverlay
             | Cmd::About => "Help",
             Cmd::AskAi | Cmd::AiSettings | Cmd::AiExplain | Cmd::AiReport => "AI",
             _ => "View",
@@ -1761,23 +1762,20 @@ impl BigTextApp {
                 }
             });
             top_menu(ui, tr("View"), max_height, |ui| {
-                run = run.or(self.item(ui, Cmd::Sidebar));
-                ui.separator();
+                // Grouped as in EmEditor's View menu: wrapping, what the text shows, other ways to
+                // see the file, then the window's bars and the looks.
                 run = run.or(self.item(ui, Cmd::WordWrap));
                 self.wrap_menu(ui);
-                for c in [Cmd::HexView, Cmd::TableView, Cmd::CheckRows, Cmd::JsonStructure, Cmd::JsonFields, Cmd::LogFields, Cmd::JsonlTable, Cmd::Follow, Cmd::Alerts, Cmd::SplitView, Cmd::CompareSideBySide] {
+                ui.separator();
+                for c in [Cmd::LineNumbers, Cmd::ColumnRuler] {
                     run = run.or(self.item(ui, c));
                 }
-                self.link_menu(ui);
-                ui.menu_button(tr("Folding"), |ui| {
-                    for c in Cmd::FOLDING {
+                ui.menu_button(tr("Marks"), |ui| {
+                    for c in [Cmd::ShowWhitespace, Cmd::ShowBreaks, Cmd::ReadingOrder] {
                         run = run.or(self.item(ui, c));
                     }
                 });
-                ui.separator();
-                for c in [Cmd::Syntax, Cmd::ShowWhitespace, Cmd::ShowBreaks, Cmd::ReadingOrder, Cmd::JsonCrumb] {
-                    run = run.or(self.item(ui, c));
-                }
+                run = run.or(self.item(ui, Cmd::Syntax));
                 let mut lang_changed = false;
                 if let Some(d) = self.docs.get_mut(self.active) {
                     let auto = d.auto_lang();
@@ -1801,47 +1799,77 @@ impl BigTextApp {
                 if lang_changed {
                     self.persist_state();
                 }
-                for c in [Cmd::Highlights, Cmd::LevelBar] {
+                run = run.or(self.item(ui, Cmd::Highlights));
+                ui.menu_button(tr("Folding"), |ui| {
+                    for c in Cmd::FOLDING {
+                        run = run.or(self.item(ui, c));
+                    }
+                });
+                ui.separator();
+                ui.menu_button(tr("View mode"), |ui| {
+                    for c in [Cmd::HexView, Cmd::TableView, Cmd::CheckRows, Cmd::JsonStructure, Cmd::JsonFields, Cmd::LogFields, Cmd::JsonlTable] {
+                        run = run.or(self.item(ui, c));
+                    }
+                });
+                ui.menu_button(tr("Window"), |ui| {
+                    for c in [Cmd::SplitView, Cmd::CompareSideBySide] {
+                        run = run.or(self.item(ui, c));
+                    }
+                    self.link_menu(ui);
+                });
+                ui.menu_button(tr("Follow file"), |ui| {
+                    for c in [Cmd::Follow, Cmd::Alerts] {
+                        run = run.or(self.item(ui, c));
+                    }
+                });
+                ui.separator();
+                run = run.or(self.item(ui, Cmd::Sidebar));
+                ui.menu_button(tr("Toolbars"), |ui| {
+                    for c in [Cmd::Toolbar, Cmd::FindBar, Cmd::CsvBar, Cmd::LevelBar, Cmd::JsonCrumb] {
+                        run = run.or(self.item(ui, c));
+                    }
+                });
+                for c in [Cmd::Fullscreen, Cmd::Zen] {
                     run = run.or(self.item(ui, c));
                 }
                 ui.separator();
-                ui.menu_button(tr("Theme"), |ui| {
-                    if ui.radio(self.settings.theme_system, tr(Cmd::SystemTheme.label())).clicked() {
-                        run = Some(Cmd::SystemTheme);
+                ui.menu_button(tr("Text size"), |ui| {
+                    for c in [Cmd::ZoomIn, Cmd::ZoomOut, Cmd::ZoomReset] {
+                        run = run.or(self.item(ui, c));
                     }
-                    for t in super::theme::Theme::ALL {
-                        if ui.radio(!self.settings.theme_system && self.settings.theme == t, tr(t.label())).clicked() {
-                            run = Some(Cmd::Theme(t));
+                });
+                ui.menu_button(tr("Appearance"), |ui| {
+                    ui.menu_button(tr("Theme"), |ui| {
+                        if ui.radio(self.settings.theme_system, tr(Cmd::SystemTheme.label())).clicked() {
+                            run = Some(Cmd::SystemTheme);
                         }
-                    }
-                    ui.separator();
-                    run = run.or(self.item(ui, Cmd::DarkTheme));
-                    run = run.or(self.item(ui, Cmd::ColourBlind));
-                    ui.separator();
-                    ui.menu_button(tr("Code colours"), |ui| {
-                        for t in super::theme::CodeTheme::ALL {
-                            if ui.radio(self.settings.code_theme == t, tr(t.label())).clicked() {
-                                run = Some(Cmd::CodeTheme(t));
+                        for t in super::theme::Theme::ALL {
+                            if ui.radio(!self.settings.theme_system && self.settings.theme == t, tr(t.label())).clicked() {
+                                run = Some(Cmd::Theme(t));
+                            }
+                        }
+                        ui.separator();
+                        run = run.or(self.item(ui, Cmd::DarkTheme));
+                        run = run.or(self.item(ui, Cmd::ColourBlind));
+                        ui.separator();
+                        ui.menu_button(tr("Code colours"), |ui| {
+                            for t in super::theme::CodeTheme::ALL {
+                                if ui.radio(self.settings.code_theme == t, tr(t.label())).clicked() {
+                                    run = Some(Cmd::CodeTheme(t));
+                                }
+                            }
+                        });
+                    });
+                    ui.menu_button(tr("Interface scale"), |ui| {
+                        for s in super::theme::SCALES {
+                            if ui.radio(self.settings.scale == s, format!("{s} %")).on_hover_text(tr("Menus and dialogs; the text has its own size (Ctrl+wheel)")).clicked() {
+                                run = Some(Cmd::Scale(s));
                             }
                         }
                     });
+                    self.language_menu(ui);
+                    run = run.or(self.item(ui, Cmd::Font));
                 });
-                ui.menu_button(tr("Interface scale"), |ui| {
-                    for s in super::theme::SCALES {
-                        if ui.radio(self.settings.scale == s, format!("{s} %")).on_hover_text(tr("Menus and dialogs; the text has its own size (Ctrl+wheel)")).clicked() {
-                            run = Some(Cmd::Scale(s));
-                        }
-                    }
-                });
-                self.language_menu(ui);
-                run = run.or(self.item(ui, Cmd::Font));
-                ui.separator();
-                for c in [Cmd::Fullscreen, Cmd::Zen, Cmd::Toolbar, Cmd::FindBar, Cmd::CsvBar, Cmd::LineNumbers, Cmd::ColumnRuler] {
-                    run = run.or(self.item(ui, c));
-                }
-                for c in [Cmd::ZoomIn, Cmd::ZoomOut, Cmd::ZoomReset, Cmd::PerfOverlay] {
-                    run = run.or(self.item(ui, c));
-                }
             });
             top_menu(ui, tr("AI"), max_height, |ui| {
                 for c in [Cmd::AskAi, Cmd::AiExplain, Cmd::AiReport] {
@@ -1851,7 +1879,7 @@ impl BigTextApp {
                 run = run.or(self.item(ui, Cmd::AiSettings));
             });
             top_menu(ui, tr("Help"), max_height, |ui| {
-                for c in [Cmd::Palette, Cmd::Shortcuts] {
+                for c in [Cmd::Palette, Cmd::Shortcuts, Cmd::PerfOverlay] {
                     run = run.or(self.item(ui, c));
                 }
                 ui.separator();
