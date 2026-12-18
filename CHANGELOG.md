@@ -15,6 +15,16 @@ All notable changes to BigText. Each release on
   and it doesn't push the text down; F3, Ctrl+F, Ctrl+H and Ctrl+Shift+F work in it too.
   Ctrl+F opens it without the replace field, Ctrl+H with it. **View → Compact find bar**
   brings back the row over the text; every feature and shortcut works the same in both.
+- **The View menu is grouped**, as EmEditor's is: wrapping, line numbers and rulers, then
+  submenus: Marks (spaces, line breaks, right-to-left order), View mode (hex, table, JSON and
+  log views), Window (split, side by side, linked scrolling), Follow file, Toolbars, Text size
+  and Appearance (theme, interface scale, language, font). It went from about 40 lines to
+  about 20. Every command and shortcut is the same; Performance overlay (F12) moved to Help.
+
+### Fixed
+
+- A menu taller than the room under the menu bar scrolls; before, egui moved it up over the
+  bar and the button that opened it.
 
 ## 0.26.0 — 2026-12-16
 

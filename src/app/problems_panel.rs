@@ -77,7 +77,7 @@ impl BigTextApp {
         };
         let Some(dialect) = d.table_state.dialect.filter(|_| d.is_ready()) else {
             self.notify(
-                tr("Open the file as a table first (View → Table view).").into(),
+                tr("Open the file as a table first (View → View mode → Table view).").into(),
                 None,
             );
             return;

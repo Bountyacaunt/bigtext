@@ -249,7 +249,7 @@ impl BigTextApp {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
                     .small_button("×")
-                    .on_hover_text(tr("Hide the level bar (View → Log level bar)"))
+                    .on_hover_text(tr("Hide the level bar (View → Toolbars → Log level bar)"))
                     .clicked()
                 {
                     hide = true;

@@ -83,7 +83,7 @@ keyboard shortcuts.
   file at a glance.
 - **Logs in step**: **Search → Go to this time in all tabs** (Ctrl+Alt+T) moves every other open
   log to the caret line's time (marked ◆; UTC offsets are converted when both logs give them), and
-  **View → Link scrolling with ▸** shows two logs side by side, the second following the first
+  **View → Window → Link scrolling with ▸** shows two logs side by side, the second following the first
   by time (with a skew in the status bar), line number or position in the file.
 - **Go to time** (Ctrl+Shift+T): type `14:32:05` or `2024-05-01 14:32:05` to jump to the first
   log line at or after that time. A binary search over byte offsets reads only a few hundred
@@ -93,7 +93,7 @@ keyboard shortcuts.
   between its first and last line (**Δt**).
 - **Find window or compact bar**: the search is a window like EmEditor's, with the fields one
   under another, named checkboxes and a column of buttons (Ctrl+F: find, Ctrl+H: with the
-  replace field), in a window of its own that can go past BigText's edges; **View → Compact find bar** shows it as one row over the text instead.
+  replace field), in a window of its own that can go past BigText's edges; **View → Toolbars → Compact find bar** shows it as one row over the text instead.
 - **Search history**: the ▾ button next to the find field, or Up/Down inside it, brings back
   recent patterns (kept across sessions).
 - **Ctrl+F** puts selected text (one line, up to 256 bytes) into the find field and selects
@@ -146,26 +146,26 @@ keyboard shortcuts.
 - **Screen readers**: menus, dialogs, the search bar and lists go to screen readers through
   AccessKit; the text view is a multi-line text field with the rows on screen, the caret, the
   selection and "Ln N, Col M", and finished work (file opened, saved, matches found) is announced.
-- **Themes**: View → Theme offers **Same as the system** (the default until a theme is chosen:
+- **Themes**: View → Appearance → Theme offers **Same as the system** (the default until a theme is chosen:
   dark or light as Windows, macOS or the Linux desktop is set, also when that changes on Windows
   and macOS; light when the system does not say), Dark, Light, High contrast dark and High
   contrast light, and
   **Colour-blind-safe colours** (the Okabe-Ito palette) for everything BigText paints itself:
   syntax and log levels, highlights, merged logs, scrollbar marks, search hits, the histogram and
-  the status bar. **View → Interface scale** (100–200 %) enlarges menus and dialogs, leaving the
+  the status bar. **View → Appearance → Interface scale** (100–200 %) enlarges menus and dialogs, leaving the
   text at its own size.
 - **Full screen and zen mode**: F11 for full screen; View → Zen mode (Ctrl+Shift+F11) hides the
   menu, tab, level and status bars (the menu comes back at the top edge, Esc leaves); View → Line
   numbers turns the gutter off in the text and table views; View → Column ruler shows a scale of
   columns above the text (a tick per column, numbers every 10, counted from 0) with the caret's
   column marked, scrolling with the text and following tabs, wide characters and wrapped rows.
-- **Toolbar** (View → Toolbar, off by default): icon buttons under the menu for new, open, save,
+- **Toolbar** (View → Toolbars → Toolbar, off by default): icon buttons under the menu for new, open, save,
   cut, copy, paste, undo, redo, find (previous, next, replace, go to line), find in files, filter,
   word wrap, font, line numbers, column ruler, spaces and tabs, line breaks, table, hex and split
   views, read-only, follow and the command palette. Toggles show pressed while on, Save is grey
   until there is an edit, and the buttons that do not fit the window go into a » menu. Edit →
   Cut, Copy and Paste are in the menu too.
-- **CSV toolbar** (under the tab bar: always over a table, over text with View → CSV toolbar):
+- **CSV toolbar** (under the tab bar: always over a table, over text with View → Toolbars → CSV toolbar):
   Text, then Comma, Semicolon, Tab, Pipe and Custom (your own character, chosen with ▾) split
   the document into columns as a table without changing the file; Columns ▾ has the selected
   column's commands (sort, statistics, chart, filters, group, pivot, compare, rename, move,
@@ -183,7 +183,7 @@ keyboard shortcuts.
   `tail -F` it survives log rotation: when the file is truncated (copytruncate) or renamed away
   and created again, it goes on in the new file, with a button to open the rotated one
   (`app.log.1`); the status bar shows FOLLOW ×n.
-- **Alerts on new lines** (View → Alerts on new lines…): patterns for a followed tab — text or
+- **Alerts on new lines** (View → Follow file → Alerts on new lines…): patterns for a followed tab — text or
   regex, with case and whole-word options, and a menu of recent ones. Each complete line added
   from then on that matches one is listed (a click goes to it), counted on the tab (🔔3 while you
   are elsewhere) and in the status bar, and announced with a **system notification** (Windows'
@@ -232,7 +232,7 @@ keyboard shortcuts.
   URL `%xx`, hex, HTML entities and JSON string escapes, on the selection or the word at the
   caret. A result that is not text for the document (bytes, characters its encoding lacks) opens
   in a window with Copy and Open in a new tab instead of replacing anything.
-- **Font** (View → Font…): the monospaced fonts installed on the system (Consolas, Cascadia,
+- **Font** (View → Appearance → Font…): the monospaced fonts installed on the system (Consolas, Cascadia,
   JetBrains Mono, DejaVu Sans Mono, Menlo, …) or any `.ttf`/`.otf`/`.ttc` file, with a preview
   and a warning for fonts that are not monospaced; the built-in font stays as the fallback
   for missing characters. Kept across sessions.
@@ -256,10 +256,10 @@ keyboard shortcuts.
   letters cost nothing more: their bytes are only scanned for them (about 35 ns for a log
   line); a row with them takes about 7 µs for 120 characters. Explicit direction controls
   (U+202A–U+202E, U+2066–U+2069) are not applied, so they cannot rearrange code the way the
-  "Trojan Source" attack does. **View → Right-to-left text in reading order** turns it off (the
+  "Trojan Source" attack does. **View → Marks → Right-to-left text in reading order** turns it off (the
   stored order, as before); kept across sessions.
 - **Interface languages**: English, Russian, Uzbek, Simplified Chinese, Spanish, Brazilian
-  Portuguese, German, Turkish and Traditional Chinese (Taiwan) (View → Language), kept across
+  Portuguese, German, Turkish and Traditional Chinese (Taiwan) (View → Appearance → Language), kept across
   sessions; a first start speaks the system's language when it is one of them (`zh-TW`,
   `zh-HK`, `zh-MO` and `zh-Hant` pick Traditional Chinese). In Chinese a system font with its
   characters (Microsoft YaHei, or Microsoft JhengHei for Traditional, PingFang, Noto Sans CJK…)
@@ -310,11 +310,11 @@ keyboard shortcuts.
   guides at each level instead of whitespace marks (the step — 2 or 4 spaces, or tabs — is
   guessed from the start of the file; blank lines carry the guides of the lines around them).
   Show spaces and tabs is switched for code apart from other text, so logs can keep showing it.
-  **View → Theme → Code colours** picks the palette of code apart from the interface's theme:
+  **View → Appearance → Theme → Code colours** picks the palette of code apart from the interface's theme:
   One Dark / One Light (following the theme), Monokai, GitHub Dark, GitHub Light, Solarized Dark
   or Solarized Light — background, text, line numbers, caret and every kind of token; Copy as
   HTML uses it too. The high-contrast themes and colour-blind-safe colours keep their own.
-- **CSV / TSV table view**: `.csv` and `.tsv` files open as a table (View → Table view or
+- **CSV / TSV table view**: `.csv` and `.tsv` files open as a table (View → View mode → Table view or
   Ctrl+T switches any file between table and text). The delimiter (comma, semicolon, tab, pipe)
   is detected from the first records and can be changed in the CSV toolbar; quoted fields follow
   RFC 4180, and a record whose quoted fields hold line breaks is one row (the gutter shows the
@@ -372,7 +372,7 @@ keyboard shortcuts.
   It can ignore white space, case, timestamps and a mask regex (`bigtext diff -w -i -t --mask`).
   Unsaved edits are compared too; **Compare with the saved file** shows what you changed
   before Ctrl+S, **Compare with the backup (.bak)** what the last save changed.
-  **View → Compare side by side** shows the other file beside the document: removed lines red
+  **View → Window → Compare side by side** shows the other file beside the document: removed lines red
   with −, added green with +, the changed part of a changed line brighter, and the two panes
   scroll together (the pane under the pointer leads).
   **Save as .diff…** in the compare panel writes a standard unified diff (3 lines of context,
@@ -493,13 +493,13 @@ keyboard shortcuts.
   Delete, Enter and Tab change the text at all of them, and the arrows (by words with Ctrl)
   move them all.
 - **Matching brackets and tags** highlighted next to the caret; Ctrl+] jumps to the partner.
-  **View → Show spaces and tabs** shows them as `·` and `→` (on or off for code and for other
-  text separately); **View → Show line breaks and end of file** marks LF / CRLF / CR as `↓` / `↵` /
+  **View → Marks → Show spaces and tabs** shows them as `·` and `→` (on or off for code and for other
+  text separately); **View → Marks → Show line breaks and end of file** marks LF / CRLF / CR as `↓` / `↵` /
   `←` and the end of the file as `[EOF]`.
-- **JSON and XML**: **View → Structure** (Ctrl+Shift+J), an outline opened node by node (fine for a
+- **JSON and XML**: **View → View mode → Structure** (Ctrl+Shift+J), an outline opened node by node (fine for a
   root array of millions of items, or an XML element tree), jumping to a path like `$.items[1234].id`
   (or `/catalog/item[1234]/price`) and copying the
-  path at the caret; **View → Open JSON Lines as table**.
+  path at the caret; **View → View mode → Open JSON Lines as table**.
 - **Folding**: View → Folding ▸ Fold (Ctrl+Shift+{) folds the object, array or XML element at
   the caret into one row with a "… 1,234 lines …" chip (a click opens it again); Fold all at
   level 1 or 2 folds a JSON document's values at that depth. The ranges are found in the
@@ -587,7 +587,7 @@ keyboard shortcuts.
   `if(…)`, `regex(…)`), previewed as you type (`bigtext-cli derive`).
 - **Chart…** of a column: the distribution of its numbers, times or most frequent texts as bars
   under the table; a bar filters the rows to it.
-- **Check rows…** (a column's menu, or View → Check table rows…): every record with another field
+- **Check rows…** (a column's menu, or View → View mode → Check table rows…): every record with another field
   count, a stray or unclosed quote, a control character or text in a number column, listed under
   the table with its line; **Save rows…** writes them to a file.
 - **More table tools**: **Group rows by this column…** (counts, with sums of another column),
