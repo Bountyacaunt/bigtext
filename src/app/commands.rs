@@ -970,6 +970,20 @@ fn matches(query: &str, text: &str) -> bool {
         .all(|w| t.contains(w))
 }
 
+/// A menu of the menu bar whose entries scroll when they do not fit under the bar. Without the
+/// limit egui keeps a menu taller than the space below inside the window by moving it up, over
+/// the menu bar and the button that opened it.
+fn top_menu(ui: &mut egui::Ui, title: &str, max_height: f32, add: impl FnOnce(&mut egui::Ui)) {
+    ui.menu_button(title, |ui| {
+        // The menu's area offers only the size it had last frame (or a default one), so the
+        // scroll area is told how tall it may be; it still shrinks to a shorter menu.
+        egui::ScrollArea::vertical()
+            .max_height(max_height)
+            .min_scrolled_height(max_height)
+            .show(ui, add);
+    });
+}
+
 impl BigTextApp {
     pub(crate) fn run(&mut self, ctx: &egui::Context, cmd: Cmd) {
         fn doc(app: &mut BigTextApp) -> Option<&mut super::document::Document> {
@@ -1572,7 +1586,13 @@ impl BigTextApp {
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
         let mut run = None;
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button(tr("File"), |ui| {
+            // The room under the bar, less the menu's frame.
+            let max_height = ui.ctx().content_rect().bottom()
+                - ui.min_rect().bottom()
+                - ui.spacing().menu_margin.sum().y
+                - 2.0 * ui.visuals().window_stroke.width
+                - 2.0;
+            top_menu(ui, tr("File"), max_height, |ui| {
                 for c in [Cmd::New, Cmd::Open, Cmd::OpenHex, Cmd::OpenFolder, Cmd::OpenRemote, Cmd::OpenLogSource, Cmd::CloseFolder, Cmd::Save, Cmd::SaveAs] {
                     run = run.or(self.item(ui, c));
                 }
@@ -1697,7 +1717,7 @@ impl BigTextApp {
                     run = run.or(self.item(ui, c));
                 }
             });
-            ui.menu_button(tr("Edit"), |ui| {
+            top_menu(ui, tr("Edit"), max_height, |ui| {
                 for c in [Cmd::Undo, Cmd::Redo] {
                     run = run.or(self.item(ui, c));
                 }
@@ -1731,7 +1751,7 @@ impl BigTextApp {
                 ui.separator();
                 run = run.or(self.item(ui, Cmd::ReadOnly));
             });
-            ui.menu_button(tr("Search"), |ui| {
+            top_menu(ui, tr("Search"), max_height, |ui| {
                 for c in [Cmd::Find, Cmd::Replace, Cmd::FindNext, Cmd::FindPrev, Cmd::FindAll, Cmd::Filter, Cmd::FilterWithin, Cmd::NextResult, Cmd::PrevResult, Cmd::FindInFiles, Cmd::NextLevel, Cmd::PrevLevel, Cmd::FollowId, Cmd::IdPatterns] {
                     run = run.or(self.item(ui, c));
                 }
@@ -1740,7 +1760,7 @@ impl BigTextApp {
                     run = run.or(self.item(ui, c));
                 }
             });
-            ui.menu_button(tr("View"), |ui| {
+            top_menu(ui, tr("View"), max_height, |ui| {
                 run = run.or(self.item(ui, Cmd::Sidebar));
                 ui.separator();
                 run = run.or(self.item(ui, Cmd::WordWrap));
@@ -1823,14 +1843,14 @@ impl BigTextApp {
                     run = run.or(self.item(ui, c));
                 }
             });
-            ui.menu_button(tr("AI"), |ui| {
+            top_menu(ui, tr("AI"), max_height, |ui| {
                 for c in [Cmd::AskAi, Cmd::AiExplain, Cmd::AiReport] {
                     run = run.or(self.item(ui, c));
                 }
                 ui.separator();
                 run = run.or(self.item(ui, Cmd::AiSettings));
             });
-            ui.menu_button(tr("Help"), |ui| {
+            top_menu(ui, tr("Help"), max_height, |ui| {
                 for c in [Cmd::Palette, Cmd::Shortcuts] {
                     run = run.or(self.item(ui, c));
                 }
