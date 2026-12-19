@@ -63,7 +63,7 @@ OS cache; how they were measured is under [Measured performance](#measured-perfo
 - **Parquet and Arrow.** A `.parquet` file or an Arrow IPC file opens as a table of its rows,
   and **File → Parquet / Arrow file info…** shows its columns, types, min / max, row groups and
   metadata from the footer; checked columns open on their own, or the file as JSON Lines.
-- **SQL dumps.** **File → SQL dump tables…** lists the tables of a mysqldump, pg_dump or SQLite
+- **SQL dumps.** **File → Convert data → SQL dump tables…** lists the tables of a mysqldump, pg_dump or SQLite
   dump with their rows and sizes (a 1 GB dump in about a second), saves one table or several as
   a file that restores on its own, and splits the dump into a file per table. A table's rows
   show in a grid and save as CSV or JSON Lines, without restoring the database.
