@@ -1594,25 +1594,36 @@ impl BigTextApp {
                 - 2.0 * ui.visuals().window_stroke.width
                 - 2.0;
             top_menu(ui, tr("File"), max_height, |ui| {
-                for c in [Cmd::New, Cmd::Open, Cmd::OpenHex, Cmd::OpenFolder, Cmd::OpenRemote, Cmd::OpenLogSource, Cmd::CloseFolder, Cmd::Save, Cmd::SaveAs] {
+                for c in [Cmd::New, Cmd::Open] {
                     run = run.or(self.item(ui, c));
                 }
-                ui.checkbox(&mut self.settings.backup_on_save, tr("Keep backup (.bak) on save"));
-                if ui.checkbox(&mut self.recovery.enabled, tr("Keep a recovery journal of unsaved edits")).on_hover_text(tr("After a crash or a power cut, the next start offers to put the edits back")).changed() {
-                    self.persist_state();
-                }
-                if let Some(d) = self.docs.get_mut(self.active) {
-                    ui.menu_button(tr("Line endings on save"), |ui| {
-                        ui.radio_value(&mut d.eol_on_save, None, tr("Keep as is"));
-                        ui.radio_value(&mut d.eol_on_save, Some(LineEnding::Lf), tr("Convert to LF"));
-                        ui.radio_value(&mut d.eol_on_save, Some(LineEnding::CrLf), tr("Convert to CRLF"));
-                        ui.radio_value(&mut d.eol_on_save, Some(LineEnding::Cr), tr("Convert to CR"));
-                        if super::status_bar::lone_cr_applies(d) {
-                            ui.separator();
-                            let can = matches!(d.eol_on_save, Some(LineEnding::Lf | LineEnding::CrLf));
-                            ui.add_enabled(can, egui::Checkbox::new(&mut d.eol_lone_cr, tr("Lone CR characters become line breaks too"))).on_hover_text(tr("Otherwise a CR not followed by LF (shown as ←) stays as it is"));
+                ui.menu_button(tr("Open in another way"), |ui| {
+                    for c in [Cmd::OpenHex, Cmd::OpenFolder, Cmd::OpenRemote, Cmd::OpenLogSource] {
+                        run = run.or(self.item(ui, c));
+                    }
+                });
+                let recent = self.recent.clone();
+                ui.add_enabled_ui(!recent.is_empty(), |ui| {
+                    ui.menu_button(tr("Open recent"), |ui| {
+                        for p in recent {
+                            if ui.button(file::display_path(&p)).clicked() {
+                                self.open_path(p);
+                            }
+                        }
+                        ui.separator();
+                        if ui.button(tr("Clear list")).clicked() {
+                            self.recent.clear();
+                            self.persist_state();
                         }
                     });
+                });
+                ui.menu_button(tr("Sessions"), |ui| self.sessions_menu(ui));
+                for c in [Cmd::Case, Cmd::CloseFolder] {
+                    run = run.or(self.item(ui, c));
+                }
+                ui.separator();
+                for c in [Cmd::Save, Cmd::SaveAs] {
+                    run = run.or(self.item(ui, c));
                 }
                 ui.menu_button(tr("Save with encoding"), |ui| {
                     let choices = [
@@ -1644,74 +1655,82 @@ impl BigTextApp {
                         }
                     }
                 });
-                ui.menu_button(tr("Sessions"), |ui| self.sessions_menu(ui));
-                run = run.or(self.item(ui, Cmd::Case));
-                let recent = self.recent.clone();
-                ui.add_enabled_ui(!recent.is_empty(), |ui| {
-                    ui.menu_button(tr("Open recent"), |ui| {
-                        for p in recent {
-                            if ui.button(file::display_path(&p)).clicked() {
-                                self.open_path(p);
+                ui.menu_button(tr("Save options"), |ui| {
+                    ui.checkbox(&mut self.settings.backup_on_save, tr("Keep backup (.bak) on save"));
+                    if ui.checkbox(&mut self.recovery.enabled, tr("Keep a recovery journal of unsaved edits")).on_hover_text(tr("After a crash or a power cut, the next start offers to put the edits back")).changed() {
+                        self.persist_state();
+                    }
+                    if let Some(d) = self.docs.get_mut(self.active) {
+                        ui.menu_button(tr("Line endings on save"), |ui| {
+                            ui.radio_value(&mut d.eol_on_save, None, tr("Keep as is"));
+                            ui.radio_value(&mut d.eol_on_save, Some(LineEnding::Lf), tr("Convert to LF"));
+                            ui.radio_value(&mut d.eol_on_save, Some(LineEnding::CrLf), tr("Convert to CRLF"));
+                            ui.radio_value(&mut d.eol_on_save, Some(LineEnding::Cr), tr("Convert to CR"));
+                            if super::status_bar::lone_cr_applies(d) {
+                                ui.separator();
+                                let can = matches!(d.eol_on_save, Some(LineEnding::Lf | LineEnding::CrLf));
+                                ui.add_enabled(can, egui::Checkbox::new(&mut d.eol_lone_cr, tr("Lone CR characters become line breaks too"))).on_hover_text(tr("Otherwise a CR not followed by LF (shown as ←) stays as it is"));
                             }
-                        }
-                        ui.separator();
-                        if ui.button(tr("Clear list")).clicked() {
-                            self.recent.clear();
-                            self.persist_state();
-                        }
-                    });
+                        });
+                    }
                 });
                 ui.separator();
-                for c in [
-                    Cmd::ExportLines,
-                    Cmd::SaveSelection,
-                    Cmd::ShareSafely,
-                    Cmd::SplitFile,
-                    Cmd::Compare,
-                    Cmd::CompareTexts,
-                    Cmd::CompareBytes,
-                ] {
-                    run = run.or(self.item(ui, c));
-                }
-                // The other open files, to compare with in one click.
-                let others: Vec<(String, std::path::PathBuf)> = self
-                    .docs
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, d)| *i != self.active && d.is_ready() && !d.temporary)
-                    .filter_map(|(_, d)| Some((d.title.clone(), d.path.clone()?)))
-                    .collect();
-                let can = self.docs.get(self.active).is_some_and(|d| d.is_ready());
-                ui.add_enabled_ui(can && !others.is_empty(), |ui| {
-                    ui.menu_button(tr("Compare with tab"), |ui| {
-                        for (title, path) in others {
-                            if ui.button(title).clicked() {
-                                self.start_diff(path);
-                                ui.close();
+                ui.menu_button(tr("Export"), |ui| {
+                    for c in [Cmd::ExportLines, Cmd::SaveSelection, Cmd::ShareSafely, Cmd::SplitFile] {
+                        run = run.or(self.item(ui, c));
+                    }
+                    let table = self.docs.get(self.active).is_some_and(|d| d.table && d.is_ready() && d.table_state.dialect.is_some());
+                    ui.add_enabled_ui(table, |ui| {
+                        ui.menu_button(tr("Export table as"), |ui| {
+                            for format in bigtext::table_export::Format::ALL {
+                                if ui.button(format!("{}…", tr(format.name()))).clicked() {
+                                    ui.close();
+                                    self.export_table(None, format);
+                                }
                             }
-                        }
+                        });
                     });
                 });
-                for c in [Cmd::CompareSaved, Cmd::CompareBackup, Cmd::ApplyPatch, Cmd::Properties, Cmd::ColumnarInfo] {
-                    run = run.or(self.item(ui, c));
-                }
-                ui.separator();
-                for c in [Cmd::RevealFile, Cmd::OpenTerminal, Cmd::OpenWithDefault] {
-                    run = run.or(self.item(ui, c));
-                }
-                for c in [Cmd::CompareJson, Cmd::MergeLogs, Cmd::JoinTables, Cmd::ArrayToLines, Cmd::LinesToArray, Cmd::LogfmtTable, Cmd::LogFormats, Cmd::SqlDump] {
-                    run = run.or(self.item(ui, c));
-                }
-                let table = self.docs.get(self.active).is_some_and(|d| d.table && d.is_ready() && d.table_state.dialect.is_some());
-                ui.add_enabled_ui(table, |ui| {
-                    ui.menu_button(tr("Export table as"), |ui| {
-                        for format in bigtext::table_export::Format::ALL {
-                            if ui.button(format!("{}…", tr(format.name()))).clicked() {
-                                ui.close();
-                                self.export_table(None, format);
+                ui.menu_button(tr("Comparison"), |ui| {
+                    for c in [Cmd::Compare, Cmd::CompareTexts, Cmd::CompareBytes, Cmd::CompareJson] {
+                        run = run.or(self.item(ui, c));
+                    }
+                    // The other open files, to compare with in one click.
+                    let others: Vec<(String, std::path::PathBuf)> = self
+                        .docs
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, d)| *i != self.active && d.is_ready() && !d.temporary)
+                        .filter_map(|(_, d)| Some((d.title.clone(), d.path.clone()?)))
+                        .collect();
+                    let can = self.docs.get(self.active).is_some_and(|d| d.is_ready());
+                    ui.add_enabled_ui(can && !others.is_empty(), |ui| {
+                        ui.menu_button(tr("Compare with tab"), |ui| {
+                            for (title, path) in others {
+                                if ui.button(title).clicked() {
+                                    self.start_diff(path);
+                                    ui.close();
+                                }
                             }
-                        }
+                        });
                     });
+                    for c in [Cmd::CompareSaved, Cmd::CompareBackup, Cmd::ApplyPatch] {
+                        run = run.or(self.item(ui, c));
+                    }
+                });
+                ui.menu_button(tr("Convert data"), |ui| {
+                    for c in [Cmd::MergeLogs, Cmd::JoinTables, Cmd::ArrayToLines, Cmd::LinesToArray, Cmd::LogfmtTable, Cmd::LogFormats, Cmd::SqlDump] {
+                        run = run.or(self.item(ui, c));
+                    }
+                });
+                ui.separator();
+                for c in [Cmd::Properties, Cmd::ColumnarInfo] {
+                    run = run.or(self.item(ui, c));
+                }
+                ui.menu_button(tr("File in the system"), |ui| {
+                    for c in [Cmd::RevealFile, Cmd::OpenTerminal, Cmd::OpenWithDefault] {
+                        run = run.or(self.item(ui, c));
+                    }
                 });
                 ui.separator();
                 for c in [Cmd::CloseTab, Cmd::CloseOthers, Cmd::PinTab, Cmd::Exit] {

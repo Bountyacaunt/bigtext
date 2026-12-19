@@ -20,6 +20,12 @@ All notable changes to BigText. Each release on
   log views), Window (split, side by side, linked scrolling), Follow file, Toolbars, Text size
   and Appearance (theme, interface scale, language, font). It went from about 40 lines to
   about 20. Every command and shortcut is the same; Performance overlay (F12) moved to Help.
+- **The File menu is grouped** the same way: New, Open, Open recent, Sessions, Save and Save
+  as stay at the top, and the rest goes to submenus: Open in another way (hex, folder, remote,
+  container log), Save options (backup, recovery journal, line endings), Export, Comparison,
+  Convert data (merge logs, join tables, JSON array ↔ JSON Lines, log as table, log formats,
+  SQL dump) and File in the system (show in folder, terminal, default app). It went from about
+  50 lines, more than a Full HD screen holds, to about 22.
 
 ### Fixed
 

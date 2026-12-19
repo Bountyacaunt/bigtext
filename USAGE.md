@@ -200,8 +200,8 @@ Network and removable drives (and, on Linux, spinning disks) always use one thre
 | Right click | Menu for the text, a line number, a table cell or a row number |
 | F12 | Performance overlay (frame time, private memory, index size) |
 
-View → View mode → Hex view (File → Open in hex view… opens a file in it; there Shift+arrows or a drag
+View → View mode → Hex view (File → Open in another way → Open in hex view… opens a file in it; there Shift+arrows or a drag
 select bytes and Ctrl+C copies them as hex), View → Follow file → Follow (tail), View → Syntax highlighting,
 View → Marks → Right-to-left text in reading order, File → Open recent,
-File → Compare with…, File → Reopen with encoding, File → Line endings on save,
-File → Keep backup (.bak) on save, Edit → Read-only, Help → About.
+File → Comparison → Compare with…, File → Reopen with encoding, File → Save options → Line endings on save,
+File → Save options → Keep backup (.bak) on save, Edit → Read-only, Help → About.

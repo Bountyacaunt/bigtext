@@ -38,7 +38,7 @@ keyboard shortcuts.
   UTF-8 (with or without BOM), UTF-16 LE/BE, Windows-1251/1252 or ISO-8859-1, streaming
   (with the line-ending conversion if one is chosen); characters the target cannot represent
   become `?` and are counted in the message. Binary-looking files open as text with a one-click
-  **hex view**; **File → Open in hex view…** (or `bigtext --hex FILE`) opens a file straight in
+  **hex view**; **File → Open in another way → Open in hex view…** (or `bigtext --hex FILE`) opens a file straight in
   it. The hex view selects bytes (Shift+arrows, Shift+click, drag, Ctrl+A) and copies them as hex
   pairs with Ctrl+C (up to 1 MB), or the caret's offset from the right-click menu.
 - **Line endings**: LF / CRLF / CR / Mixed detection in the status bar, optional conversion on
@@ -79,7 +79,7 @@ keyboard shortcuts.
   own colours in every document — `ERROR` in red, a request id in blue — kept across sessions.
   Selecting a word (double click) also highlights its other occurrences on screen.
 - **Scrollbar marks**: Find All matches, filter lines, bookmarks and the differences from
-  File → Compare are marked on the vertical scrollbar, so you see where they cluster in a 50 GB
+  File → Comparison → Compare with… are marked on the vertical scrollbar, so you see where they cluster in a 50 GB
   file at a glance.
 - **Logs in step**: **Search → Go to this time in all tabs** (Ctrl+Alt+T) moves every other open
   log to the caret line's time (marked ◆; UTC offsets are converted when both logs give them), and
@@ -134,11 +134,11 @@ keyboard shortcuts.
   document (its piece list and the bytes typed — a few KB for a thousand edits to a 50 GB file)
   are written next to the settings; after a crash or a power cut the next start offers
   Restore / Save text as… / Discard, once the file on disk is checked to be unchanged
-  (File → Keep a recovery journal of unsaved edits; the journal holds typed text in plain form).
+  (File → Save options → Keep a recovery journal of unsaved edits; the journal holds typed text in plain form).
 - **Crash-safe save**: stream to a temp file in the same folder → fsync → atomic replace
   (`ReplaceFileW` on Windows, keeps attributes/ACLs). Any failure leaves the original intact;
   "file in use" / permission errors produce clear messages. Save As, optional `.bak` backup
-  (File → Keep backup), unsaved-changes prompts. Closing the window during a save waits for a
+  (File → Save options → Keep backup), unsaved-changes prompts. Closing the window during a save waits for a
   clean cancel or for the atomic swap to finish.
 - **Status bar**: line and column of the caret, byte offset, the number of lines (exact once
   indexing has finished, `~` before), and for a selection its lines, characters (up to 4 MB)
@@ -365,7 +365,7 @@ keyboard shortcuts.
   the column or the selected columns to a new CSV. Like Delete columns, changes to files up
   to 64 MB are one undo step; larger files are rewritten on disk (temp file, atomic swap,
   optional `.bak`).
-- **Compare files** (File → Compare with…): streaming line diff of two huge files with bounded
+- **Compare files** (File → Comparison → Compare with…): streaming line diff of two huge files with bounded
   memory; identical stretches are skipped at memory speed (1 GB vs 1 GB with two changed lines:
   0.6 s, ~2 MB of memory). Click a difference to jump there in either file; F7 / Shift+F7 step
   through them; **Compare with tab ▸** picks another open file; Swap A↔B turns it round.
@@ -376,15 +376,15 @@ keyboard shortcuts.
   with −, added green with +, the changed part of a changed line brighter, and the two panes
   scroll together (the pane under the pointer leads).
   **Save as .diff…** in the compare panel writes a standard unified diff (3 lines of context,
-  streamed, any size); **File → Apply patch…** applies a .diff/.patch to the document as one undo
+  streamed, any size); **File → Comparison → Apply patch…** applies a .diff/.patch to the document as one undo
   step, finding a hunk up to 4,096 lines away when it matches only one place there and listing
   the hunks it could not place.
-- **Compare two texts** (File → Compare two texts…, also on the toolbar and the start screen):
+- **Compare two texts** (File → Comparison → Compare two texts…, also on the toolbar and the start screen):
   two sides to paste or type a text into, or to open a file on each. A paste or a file that
   fills the second side starts the comparison: side A opens as a tab with B beside it, as
-  above. Pasted texts are temporary files, deleted on exit. File → Compare with… with no file
+  above. Pasted texts are temporary files, deleted on exit. File → Comparison → Compare with… with no file
   open opens it too.
-- **Compare binary files** (File → Compare binary files…): two files compared byte by byte at
+- **Compare binary files** (File → Comparison → Compare binary files…): two files compared byte by byte at
   the same offsets, as `cmp` does, of any size. They open side by side in the hex view and
   scroll together; the bytes that differ are marked on both sides and on the scroll bar, and
   F7 / Shift+F7 go through the differences. A panel below lists them (offset, length, the first
@@ -400,7 +400,7 @@ keyboard shortcuts.
 - **Log tools**: a **level bar** above logs (ERROR / WARN / INFO / DEBUG lines in the filter view,
   F8 / Shift+F8 to the next / previous error); **Search → Time histogram** (Ctrl+Shift+H), a bar
   chart of lines and errors per second, minute, hour or day, click a bar to go there;
-  **File → Merge logs by time…**, several logs in timestamp order with each line labelled in its
+  **File → Convert data → Merge logs by time…**, several logs in timestamp order with each line labelled in its
   file's colour. Timestamps: ISO 8601 with time zones, Unix seconds / milliseconds, syslog,
   Apache, Java and .NET formats with AM/PM; hovering a Unix time shows it as a date.
 - **Follow an id**: request, trace, span and session ids on the caret's line (`request_id=…`,
@@ -444,11 +444,11 @@ keyboard shortcuts.
   as nginx's `$request_time`, is the request time), AWS Application and Classic Load Balancer
   logs, IIS logs (W3C extended: the `#Fields:` lines name the columns, also when they change in
   the middle of a file) and syslog (RFC 3164, also with RFC 3339 times as rsyslog writes them,
-  and RFC 5424) are recognised from their first lines. **File → Open log as table** splits such
+  and RFC 5424) are recognised from their first lines. **File → Convert data → Open log as table** splits such
   a log into a table with a column per field — method, URL, status, user agent, AWS's
   processing times, syslog's facility and severity — with access log times as ISO 8601, ready
   for sorting, statistics and pivots (`bigtext-cli convert FILE --to csv`).
-- **Log formats of your own** (File → Log formats…): a regular expression with a named group per
+- **Log formats of your own** (File → Convert data → Log formats…): a regular expression with a named group per
   column, such as `(?P<time>\S+ \S+) \[(?P<thread>[^\]]+)\] (?P<level>\w+)\s+(?P<msg>.*)` for an
   application's log. The window tries the pattern on the open log as it is typed — the mistake
   in it, the columns, how many of the first lines match and the first rows split into the
@@ -516,7 +516,7 @@ keyboard shortcuts.
   `contains`, `~` (a regular expression), `exists` and `missing`, joined with `and`, `or`,
   `not` and parentheses (`and` binds tighter). A mistake is shown with the character it is at
   (`bigtext-cli query FILE -q …`, also as `jsonl`).
-- **SQL dump tables** (File → SQL dump tables…): a mysqldump (MySQL, MariaDB), a pg_dump in
+- **SQL dump tables** (File → Convert data → SQL dump tables…): a mysqldump (MySQL, MariaDB), a pg_dump in
   plain format or an SQLite `.dump`, read in one pass (about 1 GB a second): its tables with
   their rows (INSERT rows or COPY lines) and sizes, in the dump's order or largest first. A
   click goes to a table's CREATE TABLE. **Save this table as…** (or several checked tables as
@@ -561,7 +561,7 @@ keyboard shortcuts.
   `--head N`, `-o OUT`). Parquet and Arrow support is the `parquet` Cargo feature, on by
   default; a build without it says so when such a file opens.
 - **Convert**: a JSON array to JSON Lines and back, and logfmt (`key=value`) logs to a table
-  (File → Open log as table, `bigtext-cli convert`).
+  (File → Convert data → Open log as table, `bigtext-cli convert`).
 - **Check JSON** (Search): strict checking of a JSON document or of JSON Lines line by line, with
   the problems listed and clickable (`bigtext-cli validate`).
 - **JSON fields…** (View): every key path of JSON records with types, counts, nulls, number
@@ -575,7 +575,7 @@ keyboard shortcuts.
   **Header** menu switches the header row and sets the lines to skip and the quote (`"` or `'`).
 - **Freeze and hide columns** in tables (a header's right-click menu): frozen columns stay on the
   left while the rest scroll; hidden ones leave the view, not the file.
-- **Join tables** (File → Join tables…): the rows of one table with the matching rows of another,
+- **Join tables** (File → Convert data → Join tables…): the rows of one table with the matching rows of another,
   by a key column, as a new table (`bigtext-cli join`).
 - **Compare tables by key** (a column's menu → Compare table by this column…): two tables paired
   by a key whatever their row order; the rows changed (with the changed columns and
@@ -593,7 +593,7 @@ keyboard shortcuts.
 - **More table tools**: **Group rows by this column…** (counts, with sums of another column),
   **Filter rows by conditions…** (several conditions at once), and export as JSON, JSON Lines,
   Markdown or Excel (.xlsx).
-- **Folder side bar** (File → Open folder…, Ctrl+Shift+O; View → Side bar, Ctrl+Shift+E): a
+- **Folder side bar** (File → Open in another way → Open folder…, Ctrl+Shift+O; View → Side bar, Ctrl+Shift+E): a
   folder's files as a tree on the left, as in Sublime Text — folders first, names in natural
   order (`file2` before `file10`), each file's size, the open file marked. A click opens a file
   or expands a folder; a folder is read only when it is expanded, on a worker, so a folder of a
@@ -609,7 +609,7 @@ keyboard shortcuts.
   kept with the session, and the folders are read again when BigText comes back to the front.
   Find in files starts in the open folder. `.git`, `.svn`, `.hg`, `.DS_Store` and `Thumbs.db`
   are hidden.
-- **Remote files and URLs** (File → Open remote file or URL…, Ctrl+Shift+U, or on the command
+- **Remote files and URLs** (File → Open in another way → Open remote file or URL…, Ctrl+Shift+U, or on the command
   line): `user@server:/var/log/app.log` or `ssh://user@server:2222/path` is read with the
   system's `ssh` and your keys or agent (no password prompts); `https://…` addresses over the
   web; and `s3://bucket/key` objects (see **Private S3 objects** below). **Read only what is
@@ -641,7 +641,7 @@ keyboard shortcuts.
   expired session token, no permission) and where the keys came from, never the keys. Profiles
   that sign in with AWS SSO, take on a role or get their keys from a program are not read, and
   the error says so. Investigation cases check their `s3://` sources the same way.
-- **Container and service logs** (File → Open container or service log…): a picker of
+- **Container and service logs** (File → Open in another way → Open container or service log…): a picker of
   **Docker** (or Podman) containers, also stopped ones, with their state; **Kubernetes** pods
   of the kubeconfig's contexts, with namespace, ready containers, status (CrashLoopBackOff in
   red) and restarts, a pod's container or all of them, and **its run before the last restart**
