@@ -237,6 +237,7 @@ mod tests {
         "app" / "log_sources.rs",
         "app" / "alerts.rs",
         "app" / "log_formats.rs",
+        "app" / "markdown_tools.rs",
         "app" / "bookmarks.rs",
         "app" / "case_window.rs",
         "app" / "traces.rs",
@@ -271,6 +272,7 @@ mod tests {
         "app" / "update.rs",
         "view" / "block.rs",
         "view" / "hex_view.rs",
+        "view" / "md_view.rs",
         "view" / "table_view.rs",
         "view" / "text_view.rs",
     ];

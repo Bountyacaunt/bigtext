@@ -291,6 +291,43 @@ impl Lang {
         }
     }
 
+    /// Resolves a Markdown fenced code block info string (`"rust"`, `"py"`, `"bash"`, …) to a
+    /// highlighter language.
+    pub fn from_fence(info: &str) -> Lang {
+        let tag = info.trim().to_ascii_lowercase();
+        match tag.as_str() {
+            "rs" | "rust" => Lang::Rust,
+            "py" | "python" | "python3" => Lang::Python,
+            "js" | "javascript" | "jsx" | "mjs" | "cjs" => Lang::JavaScript,
+            "ts" | "typescript" | "tsx" => Lang::TypeScript,
+            "go" | "golang" => Lang::Go,
+            "c" | "h" | "cpp" | "c++" | "cxx" | "cc" | "hpp" => Lang::C,
+            "cs" | "csharp" | "c#" => Lang::CSharp,
+            "java" => Lang::Java,
+            "php" => Lang::Php,
+            "sh" | "bash" | "zsh" | "shell" | "console" => Lang::Shell,
+            "kt" | "kotlin" => Lang::Kotlin,
+            "swift" => Lang::Swift,
+            "dart" => Lang::Dart,
+            "rb" | "ruby" => Lang::Ruby,
+            "lua" => Lang::Lua,
+            "ps1" | "powershell" | "pwsh" => Lang::PowerShell,
+            "json" | "jsonc" | "jsonl" | "ndjson" => Lang::Json,
+            "xml" | "html" | "htm" | "svg" | "xhtml" => Lang::Xml,
+            "yaml" | "yml" => Lang::Yaml,
+            "toml" | "ini" | "conf" | "cfg" | "properties" => Lang::Ini,
+            "sql" | "mysql" | "postgres" | "postgresql" | "sqlite" => Lang::Sql,
+            "css" | "scss" | "less" => Lang::Css,
+            "md" | "markdown" => Lang::Markdown,
+            "dockerfile" | "docker" => Lang::Dockerfile,
+            "make" | "makefile" => Lang::Makefile,
+            "csv" => Lang::Csv(b','),
+            "tsv" => Lang::Csv(b'\t'),
+            "log" => Lang::Log,
+            _ => Lang::Plain,
+        }
+    }
+
     /// Guesses the format of a file whose name says nothing from its first lines: a `#!` line
     /// names a script's language, most lines starting with a time make a log, a `{` or `[` JSON,
     /// `<?xml` or a tag XML.

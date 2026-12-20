@@ -120,6 +120,9 @@ pub enum Cmd {
     WordWrap,
     HexView,
     TableView,
+    MarkdownPreview,
+    MarkdownSplit,
+    ExportMarkdownHtml,
     JsonStructure,
     LogFields,
     JsonFields,
@@ -156,6 +159,7 @@ pub enum Cmd {
     ReadingOrder,
     Toolbar,
     CsvBar,
+    MarkdownBar,
     Cut,
     Copy,
     Paste,
@@ -244,7 +248,7 @@ impl Cmd {
         Cmd::UnfoldAll,
     ];
 
-    pub const ALL: [Cmd; 154] = [
+    pub const ALL: [Cmd; 158] = [
         Cmd::New,
         Cmd::Open,
         Cmd::OpenHex,
@@ -348,6 +352,9 @@ impl Cmd {
         Cmd::WordWrap,
         Cmd::HexView,
         Cmd::TableView,
+        Cmd::MarkdownPreview,
+        Cmd::MarkdownSplit,
+        Cmd::ExportMarkdownHtml,
         Cmd::JsonStructure,
         Cmd::LogFields,
         Cmd::JsonFields,
@@ -368,6 +375,7 @@ impl Cmd {
         Cmd::ReadingOrder,
         Cmd::Toolbar,
         Cmd::CsvBar,
+        Cmd::MarkdownBar,
         Cmd::Cut,
         Cmd::Copy,
         Cmd::Paste,
@@ -555,6 +563,9 @@ impl Cmd {
             Cmd::WordWrap => "Word wrap",
             Cmd::HexView => "Hex view",
             Cmd::TableView => "Table view (CSV / TSV)",
+            Cmd::MarkdownPreview => "Markdown preview",
+            Cmd::MarkdownSplit => "Markdown split preview",
+            Cmd::ExportMarkdownHtml => "Export Markdown as HTML…",
             Cmd::JsonStructure => "Structure (JSON / XML)",
             Cmd::LogFields => "Log fields",
             Cmd::JsonFields => "JSON fields…",
@@ -576,6 +587,7 @@ impl Cmd {
             Cmd::ReadingOrder => "Right-to-left text in reading order",
             Cmd::Toolbar => "Toolbar",
             Cmd::CsvBar => "CSV toolbar",
+            Cmd::MarkdownBar => "Markdown toolbar",
             Cmd::Cut => "Cut",
             Cmd::Copy => "Copy",
             Cmd::Paste => "Paste",
@@ -629,6 +641,7 @@ impl Cmd {
             | Cmd::PrevTab
             | Cmd::Exit
             | Cmd::ExportLines
+            | Cmd::ExportMarkdownHtml
             | Cmd::SaveSelection
             | Cmd::ShareSafely
             | Cmd::SplitFile
@@ -808,6 +821,8 @@ impl Cmd {
             Cmd::MatchBracket => key(CTRL, Key::CloseBracket),
             Cmd::WordWrap => key(Modifiers::ALT, Key::Z),
             Cmd::TableView => key(CTRL, Key::T),
+            Cmd::MarkdownPreview => key(CTRL_SHIFT, Key::M),
+            Cmd::MarkdownSplit => key(CTRL_ALT, Key::M),
             Cmd::JsonStructure => key(CTRL_SHIFT, Key::J),
             Cmd::LogFields => key(CTRL_SHIFT, Key::L),
             Cmd::SplitView => key(CTRL, Key::Backslash),
@@ -1177,6 +1192,9 @@ impl BigTextApp {
                 });
                 self.persist_state();
             }
+            Cmd::MarkdownPreview => self.toggle_md_preview(),
+            Cmd::MarkdownSplit => self.toggle_md_split(),
+            Cmd::ExportMarkdownHtml => self.export_markdown_html(),
             Cmd::JsonStructure => self.toggle_json_panel(),
             Cmd::LogFields => self.fields.open = !self.fields.open,
             Cmd::JsonFields => self.start_json_fields(),
@@ -1265,6 +1283,10 @@ impl BigTextApp {
                 self.settings.csv_bar = !self.settings.csv_bar;
                 self.persist_state();
             }
+            Cmd::MarkdownBar => {
+                self.settings.md_bar = !self.settings.md_bar;
+                self.persist_state();
+            }
             Cmd::ColourBlind => {
                 self.settings.cvd = !self.settings.cvd;
                 self.apply_look(ctx);
@@ -1319,6 +1341,12 @@ impl BigTextApp {
             Cmd::WordWrap => d.is_some_and(|d| d.view.wrap),
             Cmd::HexView => d.is_some_and(|d| d.hex),
             Cmd::TableView => d.is_some_and(|d| d.table),
+            Cmd::MarkdownPreview => {
+                d.is_some_and(|d| d.md.mode == crate::view::md_view::MdMode::Preview)
+            }
+            Cmd::MarkdownSplit => {
+                d.is_some_and(|d| d.md.mode == crate::view::md_view::MdMode::Split)
+            }
             Cmd::JsonStructure => self.json_open,
             Cmd::LogFields => self.fields.open,
             Cmd::Follow => d.is_some_and(|d| d.follow),
@@ -1347,6 +1375,7 @@ impl BigTextApp {
             Cmd::ReadingOrder => self.settings.bidi,
             Cmd::Toolbar => self.settings.toolbar,
             Cmd::CsvBar => self.settings.csv_bar,
+            Cmd::MarkdownBar => self.settings.md_bar,
             Cmd::Scale(s) => self.settings.scale == s,
             Cmd::PerfOverlay => self.settings.show_perf,
             Cmd::LevelBar => self.settings.level_bar,
@@ -1423,6 +1452,8 @@ impl BigTextApp {
                 | Cmd::WordWrap
                 | Cmd::HexView
                 | Cmd::TableView
+                | Cmd::MarkdownPreview
+                | Cmd::MarkdownSplit
                 | Cmd::JsonStructure
                 | Cmd::LogFields
                 | Cmd::Follow
@@ -1441,6 +1472,7 @@ impl BigTextApp {
                 | Cmd::ReadingOrder
                 | Cmd::Toolbar
                 | Cmd::CsvBar
+                | Cmd::MarkdownBar
                 | Cmd::JsonCrumb
                 | Cmd::Sidebar
                 | Cmd::Theme(_)
@@ -1480,8 +1512,15 @@ impl BigTextApp {
             Cmd::ReadOnly => d.is_none_or(|d| d.growing.is_none()),
             Cmd::FoldAll1 | Cmd::FoldAll2 => {
                 self.foldable()
-                    && d.is_some_and(|d| d.effective_lang() == crate::view::highlight::Lang::Json)
+                    && d.is_some_and(|d| {
+                        matches!(
+                            d.effective_lang(),
+                            crate::view::highlight::Lang::Json
+                                | crate::view::highlight::Lang::Markdown
+                        )
+                    })
             }
+            Cmd::ExportMarkdownHtml => d.is_some_and(|d| d.is_ready()),
             Cmd::Unfold | Cmd::UnfoldAll => d.is_some_and(|d| !d.view.folds.is_empty()),
             Cmd::CheckRows => d.is_some_and(|d| d.table),
             Cmd::NavForward => !self.nav.forward.is_empty(),
@@ -1632,6 +1671,7 @@ impl BigTextApp {
                 ui.separator();
                 for c in [
                     Cmd::ExportLines,
+                    Cmd::ExportMarkdownHtml,
                     Cmd::SaveSelection,
                     Cmd::ShareSafely,
                     Cmd::SplitFile,
@@ -1734,7 +1774,7 @@ impl BigTextApp {
                 ui.separator();
                 run = run.or(self.item(ui, Cmd::WordWrap));
                 self.wrap_menu(ui);
-                for c in [Cmd::HexView, Cmd::TableView, Cmd::CheckRows, Cmd::JsonStructure, Cmd::JsonFields, Cmd::LogFields, Cmd::JsonlTable, Cmd::Follow, Cmd::Alerts, Cmd::SplitView, Cmd::CompareSideBySide] {
+                for c in [Cmd::HexView, Cmd::TableView, Cmd::MarkdownPreview, Cmd::MarkdownSplit, Cmd::CheckRows, Cmd::JsonStructure, Cmd::JsonFields, Cmd::LogFields, Cmd::JsonlTable, Cmd::Follow, Cmd::Alerts, Cmd::SplitView, Cmd::CompareSideBySide] {
                     run = run.or(self.item(ui, c));
                 }
                 self.link_menu(ui);
@@ -1805,7 +1845,7 @@ impl BigTextApp {
                 self.language_menu(ui);
                 run = run.or(self.item(ui, Cmd::Font));
                 ui.separator();
-                for c in [Cmd::Fullscreen, Cmd::Zen, Cmd::Toolbar, Cmd::CsvBar, Cmd::LineNumbers, Cmd::ColumnRuler] {
+                for c in [Cmd::Fullscreen, Cmd::Zen, Cmd::Toolbar, Cmd::CsvBar, Cmd::MarkdownBar, Cmd::LineNumbers, Cmd::ColumnRuler] {
                     run = run.or(self.item(ui, c));
                 }
                 for c in [Cmd::ZoomIn, Cmd::ZoomOut, Cmd::ZoomReset, Cmd::PerfOverlay] {

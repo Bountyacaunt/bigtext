@@ -3754,6 +3754,11 @@ impl SelfTest {
                 if !wait_ready(app) {
                     return Step::Wait;
                 }
+                // Markdown files open in Preview by default; switch to Source to test highlighter state.
+                if doc(app).md.mode != crate::view::md_view::MdMode::Off {
+                    app.set_md_mode(crate::view::md_view::MdMode::Off);
+                    return Step::Wait;
+                }
                 let line = |s: &str| {
                     NOTES_MD[..NOTES_MD.find(s).unwrap()]
                         .rfind('\n')

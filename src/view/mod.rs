@@ -8,6 +8,7 @@ pub mod hex_view;
 pub mod highlight;
 pub mod hl_rows;
 pub mod indent;
+pub mod md_view;
 pub mod multi;
 pub mod pairs;
 pub mod scrollbar;

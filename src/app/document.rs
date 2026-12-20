@@ -303,6 +303,8 @@ pub struct Document {
     /// Shown as a table (CSV / TSV); on by default for .csv and .tsv files.
     pub table: bool,
     pub table_state: crate::view::table_view::TableState,
+    /// Markdown preview / live split view state.
+    pub md: crate::view::md_view::MdViewState,
     /// Position to restore once the file has opened (session restore, diff jumps).
     pub restore: Option<Restore>,
     /// What was remembered for the file, put back once it has opened.
@@ -391,6 +393,17 @@ pub fn table_by_default(path: &std::path::Path) -> bool {
     )
 }
 
+/// Markdown files (`.md`, `.markdown`, …) open in rendered Preview mode by default.
+pub fn md_mode_by_default(path: &std::path::Path) -> crate::view::md_view::MdMode {
+    if crate::view::highlight::Lang::from_path(Some(path))
+        == crate::view::highlight::Lang::Markdown
+    {
+        crate::view::md_view::MdMode::Preview
+    } else {
+        crate::view::md_view::MdMode::Off
+    }
+}
+
 impl Document {
     /// Shows the file in the hex view, now or once it has opened (over what was remembered for
     /// it).
@@ -408,6 +421,9 @@ impl Document {
         self.lang = o.lang;
         self.table = o.table;
         self.hex = o.hex;
+        if let Some(m) = o.md_mode {
+            self.md.mode = m;
+        }
         self.read_only |= o.read_only;
         self.view.wrap = o.wrap;
         self.table_state.pending = o.layout;
@@ -431,6 +447,8 @@ impl Document {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| file::display_path(&path));
         let table = table_by_default(&path);
+        let mut md = crate::view::md_view::MdViewState::default();
+        md.mode = md_mode_by_default(&path);
         let src = Arc::new(Source::empty());
         let idx = LineIndex::new(0);
         Document {
@@ -507,6 +525,7 @@ impl Document {
             pending_filter: None,
             table,
             table_state: Default::default(),
+            md,
             restore: None,
             pending_opts: None,
             link: None,
@@ -588,6 +607,7 @@ impl Document {
             .map(|b| self.buf.codec.decode_lossy(&b))
             .unwrap_or_default();
         self.sniffed_lang = crate::view::highlight::Lang::sniff(&head);
+        self.md.invalidate();
         self.state = DocState::Ready;
     }
 
@@ -612,6 +632,10 @@ impl Document {
 
     pub fn effective_lang(&self) -> crate::view::highlight::Lang {
         self.lang.unwrap_or_else(|| self.auto_lang())
+    }
+
+    pub fn is_markdown(&self) -> bool {
+        self.effective_lang() == crate::view::highlight::Lang::Markdown
     }
 
     pub fn is_modified(&self) -> bool {
@@ -1457,9 +1481,37 @@ impl Document {
     }
 
     pub fn newline(&mut self) {
+        let (s, e) = self.selection();
+        if s == e && self.is_markdown() && self.buf.codec.unit() == 1 {
+            if let Ok(seg) = rows::seg_containing(&self.buf, s) {
+                if seg.line_start {
+                    let before_end = s.min(seg.content_end).min(seg.start + 512);
+                    let after_end = seg.content_end.min(s + 512);
+                    if let (Some(bb), Some(ba)) =
+                        (self.buf.read(seg.start..before_end), self.buf.read(s..after_end))
+                    {
+                        let before = self.buf.codec.decode_lossy(&bb);
+                        let after = self.buf.codec.decode_lossy(&ba);
+                        match bigtext::markdown::smart_enter(&before, &after) {
+                            bigtext::markdown::SmartEnter::Continue(prefix) => {
+                                let mut bytes = self.buf.codec.line_break(self.line_ending);
+                                bytes.extend(self.buf.codec.encode(&prefix));
+                                self.edit(s..e, &bytes, EditKind::Other);
+                                return;
+                            }
+                            bigtext::markdown::SmartEnter::ClearLinePrefix(len) => {
+                                let clear_end = (seg.start + len as u64).min(s);
+                                self.edit(seg.start..clear_end, &[], EditKind::Other);
+                                return;
+                            }
+                            bigtext::markdown::SmartEnter::Default => {}
+                        }
+                    }
+                }
+            }
+        }
         let mut bytes = self.buf.codec.line_break(self.line_ending);
         bytes.extend(self.indent_of_line(self.view.caret));
-        let (s, e) = self.selection();
         self.edit(s..e, &bytes, EditKind::Other);
     }
 

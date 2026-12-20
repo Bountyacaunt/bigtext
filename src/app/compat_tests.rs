@@ -362,6 +362,7 @@ fn assert_same(a: &Persisted, b: &Persisted) {
         column_ruler,
         toolbar,
         csv_bar,
+        md_bar,
         custom_delim,
         json_crumb,
         log_sources,

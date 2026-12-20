@@ -111,6 +111,8 @@ pub struct Persisted {
     pub toolbar: Option<bool>,
     /// View → CSV toolbar.
     pub csv_bar: Option<bool>,
+    /// View → Markdown toolbar.
+    pub md_bar: Option<bool>,
     /// The CSV toolbar's Custom delimiter (`Some(None)`: not chosen).
     pub custom_delim: Option<Option<u8>>,
     /// The JSON path at the caret in the status bar.
@@ -151,6 +153,7 @@ pub struct FileOpts {
     pub lang: Option<crate::view::highlight::Lang>,
     pub table: bool,
     pub hex: bool,
+    pub md_mode: Option<crate::view::md_view::MdMode>,
     pub follow: bool,
     pub read_only: bool,
     pub wrap: bool,
@@ -167,6 +170,7 @@ impl FileOpts {
             || self.lang.is_some()
             || self.table != super::document::table_by_default(&self.path)
             || self.hex
+            || self.md_mode.is_some()
             || self.follow
             || self.read_only
             || self.wrap
@@ -174,12 +178,16 @@ impl FileOpts {
     }
 }
 
-/// "enc|lang|flags|layout|path"; flags are t(able) h(ex) f(ollow) r(ead-only) w(rap), the
-/// layout "delimiter/header/sig/scroll/col:width,…".
+/// "enc|lang|flags|layout|path"; flags are t(able) h(ex) m(arkdown preview) M(arkdown split)
+/// S(ource markdown override) f(ollow) r(ead-only) w(rap), the layout
+/// "delimiter/header/sig/scroll/col:width,…".
 pub(super) fn file_opts_line(o: &FileOpts) -> String {
     let flags: String = [
         (o.table, 't'),
         (o.hex, 'h'),
+        (o.md_mode == Some(crate::view::md_view::MdMode::Preview), 'm'),
+        (o.md_mode == Some(crate::view::md_view::MdMode::Split), 'M'),
+        (o.md_mode == Some(crate::view::md_view::MdMode::Off), 'S'),
         (o.follow, 'f'),
         (o.read_only, 'r'),
         (o.wrap, 'w'),
@@ -265,6 +273,15 @@ pub(super) fn parse_file_opts(v: &str) -> Option<FileOpts> {
             .or((lang == "INI / TOML / YAML").then_some(crate::view::highlight::Lang::Ini)),
         table: flags.contains('t'),
         hex: flags.contains('h'),
+        md_mode: if flags.contains('M') {
+            Some(crate::view::md_view::MdMode::Split)
+        } else if flags.contains('m') {
+            Some(crate::view::md_view::MdMode::Preview)
+        } else if flags.contains('S') {
+            Some(crate::view::md_view::MdMode::Off)
+        } else {
+            None
+        },
         follow: flags.contains('f'),
         read_only: flags.contains('r'),
         wrap: flags.contains('w'),
@@ -289,12 +306,15 @@ pub(super) fn doc_opts(d: &Document) -> Option<FileOpts> {
     if !d.is_ready() || d.pending_opts.is_some() {
         return None;
     }
+    let path = opts_key(d)?;
+    let default_md = super::document::md_mode_by_default(&path);
     Some(FileOpts {
-        path: opts_key(d)?,
+        path,
         enc: d.forced_enc,
         lang: d.lang,
         table: d.table,
         hex: d.hex,
+        md_mode: (d.md.mode != default_md).then_some(d.md.mode),
         follow: d.follow,
         read_only: d.read_only && !d.file_read_only,
         wrap: d.view.wrap,
@@ -510,6 +530,7 @@ pub(super) fn parse(text: &str) -> Persisted {
             "bidi" => p.bidi = Some(v == "1"),
             "toolbar" => p.toolbar = Some(v == "1"),
             "csv_bar" => p.csv_bar = Some(v == "1"),
+            "md_bar" => p.md_bar = Some(v == "1"),
             // One ASCII character; empty: none chosen.
             "custom_delim" => {
                 p.custom_delim = Some(
@@ -616,6 +637,9 @@ pub(super) fn serialize(p: &Persisted) -> String {
     }
     if let Some(c) = p.csv_bar {
         s.push_str(&format!("csv_bar={}\n", b(c)));
+    }
+    if let Some(m) = p.md_bar {
+        s.push_str(&format!("md_bar={}\n", b(m)));
     }
     if let Some(c) = p.custom_delim {
         let c = c
@@ -1265,6 +1289,7 @@ impl BigTextApp {
             bidi: Some(self.settings.bidi),
             toolbar: Some(self.settings.toolbar),
             csv_bar: Some(self.settings.csv_bar),
+            md_bar: Some(self.settings.md_bar),
             custom_delim: Some(self.settings.custom_delim),
             json_crumb: Some(self.settings.json_crumb),
             log_sources: Some(self.log_sources.to_line()),
@@ -2377,6 +2402,7 @@ mod tests {
             bidi: Some(false),
             toolbar: Some(true),
             csv_bar: Some(true),
+            md_bar: Some(true),
             custom_delim: Some(Some(b'~')),
             json_crumb: Some(false),
             log_sources: Some("deploy@web1|journal|docker|all|10000|60|1|0".into()),

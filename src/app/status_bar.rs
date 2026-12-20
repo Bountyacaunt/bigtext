@@ -147,6 +147,7 @@ pub(crate) enum StatusAct {
     },
     CopyText(String),
     Alerts,
+    CycleMdMode,
 }
 
 /// The JSON path, `$ › items › [3] › city` (the last four parts): a click goes to that part, a
@@ -394,6 +395,17 @@ impl BigTextApp {
                         let delim = d.table_state.dialect.map(|x| tr(x.name())).unwrap_or("…");
                         ui.label(RichText::new(format!("{} · {delim}", tr("TABLE"))).color(super::theme::info_text(ui)));
                         ui.separator();
+                    } else if !d.hex && d.md.mode != crate::view::md_view::MdMode::Off {
+                        let mode_name = match d.md.mode {
+                            crate::view::md_view::MdMode::Split => tr("Split"),
+                            crate::view::md_view::MdMode::Preview => tr("Preview"),
+                            crate::view::md_view::MdMode::Off => "",
+                        };
+                        let badge = RichText::new(format!("MD · {mode_name}")).color(super::theme::info_text(ui));
+                        if field(ui, badge, tr("Click to switch Markdown view mode")).clicked() {
+                            acts.push(StatusAct::CycleMdMode);
+                        }
+                        ui.separator();
                     }
                     if let Some(r) = d.results.as_ref().filter(|r| r.is_running()) {
                         ui.add(egui::ProgressBar::new(r.progress.fraction()).desired_width(140.0).text(format!("{} {:.0}%", tr("Searching"), r.progress.fraction() * 100.0)));
@@ -578,6 +590,16 @@ impl BigTextApp {
         match a {
             StatusAct::GotoLine => self.run(ctx, Cmd::GotoLine),
             StatusAct::Alerts => self.open_alerts(),
+            StatusAct::CycleMdMode => {
+                use crate::view::md_view::MdMode;
+                let next = match self.docs.get(self.active).map(|d| d.md.mode) {
+                    Some(MdMode::Off) => MdMode::Split,
+                    Some(MdMode::Split) => MdMode::Preview,
+                    Some(MdMode::Preview) => MdMode::Off,
+                    None => return,
+                };
+                self.set_md_mode(next);
+            }
             StatusAct::GotoOffset => self.run(ctx, Cmd::GotoOffset),
             StatusAct::Reopen(enc) => self.reopen_with(enc),
             StatusAct::Eol(to) => {
