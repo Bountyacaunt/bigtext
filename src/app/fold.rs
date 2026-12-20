@@ -98,24 +98,19 @@ fn fold_level(
     Ok((folds, capped))
 }
 
-/// All Markdown heading sections of depth `level` (1 = `#`, 2 = `##`) as folds.
-fn fold_md_level(buf: &bigtext::text::TextBuf, level: usize) -> Vec<Fold> {
-    let Some(bytes) = buf.read(0..buf.len()) else {
-        return Vec::new();
-    };
-    let text = buf.codec.decode_lossy(&bytes);
-    let parsed = bigtext::markdown::parse(&text);
-    let mut out = Vec::new();
-    for h in parsed.headings {
-        if h.level as usize == level {
-            if let Some((s, e)) = bigtext::markdown::heading_fold_range(&text, h.offset as usize) {
-                if let Some(f) = folds::fold_between(buf, s as u64, e as u64) {
-                    out.push(f);
-                }
-            }
-        }
-    }
-    out
+/// All Markdown heading sections of depth `level` (1 = `#`, 2 = `##`) as folds, streamed in chunks.
+fn fold_md_level(
+    buf: &bigtext::text::TextBuf,
+    level: usize,
+    cancel: &CancelToken,
+) -> (Vec<Fold>, bool) {
+    let (ranges, capped) =
+        bigtext::markdown::heading_folds_at_level(buf, level as u8, FOLDS_MAX, cancel);
+    let folds = ranges
+        .into_iter()
+        .filter_map(|(s, e)| folds::fold_between(buf, s, e))
+        .collect();
+    (folds, capped)
 }
 
 impl BigTextApp {
@@ -150,13 +145,11 @@ impl BigTextApp {
         let (tx, waker) = (self.tx.clone(), self.waker.clone());
         jobs::spawn("fold", move || {
             let fold = fold_at(&snap, caret, &cancel).or_else(|| {
-                if !is_md || snap.len() > bigtext::markdown::PREVIEW_MAX_BYTES * 4 {
+                if !is_md {
                     return None;
                 }
-                let bytes = snap.read(0..snap.len())?;
-                let text = snap.codec.decode_lossy(&bytes);
-                let (s, e) = bigtext::markdown::heading_fold_range(&text, caret as usize)?;
-                folds::fold_between(&snap, s as u64, e as u64)
+                let (s, e) = bigtext::markdown::heading_fold_range_in_buf(&snap, caret, &cancel)?;
+                folds::fold_between(&snap, s, e)
             });
             if !cancel.is_cancelled() {
                 let _ = tx.send(Msg::Folds(Box::new(FoldMsg {
@@ -185,12 +178,11 @@ impl BigTextApp {
         d.find_job = Some(FindJob {
             cancel: cancel.clone(),
         });
-        let (snap, doc, version, is_md) =
-            (d.buf.snapshot(), d.id, d.version, d.is_markdown());
+        let (snap, doc, version, is_md) = (d.buf.snapshot(), d.id, d.version, d.is_markdown());
         let (tx, waker) = (self.tx.clone(), self.waker.clone());
         jobs::spawn("fold-all", move || {
-            let result = if is_md && snap.len() <= bigtext::markdown::PREVIEW_MAX_BYTES * 4 {
-                Ok((fold_md_level(&snap, level), false))
+            let result = if is_md {
+                Ok(fold_md_level(&snap, level, &cancel))
             } else {
                 fold_level(&snap, level, &cancel)
             };

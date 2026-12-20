@@ -395,8 +395,7 @@ pub fn table_by_default(path: &std::path::Path) -> bool {
 
 /// Markdown files (`.md`, `.markdown`, …) open in rendered Preview mode by default.
 pub fn md_mode_by_default(path: &std::path::Path) -> crate::view::md_view::MdMode {
-    if crate::view::highlight::Lang::from_path(Some(path))
-        == crate::view::highlight::Lang::Markdown
+    if crate::view::highlight::Lang::from_path(Some(path)) == crate::view::highlight::Lang::Markdown
     {
         crate::view::md_view::MdMode::Preview
     } else {
@@ -1487,9 +1486,10 @@ impl Document {
                 if seg.line_start {
                     let before_end = s.min(seg.content_end).min(seg.start + 512);
                     let after_end = seg.content_end.min(s + 512);
-                    if let (Some(bb), Some(ba)) =
-                        (self.buf.read(seg.start..before_end), self.buf.read(s..after_end))
-                    {
+                    if let (Some(bb), Some(ba)) = (
+                        self.buf.read(seg.start..before_end),
+                        self.buf.read(s..after_end),
+                    ) {
                         let before = self.buf.codec.decode_lossy(&bb);
                         let after = self.buf.codec.decode_lossy(&ba);
                         match bigtext::markdown::smart_enter(&before, &after) {

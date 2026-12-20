@@ -14,7 +14,7 @@ use egui::{
     ScrollArea, Sense, Stroke, Ui, Vec2,
 };
 
-use bigtext::jobs::human_bytes;
+use bigtext::jobs::{human_bytes, CancelToken};
 use bigtext::markdown::{
     self, AlertKind, Align as ColAlign, Block, BlockKind, Inline, ListItem, ParsedDoc,
 };
@@ -48,8 +48,14 @@ pub struct MdViewState {
     parsed_anchor: u64,
     /// Whether the document has been parsed at least once.
     has_parsed: bool,
+    /// In-flight background parse job: `(version, anchor, cancel)`.
+    pending: Option<(u64, u64, CancelToken)>,
     /// Cached parsed Markdown AST and heading outline.
     pub parsed: Arc<ParsedDoc>,
+    /// Measured heights of top-level blocks (`0.0` = unmeasured, use estimate), for viewport culling.
+    block_heights: Vec<f32>,
+    /// Key `(parsed_version, content_w_px, base_size_tenths, block_count)` that `block_heights` matches.
+    heights_key: (u64, u32, u32, usize),
     /// Pending target byte offset to scroll the preview to on the next frame.
     pub scroll_to_offset: Option<u64>,
     /// Pending heading slug to scroll the preview to (from clicking an internal `#anchor` link).
@@ -67,7 +73,10 @@ impl Default for MdViewState {
             parsed_version: 0,
             parsed_anchor: 0,
             has_parsed: false,
+            pending: None,
             parsed: Arc::new(ParsedDoc::default()),
+            block_heights: Vec::new(),
+            heights_key: (0, 0, 0, 0),
             scroll_to_offset: None,
             scroll_to_slug: None,
             last_editor_top: u64::MAX,
@@ -76,17 +85,56 @@ impl Default for MdViewState {
 }
 
 impl MdViewState {
-    /// Ensures the cached parsed AST matches `buf`'s current version and viewport window.
-    pub fn ensure_parsed(&mut self, buf: &bigtext::text::TextBuf, version: u64, anchor: u64) {
-        let window_stale = self.parsed.truncated
+    fn window_stale(&self, anchor: u64) -> bool {
+        self.parsed.truncated
             && (anchor < self.parsed.base_offset
-                || anchor > self.parsed.base_offset + markdown::PREVIEW_MAX_BYTES * 3 / 4);
-        if !self.has_parsed || self.parsed_version != version || window_stale {
-            self.parsed = Arc::new(markdown::parse_window(buf, anchor));
+                || anchor > self.parsed.base_offset + markdown::PREVIEW_MAX_BYTES * 3 / 4)
+    }
+
+    /// True if a background parse should be started for `(version, anchor)`.
+    pub fn needs_parse(&self, version: u64, anchor: u64) -> bool {
+        if let Some((pv, pa, _)) = &self.pending {
+            let anchor_ok =
+                !self.parsed.truncated || anchor.abs_diff(*pa) <= markdown::PREVIEW_MAX_BYTES / 4;
+            if *pv == version && anchor_ok {
+                return false;
+            }
+        }
+        !self.has_parsed || self.parsed_version != version || self.window_stale(anchor)
+    }
+
+    /// Cancels any previous parse job and records a new in-flight parse for `(version, anchor)`.
+    pub fn start_parse(&mut self, version: u64, anchor: u64) -> CancelToken {
+        if let Some((_, _, old)) = self.pending.take() {
+            old.cancel();
+        }
+        let cancel = CancelToken::new();
+        self.pending = Some((version, anchor, cancel.clone()));
+        cancel
+    }
+
+    /// Installs a completed background parse result.
+    pub fn apply_parsed(&mut self, version: u64, anchor: u64, parsed: Arc<ParsedDoc>) {
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|(pv, pa, _)| *pv == version && *pa == anchor)
+        {
+            self.pending = None;
+        }
+        if !self.has_parsed || version >= self.parsed_version {
+            self.parsed = parsed;
             self.parsed_version = version;
             self.parsed_anchor = anchor;
             self.has_parsed = true;
+            self.block_heights.clear();
+            self.heights_key = (0, 0, 0, 0);
         }
+    }
+
+    /// True while the initial parse is still running on a worker.
+    pub fn is_loading(&self) -> bool {
+        !self.has_parsed && self.pending.is_some()
     }
 
     /// Requests the preview to scroll to the block covering `offset`.
@@ -94,9 +142,14 @@ impl MdViewState {
         self.scroll_to_offset = Some(offset);
     }
 
-    /// Resets the cached parse (e.g. after reload).
+    /// Resets the cached parse and cancels any in-flight worker (e.g. after reload).
     pub fn invalidate(&mut self) {
+        if let Some((_, _, c)) = self.pending.take() {
+            c.cancel();
+        }
         self.has_parsed = false;
+        self.block_heights.clear();
+        self.heights_key = (0, 0, 0, 0);
     }
 }
 
@@ -173,10 +226,15 @@ impl RenderCtx<'_> {
     }
 }
 
-/// Renders the Markdown preview pane for `doc`.
+/// Renders the Markdown preview pane for `doc` without doing any I/O or parsing on the UI thread;
+/// parsing runs on a worker via `BigTextApp::md_parse_tick`, and only visible blocks are laid out.
 pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut MdEnv<'_>) {
-    doc.md.ensure_parsed(&doc.buf, doc.version, doc.view.top);
+    doc.view
+        .first_paint
+        .get_or_insert_with(std::time::Instant::now);
     let parsed = Arc::clone(&doc.md.parsed);
+    let parsed_version = doc.md.parsed_version;
+    let is_loading = doc.md.is_loading();
 
     // Sync preview scroll with editor top offset when in split mode.
     if env.is_split && doc.md.sync_scroll && doc.view.top != doc.md.last_editor_top {
@@ -228,7 +286,7 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut MdEnv<'_>) {
             ScrollArea::vertical()
                 .id_salt(("md_preview", doc_id))
                 .auto_shrink([false, false])
-                .show(ui, |ui| {
+                .show_viewport(ui, |ui, viewport| {
                     let avail = ui.available_width();
                     let max_col = if env.is_split { 920.0 } else { 900.0 };
                     let pad_x = if avail > max_col + 40.0 {
@@ -237,6 +295,17 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut MdEnv<'_>) {
                         20.0
                     };
                     let content_w = (avail - 2.0 * pad_x).max(160.0);
+                    let key = (
+                        parsed_version,
+                        content_w.round() as u32,
+                        (base_size * 10.0).round() as u32,
+                        parsed.blocks.len(),
+                    );
+                    if doc.md.heights_key != key {
+                        doc.md.heights_key = key;
+                        doc.md.block_heights = vec![0.0; parsed.blocks.len()];
+                    }
+                    let top_origin = ui.cursor().top();
                     ui.add_space(16.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
@@ -250,7 +319,17 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut MdEnv<'_>) {
                                 ui.add_space(10.0);
                             }
 
-                            if parsed.blocks.is_empty() {
+                            if is_loading {
+                                ui.add_space(16.0);
+                                ui.horizontal(|ui| {
+                                    ui.spinner();
+                                    ui.label(
+                                        RichText::new(tr("Rendering Markdown…"))
+                                            .weak()
+                                            .size(base_size),
+                                    );
+                                });
+                            } else if parsed.blocks.is_empty() {
                                 ui.add_space(16.0);
                                 ui.label(
                                     RichText::new(tr("Empty Markdown document"))
@@ -259,12 +338,15 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut MdEnv<'_>) {
                                         .size(base_size),
                                 );
                             } else {
-                                render_blocks(
+                                render_blocks_virtualized(
                                     ui,
                                     &parsed.blocks,
+                                    &mut doc.md.block_heights,
+                                    content_w,
+                                    top_origin,
+                                    viewport,
                                     &mut rctx,
                                     &mut internal_jump_slug,
-                                    0,
                                 );
                             }
                         });
@@ -283,6 +365,115 @@ pub fn show(ui: &mut Ui, doc: &mut Document, env: &mut MdEnv<'_>) {
             env.actions.push(MdAction::JumpSource(h.offset));
         }
         doc.md.scroll_to_slug = Some(slug);
+    }
+}
+
+fn block_gap(block: &Block, base_size: f32) -> f32 {
+    match block.kind {
+        BlockKind::Heading { level: 1 | 2, .. } => base_size * 0.9,
+        BlockKind::Heading { .. } => base_size * 0.65,
+        BlockKind::ThematicBreak => base_size * 0.7,
+        _ => base_size * 0.45,
+    }
+}
+
+fn estimate_block_height(block: &Block, content_w: f32, base_size: f32) -> f32 {
+    let chars_per_line = (content_w / (base_size * 0.52)).max(20.0);
+    match &block.kind {
+        BlockKind::Heading { level, .. } => {
+            let scale = match level {
+                1 => 1.80,
+                2 => 1.45,
+                3 => 1.22,
+                _ => 1.08,
+            };
+            base_size * scale * 1.35 + if *level <= 2 { 6.0 } else { 0.0 }
+        }
+        BlockKind::Paragraph(spans) => {
+            let chars = markdown::plain_text(spans).chars().count() as f32;
+            let lines = (chars / chars_per_line).ceil().max(1.0);
+            lines * base_size * 1.45
+        }
+        BlockKind::CodeBlock { code, .. } => {
+            let lines = code.lines().count().max(1) as f32;
+            lines * base_size * 1.25 + 42.0
+        }
+        BlockKind::BlockQuote { blocks, .. } => {
+            let inner: f32 = blocks
+                .iter()
+                .map(|b| estimate_block_height(b, (content_w - 28.0).max(80.0), base_size))
+                .sum();
+            inner + 24.0
+        }
+        BlockKind::List { items, .. } => (items.len().max(1) as f32) * base_size * 1.85,
+        BlockKind::Table { rows, .. } => ((rows.len() + 1) as f32) * (base_size * 2.1 + 12.0) + 8.0,
+        BlockKind::ThematicBreak => 10.0,
+    }
+}
+
+fn block_matches_target(block: &Block, ctx: &RenderCtx<'_>) -> bool {
+    if ctx.scrolled {
+        return false;
+    }
+    if let Some(off) = ctx.target_offset {
+        if block.range.start <= off && off <= block.range.end {
+            return true;
+        }
+        if block.range.end >= off {
+            return true;
+        }
+    }
+    if let Some(target) = ctx.target_slug.as_deref() {
+        if let BlockKind::Heading { slug, .. } = &block.kind {
+            if slug.eq_ignore_ascii_case(target) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Renders top-level blocks with viewport culling: offscreen blocks reserve their cached/estimated
+/// height without building any `LayoutJob` or painting anything.
+#[allow(clippy::too_many_arguments)]
+fn render_blocks_virtualized(
+    ui: &mut Ui,
+    blocks: &[Block],
+    heights: &mut [f32],
+    content_w: f32,
+    top_origin: f32,
+    viewport: egui::Rect,
+    ctx: &mut RenderCtx<'_>,
+    internal_slug: &mut Option<String>,
+) {
+    let overscan = 320.0;
+    let vis_top = viewport.min.y - overscan;
+    let vis_bot = viewport.max.y + overscan;
+
+    for (idx, block) in blocks.iter().enumerate() {
+        if idx > 0 {
+            ui.add_space(block_gap(block, ctx.base_size));
+        }
+        let est_h = heights
+            .get(idx)
+            .copied()
+            .filter(|&h| h > 0.0)
+            .unwrap_or_else(|| estimate_block_height(block, content_w, ctx.base_size));
+        let y_rel = ui.cursor().top() - top_origin;
+        let must_render = block_matches_target(block, ctx);
+        let in_view = y_rel + est_h >= vis_top && y_rel <= vis_bot;
+
+        if !must_render && !in_view {
+            ui.allocate_space(Vec2::new(content_w, est_h));
+            continue;
+        }
+
+        let before = ui.cursor().top();
+        render_block(ui, block, ctx, internal_slug, 0);
+        let measured = (ui.cursor().top() - before).max(1.0);
+        if let Some(slot) = heights.get_mut(idx) {
+            *slot = measured;
+        }
     }
 }
 
@@ -483,7 +674,15 @@ fn render_code_block(
                     let font = FontId::new(code_size, FontFamily::Monospace);
                     let mut st = highlight::State::start(hl_lang, true);
                     let mut spans = Vec::new();
+                    const CODE_RENDER_MAX_BYTES: usize = 64 * 1024;
+                    let mut rendered_bytes = 0usize;
+                    let mut cut_code = false;
                     for (line_idx, line) in code.split('\n').enumerate() {
+                        if rendered_bytes + line.len() > CODE_RENDER_MAX_BYTES && line_idx > 0 {
+                            cut_code = true;
+                            break;
+                        }
+                        rendered_bytes += line.len() + 1;
                         if line_idx > 0 {
                             job.append(
                                 "\n",
@@ -548,6 +747,17 @@ fn render_code_block(
                                 );
                             }
                         }
+                    }
+                    if cut_code {
+                        job.append(
+                            "\n…",
+                            0.0,
+                            TextFormat {
+                                font_id: font,
+                                color: ui.visuals().weak_text_color(),
+                                ..Default::default()
+                            },
+                        );
                     }
                     let label = ui.add(egui::Label::new(job).selectable(true));
                     if label.double_clicked() {
@@ -662,10 +872,8 @@ fn render_list(
                 ui.add_space(indent_px);
                 if let Some(tb) = &item.task {
                     let mut checked = tb.checked;
-                    let cb = ui.add_enabled(
-                        !ctx.read_only,
-                        egui::Checkbox::without_text(&mut checked),
-                    );
+                    let cb =
+                        ui.add_enabled(!ctx.read_only, egui::Checkbox::without_text(&mut checked));
                     if cb.changed() {
                         ctx.actions.push(MdAction::ToggleTask {
                             offset: tb.check_offset,
@@ -778,7 +986,27 @@ fn render_table(
                         ctx,
                         internal_slug,
                     );
+                    let clip = ui.clip_rect();
+                    let cull_rows = rows.len() > 40;
                     for (r_idx, row) in rows.iter().enumerate() {
+                        if cull_rows {
+                            let est_lines = row
+                                .iter()
+                                .enumerate()
+                                .map(|(c, cell)| {
+                                    let w = col_widths.get(c).copied().unwrap_or(120.0);
+                                    let cpl = ((w - 20.0) / (cell_size * 0.56)).max(8.0);
+                                    let chars = markdown::plain_text(cell).chars().count() as f32;
+                                    (chars / cpl).ceil().max(1.0)
+                                })
+                                .fold(1.0f32, f32::max);
+                            let est_h = est_lines * cell_size * 1.35 + 12.0;
+                            let y = ui.cursor().top();
+                            if y + est_h < clip.min.y - 240.0 || y > clip.max.y + 240.0 {
+                                ui.allocate_space(Vec2::new(table_w, est_h));
+                                continue;
+                            }
+                        }
                         let bg = if r_idx % 2 == 1 {
                             zebra_bg
                         } else {
@@ -848,7 +1076,8 @@ fn render_table_row(
 
     let mut x = row_rect.left();
     for (c, ((galley, links), &w)) in laid.into_iter().zip(col_widths.iter()).enumerate() {
-        let cell_rect = egui::Rect::from_min_size(egui::pos2(x, row_rect.top()), Vec2::new(w, row_h));
+        let cell_rect =
+            egui::Rect::from_min_size(egui::pos2(x, row_rect.top()), Vec2::new(w, row_h));
         let align = alignments.get(c).copied().unwrap_or(ColAlign::Left);
         let gx = match align {
             ColAlign::Left => cell_rect.left() + pad_x,
@@ -865,8 +1094,7 @@ fn render_table_row(
             ui.id().with(("md_cell", ctx.next_salt())),
             Sense::click(),
         );
-        ui.painter()
-            .galley(text_pos, Arc::clone(&galley), color);
+        ui.painter().galley(text_pos, Arc::clone(&galley), color);
         interact_inline_galley(
             ui,
             &galley,
@@ -1037,11 +1265,7 @@ fn char_to_byte_index(s: &str, char_idx: usize) -> usize {
         .unwrap_or(s.len())
 }
 
-fn handle_link_click(
-    url: &str,
-    actions: &mut Vec<MdAction>,
-    internal_slug: &mut Option<String>,
-) {
+fn handle_link_click(url: &str, actions: &mut Vec<MdAction>, internal_slug: &mut Option<String>) {
     let trimmed = url.trim();
     if let Some(anchor) = trimmed.strip_prefix('#') {
         if !anchor.is_empty() {

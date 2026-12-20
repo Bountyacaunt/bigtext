@@ -251,6 +251,12 @@ pub enum Msg {
     CursorFound(Box<multi_cursor::CursorFound>),
     BracketJump(Box<match_bracket::BracketJump>),
     Json(Box<json_panel::JsonDone>),
+    MdParsed {
+        doc: u64,
+        version: u64,
+        anchor: u64,
+        parsed: Arc<bigtext::markdown::ParsedDoc>,
+    },
     TimeRange(Box<time_range::RangeDone>),
     /// A remote file opened to be read in place (or why it could not be).
     RemoteOpened {
@@ -1933,6 +1939,12 @@ impl BigTextApp {
                 Msg::CursorFound(f) => self.on_cursor_found(*f),
                 Msg::BracketJump(j) => self.on_bracket_jump(*j),
                 Msg::Json(j) => self.on_json(*j),
+                Msg::MdParsed {
+                    doc,
+                    version,
+                    anchor,
+                    parsed,
+                } => self.on_md_parsed(doc, version, anchor, parsed),
                 Msg::TimeRange(r) => self.on_time_range(*r),
             }
         }
@@ -3097,6 +3109,7 @@ impl eframe::App for BigTextApp {
             }
         }
         self.match_count_tick();
+        self.md_parse_tick();
         if self.search.open {
             egui::Panel::top("search").show(ui, |ui| self.search_panel(ui));
         }
@@ -3368,16 +3381,17 @@ impl eframe::App for BigTextApp {
                     let split_x = (full.left() + full.width() * ratio).round();
                     let left = egui::Rect::from_min_max(
                         full.min,
-                        egui::pos2((split_x - sep_w * 0.5).max(full.left() + 80.0), full.bottom()),
+                        egui::pos2(
+                            (split_x - sep_w * 0.5).max(full.left() + 80.0),
+                            full.bottom(),
+                        ),
                     );
                     let sep = egui::Rect::from_min_max(
                         egui::pos2(left.right(), full.top()),
                         egui::pos2((left.right() + sep_w).min(full.right()), full.bottom()),
                     );
-                    let right = egui::Rect::from_min_max(
-                        egui::pos2(sep.right(), full.top()),
-                        full.max,
-                    );
+                    let right =
+                        egui::Rect::from_min_max(egui::pos2(sep.right(), full.top()), full.max);
                     let sep_resp = ui.interact(
                         sep,
                         ui.id().with(("md_split_sep", d.id)),
@@ -3388,7 +3402,8 @@ impl eframe::App for BigTextApp {
                     }
                     if sep_resp.dragged() && full.width() > 160.0 {
                         if let Some(pos) = ui.ctx().pointer_interact_pos() {
-                            d.md.split_ratio = ((pos.x - full.left()) / full.width()).clamp(0.2, 0.8);
+                            d.md.split_ratio =
+                                ((pos.x - full.left()) / full.width()).clamp(0.2, 0.8);
                         }
                     }
                     ui.painter().vline(

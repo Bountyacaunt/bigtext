@@ -3745,18 +3745,45 @@ impl SelfTest {
             }),
         );
         s(
+            "Markdown: opens in Preview mode, parses on a worker, and switches to Split mode",
+            Box::new(|app, c| {
+                if c.first() {
+                    app.open_path(c.file("notes.md"));
+                    return Step::Wait;
+                }
+                let d = doc(app);
+                if d.title != "notes.md" || !d.is_ready() || d.md.is_loading() {
+                    return Step::Wait;
+                }
+                if d.md.parsed.headings.is_empty() && c.waited() < Duration::from_secs(3) {
+                    return Step::Wait;
+                }
+                let opened_preview = d.md.mode == crate::view::md_view::MdMode::Preview;
+                let has_headings = !d.md.parsed.headings.is_empty();
+                let first_painted = d.view.first_paint.is_some();
+                app.set_md_mode(crate::view::md_view::MdMode::Split);
+                let in_split = doc(app).md.mode == crate::view::md_view::MdMode::Split;
+                app.set_md_mode(crate::view::md_view::MdMode::Off);
+                check(
+                    opened_preview && has_headings && first_painted && in_split,
+                    format!(
+                        "preview={opened_preview} headings={has_headings} painted={first_painted} split={in_split}"
+                    ),
+                )
+            }),
+        );
+        s(
             "Markdown: a fenced code block is followed over lines and its `#` is no heading",
             Box::new(|app, c| {
                 if c.first() {
                     app.open_path(c.file("notes.md"));
                     return Step::Wait;
                 }
-                if !wait_ready(app) {
-                    return Step::Wait;
-                }
-                // Markdown files open in Preview by default; switch to Source to test highlighter state.
                 if doc(app).md.mode != crate::view::md_view::MdMode::Off {
                     app.set_md_mode(crate::view::md_view::MdMode::Off);
+                    return Step::Wait;
+                }
+                if !wait_ready(app) {
                     return Step::Wait;
                 }
                 let line = |s: &str| {

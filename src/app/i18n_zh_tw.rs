@@ -1908,4 +1908,6 @@ pub static ZH_TW: &[(&str, &str)] = &[
     ("Task list", "工作清單"),
     ("Tip", "提示"),
     ("Warning", "警告"),
+    ("Exporting HTML", "正在匯出 HTML"),
+    ("Rendering Markdown…", "正在算繪 Markdown…"),
 ];

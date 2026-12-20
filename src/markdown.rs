@@ -9,12 +9,20 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
+use std::io::{self, Write as IoWrite};
 use std::ops::Range;
 
+use crate::jobs::{CancelToken, Progress};
+use crate::lines::LineReader;
 use crate::text::TextBuf;
 
 /// Maximum bytes parsed for a live Markdown preview in one pass.
 pub const PREVIEW_MAX_BYTES: u64 = 2 * 1024 * 1024;
+/// Maximum bytes decoded for a single rendered line in the preview (protects against gigabyte
+/// single-line files from creating huge `LayoutJob`s).
+pub const MAX_LINE_BYTES: usize = 32 * 1024;
+/// Maximum top-level blocks kept in a single preview window.
+pub const MAX_BLOCKS: usize = 20_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Align {
@@ -147,17 +155,28 @@ pub struct ParsedDoc {
 
 /// Parses a Markdown string (starting at byte offset 0).
 pub fn parse(src: &str) -> ParsedDoc {
-    parse_at(src, 0, src.len() as u64, false)
+    let cancel = CancelToken::new();
+    parse_at(src, 0, src.len() as u64, false, &cancel).unwrap_or_default()
 }
 
 /// Parses a document (or a line-aligned window around `anchor` when the file is huge).
 pub fn parse_window(buf: &TextBuf, anchor: u64) -> ParsedDoc {
+    let cancel = CancelToken::new();
+    parse_window_cancel(buf, anchor, &cancel).unwrap_or_default()
+}
+
+/// Cancellable version of [`parse_window`] for running on a worker thread.
+/// Returns `None` if cancelled before finishing.
+pub fn parse_window_cancel(buf: &TextBuf, anchor: u64, cancel: &CancelToken) -> Option<ParsedDoc> {
+    if cancel.is_cancelled() {
+        return None;
+    }
     let total = buf.len();
     if total == 0 {
-        return ParsedDoc {
+        return Some(ParsedDoc {
             total_bytes: 0,
             ..Default::default()
-        };
+        });
     }
     let (start, end, truncated) = if total <= PREVIEW_MAX_BYTES {
         (0, total, false)
@@ -184,14 +203,20 @@ pub fn parse_window(buf: &TextBuf, anchor: u64) -> ParsedDoc {
         };
         (start, end.max(start), true)
     };
+    if cancel.is_cancelled() {
+        return None;
+    }
     let Some(bytes) = buf.read(start..end) else {
-        return ParsedDoc {
+        return Some(ParsedDoc {
             total_bytes: total,
             truncated,
             base_offset: start,
             ..Default::default()
-        };
+        });
     };
+    if cancel.is_cancelled() {
+        return None;
+    }
     let decoded = buf.codec.decode_lossy(&bytes);
     // Strip a leading UTF-8 BOM when parsing from byte 0.
     let (text, bom_skip) = if start == 0 {
@@ -203,7 +228,7 @@ pub fn parse_window(buf: &TextBuf, anchor: u64) -> ParsedDoc {
     } else {
         (decoded.as_str(), 0u64)
     };
-    parse_at(text, start + bom_skip, total, truncated)
+    parse_at(text, start + bom_skip, total, truncated, cancel)
 }
 
 #[derive(Clone, Debug)]
@@ -221,6 +246,17 @@ struct LinkDef {
     title: String,
 }
 
+fn cap_str_utf8(s: &str, max_bytes: usize) -> &str {
+    if s.len() <= max_bytes {
+        return s;
+    }
+    let mut end = max_bytes;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
 fn split_lines<'a>(src: &'a str, base: u64) -> Vec<Line<'a>> {
     let mut lines = Vec::new();
     let mut off = 0usize;
@@ -233,31 +269,37 @@ fn split_lines<'a>(src: &'a str, base: u64) -> Vec<Line<'a>> {
         let start = base + off as u64;
         let end = start + stripped.len() as u64;
         lines.push(Line {
-            text: stripped,
+            text: cap_str_utf8(stripped, MAX_LINE_BYTES),
             start,
             end,
         });
         off += raw.len();
     }
-    if src.is_empty() {
-        return lines;
-    }
     lines
 }
 
-fn parse_at(src: &str, base: u64, total_bytes: u64, truncated: bool) -> ParsedDoc {
+fn parse_at(
+    src: &str,
+    base: u64,
+    total_bytes: u64,
+    truncated: bool,
+    cancel: &CancelToken,
+) -> Option<ParsedDoc> {
     let lines = split_lines(src, base);
+    if cancel.is_cancelled() {
+        return None;
+    }
     let defs = collect_link_defs(&lines);
     let mut slug_counts: HashMap<String, usize> = HashMap::new();
     let mut headings = Vec::new();
-    let blocks = parse_blocks(&lines, &defs, &mut slug_counts, &mut headings);
-    ParsedDoc {
+    let blocks = parse_blocks(&lines, &defs, &mut slug_counts, &mut headings, cancel)?;
+    Some(ParsedDoc {
         blocks,
         headings,
         base_offset: base,
         truncated,
         total_bytes,
-    }
+    })
 }
 
 /// First pass: collect `[label]: url "title"` reference link definitions outside fenced code blocks.
@@ -397,11 +439,7 @@ fn parse_opening_fence(line: &str) -> Option<(u8, usize, String)> {
     if first == b'`' && info.contains('`') {
         return None;
     }
-    let lang = info
-        .split_whitespace()
-        .next()
-        .unwrap_or("")
-        .to_string();
+    let lang = info.split_whitespace().next().unwrap_or("").to_string();
     Some((first, n, lang))
 }
 
@@ -429,9 +467,7 @@ fn parse_atx_heading(line: &str) -> Option<(u8, &str)> {
     let trimmed_hashes = title.trim_end_matches('#');
     if trimmed_hashes.is_empty() {
         title = "";
-    } else if trimmed_hashes.len() < title.len()
-        && trimmed_hashes.ends_with([' ', '\t'])
-    {
+    } else if trimmed_hashes.len() < title.len() && trimmed_hashes.ends_with([' ', '\t']) {
         title = trimmed_hashes.trim_end();
     }
     Some((hashes as u8, title))
@@ -540,7 +576,11 @@ fn parse_list_marker(line: &str) -> Option<ListMarker> {
                     .bytes()
                     .take_while(|&b| b == b' ' || b == b'\t')
                     .count();
-                let space_cols = if spaces == 0 { 1 } else { indent_cols(&after[..spaces]).min(4) };
+                let space_cols = if spaces == 0 {
+                    1
+                } else {
+                    indent_cols(&after[..spaces]).min(4)
+                };
                 let used_bytes = if spaces == 0 { 0 } else { spaces.min(4) };
                 return Some(ListMarker {
                     ordered: true,
@@ -679,10 +719,17 @@ fn parse_blocks(
     defs: &HashMap<String, LinkDef>,
     slug_counts: &mut HashMap<String, usize>,
     headings: &mut Vec<Heading>,
-) -> Vec<Block> {
+    cancel: &CancelToken,
+) -> Option<Vec<Block>> {
     let mut blocks = Vec::new();
     let mut i = 0;
     while i < lines.len() {
+        if blocks.len() >= MAX_BLOCKS {
+            break;
+        }
+        if i & 127 == 0 && cancel.is_cancelled() {
+            return None;
+        }
         let line = &lines[i];
         let trimmed = line.text.trim();
 
@@ -820,15 +867,13 @@ fn parse_blocks(
                     break;
                 }
             }
-            let alert = inner
-                .first()
-                .and_then(|l| parse_alert_marker(l.text));
+            let alert = inner.first().and_then(|l| parse_alert_marker(l.text));
             let body_lines = if alert.is_some() {
                 &inner[1..]
             } else {
                 &inner[..]
             };
-            let sub = parse_blocks(body_lines, defs, slug_counts, headings);
+            let sub = parse_blocks(body_lines, defs, slug_counts, headings, cancel)?;
             blocks.push(Block {
                 kind: BlockKind::BlockQuote { alert, blocks: sub },
                 range: start..end,
@@ -966,7 +1011,8 @@ fn parse_blocks(
                         }
                         let col = indent_cols(lines[j].text);
                         if col >= m.content_col {
-                            let (stripped, shifted) = strip_indent_cols(lines[j].text, m.content_col);
+                            let (stripped, shifted) =
+                                strip_indent_cols(lines[j].text, m.content_col);
                             item_end = lines[j].end;
                             item_lines.push(Line {
                                 text: stripped,
@@ -995,7 +1041,8 @@ fn parse_blocks(
                     }
 
                     end = item_end;
-                    let sub_blocks = parse_blocks(&item_lines, defs, slug_counts, headings);
+                    let sub_blocks =
+                        parse_blocks(&item_lines, defs, slug_counts, headings, cancel)?;
                     items.push(ListItem {
                         range: item_start..item_end,
                         task,
@@ -1088,7 +1135,7 @@ fn parse_blocks(
         }
         i = j;
     }
-    blocks
+    Some(blocks)
 }
 
 fn parse_task_prefix(content: &str, content_offset: u64) -> Option<(TaskBox, usize)> {
@@ -1395,7 +1442,10 @@ fn parse_angle_autolink(text: &str, start: usize) -> Option<(String, String, usi
     if let Some(addr) = inner.strip_prefix("mailto:") {
         return Some((inner.to_string(), addr.to_string(), close + 1));
     }
-    if inner.contains('@') && !inner.starts_with('@') && !inner.ends_with('@') && inner.contains('.')
+    if inner.contains('@')
+        && !inner.starts_with('@')
+        && !inner.ends_with('@')
+        && inner.contains('.')
     {
         return Some((format!("mailto:{inner}"), inner.to_string(), close + 1));
     }
@@ -1701,6 +1751,124 @@ pub fn to_html(doc: &ParsedDoc, title: &str) -> String {
     out
 }
 
+/// Streams a document of any size to a standalone HTML5 page in bounded chunks, reporting progress
+/// and checking `cancel`. Returns `Ok(true)` if finished or `Ok(false)` if cancelled.
+pub fn write_html_streaming<W: IoWrite>(
+    buf: &TextBuf,
+    title: &str,
+    progress: &Progress,
+    cancel: &CancelToken,
+    out: &mut W,
+) -> io::Result<bool> {
+    const CHUNK_SOFT: usize = 256 * 1024;
+    const CHUNK_HARD: usize = 512 * 1024;
+
+    let mut head = String::with_capacity(2048);
+    let _ = writeln!(head, "<!DOCTYPE html>");
+    let _ = writeln!(head, "<html lang=\"en\">");
+    let _ = writeln!(head, "<head>");
+    let _ = writeln!(head, "<meta charset=\"utf-8\">");
+    let _ = writeln!(
+        head,
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+    );
+    head.push_str("<title>");
+    push_html_escaped(&mut head, title);
+    head.push_str("</title>\n<style>\n");
+    head.push_str(EXPORT_CSS);
+    head.push_str("</style>\n</head>\n<body>\n<main class=\"markdown-body\">\n");
+    out.write_all(head.as_bytes())?;
+
+    let mut reader = LineReader::new(buf);
+    let mut chunk = String::new();
+    let mut html_buf = String::new();
+    let mut slug_counts: HashMap<String, usize> = HashMap::new();
+    let mut defs: HashMap<String, LinkDef> = HashMap::new();
+    let mut fence: Option<(u8, usize)> = None;
+    let mut headings = Vec::new();
+    let mut lines_seen = 0u64;
+
+    let flush_chunk = |chunk: &mut String,
+                       html_buf: &mut String,
+                       defs: &mut HashMap<String, LinkDef>,
+                       slug_counts: &mut HashMap<String, usize>,
+                       headings: &mut Vec<Heading>,
+                       cancel: &CancelToken,
+                       out: &mut W|
+     -> io::Result<bool> {
+        if chunk.is_empty() {
+            return Ok(true);
+        }
+        let lines = split_lines(chunk, 0);
+        for (k, v) in collect_link_defs(&lines) {
+            defs.entry(k).or_insert(v);
+        }
+        let Some(blocks) = parse_blocks(&lines, defs, slug_counts, headings, cancel) else {
+            return Ok(false);
+        };
+        headings.clear();
+        html_buf.clear();
+        write_blocks_html(html_buf, &blocks);
+        out.write_all(html_buf.as_bytes())?;
+        chunk.clear();
+        Ok(true)
+    };
+
+    while let Some((_off, raw)) = reader.next()? {
+        let line = buf.codec.decode_lossy(raw);
+        lines_seen += 1;
+        if lines_seen & 255 == 0 {
+            if cancel.is_cancelled() {
+                return Ok(false);
+            }
+            progress.set_done(reader.taken());
+        }
+        let t = line.trim_start();
+        if let Some((ch, n)) = fence {
+            if is_closing_fence(t, ch, n) && leading_spaces(&line) <= 3 {
+                fence = None;
+            }
+        } else if let Some((ch, n, _)) = parse_opening_fence(&line) {
+            fence = Some((ch, n));
+        }
+
+        chunk.push_str(&line);
+        chunk.push('\n');
+
+        let safe_split = fence.is_none() && line.trim().is_empty() && chunk.len() >= CHUNK_SOFT;
+        if safe_split || chunk.len() >= CHUNK_HARD {
+            if !flush_chunk(
+                &mut chunk,
+                &mut html_buf,
+                &mut defs,
+                &mut slug_counts,
+                &mut headings,
+                cancel,
+                out,
+            )? {
+                return Ok(false);
+            }
+            progress.set_done(reader.taken());
+        }
+    }
+
+    if !flush_chunk(
+        &mut chunk,
+        &mut html_buf,
+        &mut defs,
+        &mut slug_counts,
+        &mut headings,
+        cancel,
+        out,
+    )? {
+        return Ok(false);
+    }
+
+    out.write_all(b"</main>\n</body>\n</html>\n")?;
+    progress.set_done(buf.len());
+    Ok(true)
+}
+
 const EXPORT_CSS: &str = r#":root { color-scheme: light dark; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; line-height: 1.6; margin: 0; padding: 2rem 1.25rem; color: #1f2328; background: #ffffff; }
 @media (prefers-color-scheme: dark) {
@@ -1798,10 +1966,7 @@ fn write_blocks_html(out: &mut String, blocks: &[Block]) {
                     out.push_str("<li>");
                     if let Some(tb) = &it.task {
                         let checked = if tb.checked { " checked" } else { "" };
-                        let _ = write!(
-                            out,
-                            "<input type=\"checkbox\" disabled{checked}> "
-                        );
+                        let _ = write!(out, "<input type=\"checkbox\" disabled{checked}> ");
                     }
                     if it.blocks.len() == 1 {
                         if let BlockKind::Paragraph(spans) = &it.blocks[0].kind {
@@ -2019,7 +2184,11 @@ pub fn smart_enter(line_before_caret: &str, line_after_caret: &str) -> SmartEnte
 
 /// Wraps or unwraps `selected` with symmetric Markdown markers (e.g. `**`, `*`, `~~`, `` ` ``).
 /// Returns `(replacement_text, selection_start_in_replacement, selection_end_in_replacement)`.
-pub fn toggle_inline_wrap(selected: &str, marker: &str, placeholder: &str) -> (String, usize, usize) {
+pub fn toggle_inline_wrap(
+    selected: &str,
+    marker: &str,
+    placeholder: &str,
+) -> (String, usize, usize) {
     if selected.is_empty() {
         let out = format!("{marker}{placeholder}{marker}");
         let start = marker.len();
@@ -2245,6 +2414,143 @@ pub fn heading_fold_range(text: &str, caret: usize) -> Option<(usize, usize)> {
     Some((h_start as usize, end))
 }
 
+/// Streams a `TextBuf` line-by-line (never reading the whole file into memory) to find the fold
+/// range `(heading_start, section_end)` for the Markdown heading section containing `caret`.
+pub fn heading_fold_range_in_buf(
+    buf: &TextBuf,
+    caret: u64,
+    cancel: &CancelToken,
+) -> Option<(u64, u64)> {
+    let mut reader = LineReader::new(buf);
+    let mut fence: Option<(u8, usize)> = None;
+    let mut target: Option<(u8, u64, u64)> = None; // (level, heading_start, heading_end)
+    let mut last_non_blank_end: u64 = 0;
+    let mut lines_seen = 0u64;
+
+    while let Ok(Some((off, raw))) = reader.next() {
+        lines_seen += 1;
+        if lines_seen & 511 == 0 && cancel.is_cancelled() {
+            return None;
+        }
+        let line_end = off + raw.len() as u64;
+        // Only the leading bytes are needed for fence / ATX heading / blank checks.
+        let prefix = &raw[..raw.len().min(256)];
+        let text = buf.codec.decode_lossy(prefix);
+        let trimmed = text.trim_start();
+        if let Some((ch, n)) = fence {
+            if is_closing_fence(trimmed, ch, n) && leading_spaces(&text) <= 3 {
+                fence = None;
+            }
+            if target.is_some() && !text.trim().is_empty() {
+                last_non_blank_end = line_end;
+            }
+            continue;
+        }
+        if let Some((ch, n, _)) = parse_opening_fence(&text) {
+            fence = Some((ch, n));
+            if target.is_some() {
+                last_non_blank_end = line_end;
+            }
+            continue;
+        }
+        if let Some((lv, _)) = parse_atx_heading(&text) {
+            if off <= caret {
+                target = Some((lv, off, line_end));
+                last_non_blank_end = line_end;
+            } else if let Some((t_lv, t_start, t_end)) = target {
+                if lv <= t_lv {
+                    return (last_non_blank_end > t_end).then_some((t_start, last_non_blank_end));
+                }
+                last_non_blank_end = line_end;
+            } else {
+                // First heading is after caret.
+                return None;
+            }
+        } else if target.is_some() && !text.trim().is_empty() {
+            last_non_blank_end = line_end;
+        }
+    }
+    let (_, t_start, t_end) = target?;
+    (last_non_blank_end > t_end).then_some((t_start, last_non_blank_end))
+}
+
+/// Streams a `TextBuf` line-by-line to collect fold ranges for all Markdown headings of `level`
+/// (`1` = `#`, `2` = `##`), bounded by `max_folds` and respecting `cancel`.
+pub fn heading_folds_at_level(
+    buf: &TextBuf,
+    level: u8,
+    max_folds: usize,
+    cancel: &CancelToken,
+) -> (Vec<(u64, u64)>, bool) {
+    let mut reader = LineReader::new(buf);
+    let mut fence: Option<(u8, usize)> = None;
+    let mut open: Option<(u64, u64)> = None; // (heading_start, heading_end)
+    let mut last_non_blank_end: u64 = 0;
+    let mut out = Vec::new();
+    let mut capped = false;
+    let mut lines_seen = 0u64;
+
+    while let Ok(Some((off, raw))) = reader.next() {
+        lines_seen += 1;
+        if lines_seen & 511 == 0 && cancel.is_cancelled() {
+            return (Vec::new(), false);
+        }
+        let line_end = off + raw.len() as u64;
+        let prefix = &raw[..raw.len().min(256)];
+        let text = buf.codec.decode_lossy(prefix);
+        let trimmed = text.trim_start();
+        if let Some((ch, n)) = fence {
+            if is_closing_fence(trimmed, ch, n) && leading_spaces(&text) <= 3 {
+                fence = None;
+            }
+            if open.is_some() && !text.trim().is_empty() {
+                last_non_blank_end = line_end;
+            }
+            continue;
+        }
+        if let Some((ch, n, _)) = parse_opening_fence(&text) {
+            fence = Some((ch, n));
+            if open.is_some() {
+                last_non_blank_end = line_end;
+            }
+            continue;
+        }
+        if let Some((lv, _)) = parse_atx_heading(&text) {
+            if lv <= level {
+                if let Some((s, h_end)) = open.take() {
+                    if last_non_blank_end > h_end {
+                        if out.len() >= max_folds {
+                            capped = true;
+                            break;
+                        }
+                        out.push((s, last_non_blank_end));
+                    }
+                }
+            }
+            if lv == level {
+                open = Some((off, line_end));
+                last_non_blank_end = line_end;
+            } else if open.is_some() {
+                last_non_blank_end = line_end;
+            }
+        } else if open.is_some() && !text.trim().is_empty() {
+            last_non_blank_end = line_end;
+        }
+    }
+    if !capped {
+        if let Some((s, h_end)) = open {
+            if last_non_blank_end > h_end {
+                if out.len() >= max_folds {
+                    capped = true;
+                } else {
+                    out.push((s, last_non_blank_end));
+                }
+            }
+        }
+    }
+    (out, capped)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2272,7 +2578,9 @@ mod tests {
         assert!(spans.iter().any(|s| matches!(s, Inline::Strong(_))));
         assert!(spans.iter().any(|s| matches!(s, Inline::Emphasis(_))));
         assert!(spans.iter().any(|s| matches!(s, Inline::Strike(_))));
-        assert!(spans.iter().any(|s| matches!(s, Inline::Code(c) if c == "code")));
+        assert!(spans
+            .iter()
+            .any(|s| matches!(s, Inline::Code(c) if c == "code")));
         assert!(plain_text(spans).contains("snake_case_word"));
     }
 
@@ -2399,18 +2707,9 @@ mod tests {
         assert_eq!(toggle_heading_line("Title", 2), "## Title");
         assert_eq!(toggle_heading_line("## Title", 2), "Title");
         assert_eq!(toggle_heading_line("## Title", 3), "### Title");
-        assert_eq!(
-            toggle_lines_prefix("a\nb", "- ", false),
-            "- a\n- b"
-        );
-        assert_eq!(
-            toggle_lines_prefix("- a\n- b", "- ", false),
-            "a\nb"
-        );
-        assert_eq!(
-            toggle_lines_prefix("a\nb", "", true),
-            "1. a\n2. b"
-        );
+        assert_eq!(toggle_lines_prefix("a\nb", "- ", false), "- a\n- b");
+        assert_eq!(toggle_lines_prefix("- a\n- b", "- ", false), "a\nb");
+        assert_eq!(toggle_lines_prefix("a\nb", "", true), "1. a\n2. b");
         let formatted = format_table("| a | longer |\n|---|---:|\n| 1234 | 5 |\n").unwrap();
         assert_eq!(
             formatted,
@@ -2423,8 +2722,65 @@ mod tests {
         let md = "# One\ntext\n```sh\n# comment\n```\nmore\n## Sub\nchild\n# Two\nend\n";
         let (s, e) = heading_fold_range(md, 0).unwrap();
         assert_eq!(s, 0);
-        assert_eq!(&md[s..e], "# One\ntext\n```sh\n# comment\n```\nmore\n## Sub\nchild");
+        assert_eq!(
+            &md[s..e],
+            "# One\ntext\n```sh\n# comment\n```\nmore\n## Sub\nchild"
+        );
         let (s2, e2) = heading_fold_range(md, md.find("## Sub").unwrap()).unwrap();
         assert_eq!(&md[s2..e2], "## Sub\nchild");
+    }
+
+    #[test]
+    fn giant_single_line_is_bounded() {
+        let long = "a".repeat(MAX_LINE_BYTES * 3);
+        let doc = parse(&long);
+        assert_eq!(doc.blocks.len(), 1);
+        let BlockKind::Paragraph(spans) = &doc.blocks[0].kind else {
+            panic!("expected paragraph");
+        };
+        assert_eq!(plain_text(spans).len(), MAX_LINE_BYTES);
+    }
+
+    #[test]
+    fn streaming_html_and_heading_folds() {
+        use crate::encoding::Codec;
+        use crate::file::{OpenMode, Source};
+        use crate::index::LineIndex;
+        use std::sync::Arc;
+
+        let md = "# One\ntext\n```sh\n# comment\n```\nmore\n## Sub\nchild\n# Two\nend\n";
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("doc.md");
+        std::fs::write(&path, md).unwrap();
+        let src = Arc::new(Source::open(&path, OpenMode::Auto).unwrap());
+        let buf = TextBuf::new(src, LineIndex::new(md.len() as u64), Codec::utf8());
+
+        // Streaming HTML export.
+        let mut out = Vec::new();
+        let prog = Progress::new(buf.len());
+        let cancel = CancelToken::new();
+        assert!(write_html_streaming(&buf, "Doc", &prog, &cancel, &mut out).unwrap());
+        let html = String::from_utf8(out).unwrap();
+        assert!(html.contains("<h1 id=\"one\">One</h1>"));
+        assert!(html.contains("<h2 id=\"sub\">Sub</h2>"));
+        assert!(html.contains("<h1 id=\"two\">Two</h1>"));
+
+        // Streaming heading fold at caret matches in-memory fold.
+        let (s, e) = heading_fold_range_in_buf(&buf, 0, &cancel).unwrap();
+        assert_eq!(
+            &md[s as usize..e as usize],
+            "# One\ntext\n```sh\n# comment\n```\nmore\n## Sub\nchild"
+        );
+        let (s2, e2) =
+            heading_fold_range_in_buf(&buf, md.find("## Sub").unwrap() as u64, &cancel).unwrap();
+        assert_eq!(&md[s2 as usize..e2 as usize], "## Sub\nchild");
+
+        // Streaming fold-all at level 1 & 2.
+        let (l1, capped1) = heading_folds_at_level(&buf, 1, 100, &cancel);
+        assert!(!capped1);
+        assert_eq!(l1.len(), 2);
+        let (l2, capped2) = heading_folds_at_level(&buf, 2, 100, &cancel);
+        assert!(!capped2);
+        assert_eq!(l2.len(), 1);
     }
 }

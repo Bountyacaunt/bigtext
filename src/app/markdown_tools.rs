@@ -69,7 +69,11 @@ pub fn apply_md_edit(doc: &mut Document, op: MdEdit) -> Result<(), &'static str>
             } else {
                 String::new()
             };
-            let body = if selected.is_empty() { "code" } else { &selected };
+            let body = if selected.is_empty() {
+                "code"
+            } else {
+                &selected
+            };
             let snippet = format!("```{eol}{body}{eol}```");
             let bytes = doc.buf.codec.encode(&snippet);
             doc.edit(s..e, &bytes, EditKind::Other);
@@ -157,16 +161,16 @@ fn current_line_range(doc: &Document) -> Result<(u64, u64), &'static str> {
     Ok((start, seg.content_end.max(start)))
 }
 
-fn wrap_selection(
-    doc: &mut Document,
-    marker: &str,
-    placeholder: &str,
-) -> Result<(), &'static str> {
+fn wrap_selection(doc: &mut Document, marker: &str, placeholder: &str) -> Result<(), &'static str> {
     let (s, e) = doc.selection();
     if e - s > 256 * 1024 {
         return Err("too large");
     }
-    let selected = if e > s { read_utf8(doc, s..e)? } else { String::new() };
+    let selected = if e > s {
+        read_utf8(doc, s..e)?
+    } else {
+        String::new()
+    };
     let (replaced, inner_s, inner_e) = markdown::toggle_inline_wrap(&selected, marker, placeholder);
     let bytes = doc.buf.codec.encode(&replaced);
     doc.edit(s..e, &bytes, EditKind::Other);
@@ -293,9 +297,57 @@ impl BigTextApp {
             if mode != MdMode::Off {
                 d.hex = false;
                 d.table = false;
-                d.md.ensure_parsed(&d.buf, d.version, d.view.top);
             }
             self.persist_state();
+        }
+        self.md_parse_tick();
+    }
+
+    /// Starts a non-blocking worker parse when the active Markdown view or toolbar needs an
+    /// updated AST / heading outline. Never performs file I/O or parsing on the UI thread.
+    pub(crate) fn md_parse_tick(&mut self) {
+        let need = self.docs.get(self.active).is_some_and(|d| {
+            d.is_ready()
+                && !d.hex
+                && !d.table
+                && (d.md.mode != MdMode::Off || d.is_markdown() || self.settings.md_bar)
+                && d.md.needs_parse(d.version, d.view.top)
+        });
+        if !need {
+            return;
+        }
+        let Some(d) = self.docs.get_mut(self.active) else {
+            return;
+        };
+        let (doc_id, version, anchor) = (d.id, d.version, d.view.top);
+        let cancel = d.md.start_parse(version, anchor);
+        let snap = d.buf.snapshot();
+        let (tx, waker) = (self.tx.clone(), self.waker.clone());
+        bigtext::jobs::spawn("md-parse", move || {
+            if let Some(parsed) = markdown::parse_window_cancel(&snap, anchor, &cancel) {
+                if !cancel.is_cancelled() {
+                    let _ = tx.send(super::Msg::MdParsed {
+                        doc: doc_id,
+                        version,
+                        anchor,
+                        parsed: std::sync::Arc::new(parsed),
+                    });
+                    waker();
+                }
+            }
+        });
+    }
+
+    /// Installs a completed background Markdown parse onto its document.
+    pub(crate) fn on_md_parsed(
+        &mut self,
+        doc: u64,
+        version: u64,
+        anchor: u64,
+        parsed: std::sync::Arc<markdown::ParsedDoc>,
+    ) {
+        if let Some(d) = self.docs.iter_mut().find(|d| d.id == doc) {
+            d.md.apply_parsed(version, anchor, parsed);
         }
     }
 
@@ -385,7 +437,8 @@ impl BigTextApp {
         Some(base.join(p))
     }
 
-    /// Exports the active document as a standalone styled HTML5 file.
+    /// Exports the active document as a standalone styled HTML5 file on a worker thread via a
+    /// temporary file and atomic rename (never blocking the UI thread or loading whole huge files).
     pub(crate) fn export_markdown_html(&mut self) {
         let Some(d) = self.docs.get(self.active) else {
             return;
@@ -393,9 +446,9 @@ impl BigTextApp {
         if !d.is_ready() {
             return;
         }
-        let parsed = markdown::parse_window(&d.buf, 0);
+        let snap = d.buf.snapshot();
+        let total = snap.len();
         let title = d.title.clone();
-        let html = markdown::to_html(&parsed, &title);
         let stem = d
             .path
             .as_ref()
@@ -415,16 +468,14 @@ impl BigTextApp {
             dlg = dlg.set_directory(file::display_path(dir));
         }
         let Some(path) = dlg.save_file() else { return };
-        match std::fs::write(&path, html) {
-            Ok(()) => self.notify(
-                trf(
-                    "HTML saved to {file}.",
-                    &[("file", &file::display_path(&path))],
-                ),
-                Some(path),
-            ),
-            Err(e) => self.notify(format!("{}: {e}", file::display_path(&path)), None),
-        }
+        let shown = file::display_path(&path);
+        self.spawn_task(tr("Exporting HTML").to_string(), move |progress, cancel| {
+            progress.set_total(total);
+            super::tasks::write_via_temp(&path, |w| {
+                let done = markdown::write_html_streaming(&snap, &title, progress, cancel, w)?;
+                Ok(done.then(|| trf("HTML saved to {file}.", &[("file", &shown)])))
+            })
+        });
     }
 
     /// Draws the Markdown toolbar under the tab bar: mode switcher (Source | Split | Preview),
@@ -433,7 +484,6 @@ impl BigTextApp {
         let Some(d) = self.docs.get_mut(self.active) else {
             return;
         };
-        d.md.ensure_parsed(&d.buf, d.version, d.view.top);
         let mode = d.md.mode;
         let editable = d.editable() && mode != MdMode::Preview;
         let mut sync_scroll = d.md.sync_scroll;
@@ -612,7 +662,10 @@ impl BigTextApp {
         if let Some(op) = edit_op {
             if let Some(d) = self.docs.get_mut(self.active) {
                 if let Err("no table") = apply_md_edit(d, op) {
-                    self.notify(tr("Put the caret inside a Markdown table to format it.").to_string(), None);
+                    self.notify(
+                        tr("Put the caret inside a Markdown table to format it.").to_string(),
+                        None,
+                    );
                 }
             }
         }
@@ -651,7 +704,10 @@ fn pill(ui: &mut Ui, label: &str, tip: &str, active: bool) -> bool {
     let btn = egui::Button::new(RichText::new(label).color(fg))
         .fill(bg)
         .stroke(if active {
-            Stroke::new(1.0, ui.visuals().selection.stroke.color.linear_multiply(0.35))
+            Stroke::new(
+                1.0,
+                ui.visuals().selection.stroke.color.linear_multiply(0.35),
+            )
         } else {
             Stroke::NONE
         });

@@ -1911,4 +1911,6 @@ pub static TR: &[(&str, &str)] = &[
     ("Task list", "Görev listesi"),
     ("Tip", "İpucu"),
     ("Warning", "Uyarı"),
+    ("Exporting HTML", "HTML dışa aktarılıyor"),
+    ("Rendering Markdown…", "Markdown işleniyor…"),
 ];

@@ -1911,4 +1911,6 @@ pub static DE: &[(&str, &str)] = &[
     ("Task list", "Aufgabenliste"),
     ("Tip", "Tipp"),
     ("Warning", "Warnung"),
+    ("Exporting HTML", "HTML wird exportiert"),
+    ("Rendering Markdown…", "Markdown wird gerendert…"),
 ];

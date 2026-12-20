@@ -2090,4 +2090,6 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Task list", "Список задач", "Vazifalar ro'yxati"],
     ["Tip", "Совет", "Maslahat"],
     ["Warning", "Предупреждение", "Ogohlantirish"],
+    ["Exporting HTML", "Экспорт HTML", "HTML eksport qilinmoqda"],
+    ["Rendering Markdown…", "Отрисовка Markdown…", "Markdown ko'rsatilmoqda…"],
 ];

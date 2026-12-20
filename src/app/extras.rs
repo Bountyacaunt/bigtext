@@ -185,7 +185,10 @@ pub(super) fn file_opts_line(o: &FileOpts) -> String {
     let flags: String = [
         (o.table, 't'),
         (o.hex, 'h'),
-        (o.md_mode == Some(crate::view::md_view::MdMode::Preview), 'm'),
+        (
+            o.md_mode == Some(crate::view::md_view::MdMode::Preview),
+            'm',
+        ),
         (o.md_mode == Some(crate::view::md_view::MdMode::Split), 'M'),
         (o.md_mode == Some(crate::view::md_view::MdMode::Off), 'S'),
         (o.follow, 'f'),
