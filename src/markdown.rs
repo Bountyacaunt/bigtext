@@ -1415,7 +1415,9 @@ fn find_delim(text: &str, start: usize, delim: &str, word_boundary: bool) -> Opt
             i += n;
             continue;
         }
-        if &text[i..i + dlen] == delim
+        // Bytes, not `&text[..]`: `i` steps a byte at a time and may sit inside a multi-byte
+        // character (`→`, `é`); the delimiters are ASCII, so a match is always on a boundary.
+        if &bytes[i..i + dlen] == delim.as_bytes()
             && i > start
             && !matches!(bytes[i - 1], b' ' | b'\t')
             && (!word_boundary
@@ -2782,5 +2784,29 @@ mod tests {
         let (l2, capped2) = heading_folds_at_level(&buf, 2, 100, &cancel);
         assert!(!capped2);
         assert_eq!(l2.len(), 1);
+    }
+
+    #[test]
+    fn emphasis_scan_steps_over_multibyte_characters() {
+        // The scan for the closing `*`/`_`/`~~` used to slice the text at every byte and
+        // panicked inside `→`, so the preview never got its parse and stayed blank.
+        let doc = parse("*a → b*, **x → y**, _é_, ~~中 文~~ and * open → never closed");
+        let Some(Block {
+            kind: BlockKind::Paragraph(spans),
+            ..
+        }) = doc.blocks.first()
+        else {
+            panic!("expected a paragraph: {:?}", doc.blocks);
+        };
+        assert!(matches!(&spans[0], Inline::Emphasis(i) if plain_text(i) == "a → b"));
+        assert!(spans
+            .iter()
+            .any(|s| matches!(s, Inline::Strong(i) if plain_text(i) == "x → y")));
+        assert!(spans
+            .iter()
+            .any(|s| matches!(s, Inline::Strike(i) if plain_text(i) == "中 文")));
+        for s in ["*→", "_x→é", "**a\\→b**", "~~→", "*`→`→*", "a*→*b"] {
+            parse(s);
+        }
     }
 }
