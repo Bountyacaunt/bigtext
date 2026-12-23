@@ -7,6 +7,10 @@ All notable changes to BigText. Each release on
 
 ### Fixed
 
+- **Undo works after a save**: Ctrl+Z after Ctrl+S (or Save As) goes on to the edits from before
+  it, so text that was cut and saved away comes back; nothing is written until the next save.
+  Up to 256 MB of deleted text is kept for this; the status bar says when older steps were
+  dropped. Saving with another encoding or other line breaks still clears the undo history.
 - Long submenus and right-click menus scroll independently in small windows. Clicking a
   scrollbar keeps the menu open, and Tab brings the focused command into view. The Markdown
   toolbar menus, including the heading outline, also fit the window.

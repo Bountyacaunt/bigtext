@@ -4,7 +4,7 @@
 //! to a 50 GB file. The next start offers to restore them, once the file on disk is checked to
 //! be the same. Each running BigText holds a lock, so another one's journals are left alone.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -23,8 +23,9 @@ use super::i18n::{tr, trf};
 use super::tasks::{self, TaskOutcome};
 use super::{BigTextApp, Msg};
 
-/// Typed bytes kept in a journal at most (a huge paste is not journaled).
-const ADD_MAX: usize = 256 << 20;
+/// Typed bytes kept in a journal at most (a huge paste is not journaled). Deleted text that an
+/// undo brought back from before a save comes on top; that has a limit of its own.
+const ADD_MAX: u64 = 256 << 20;
 
 /// A journal on disk.
 #[derive(Clone, Debug, PartialEq)]
@@ -230,6 +231,96 @@ fn unchanged(j: &Journal) -> bool {
     }
 }
 
+/// Which ranges of a document's add buffer its journal's typed bytes hold, and where. Mostly the
+/// whole buffer as it is; after a save it starts with deleted text kept for undo, which goes in
+/// only once it is in the document again. The file is only ever appended to, so the piece list
+/// of the last write stays right until the next one replaces it.
+#[derive(Default)]
+struct Layout {
+    /// Start in the add buffer to (length, start in the file); they do not overlap.
+    ranges: BTreeMap<u64, (u64, u64)>,
+    len: u64,
+}
+
+impl Layout {
+    /// The range holding `pos` as (its start, length, start in the file).
+    fn find(&self, pos: u64) -> Option<(u64, u64, u64)> {
+        let (&s, &(len, at)) = self.ranges.range(..=pos).next_back()?;
+        (pos < s + len).then_some((s, len, at))
+    }
+
+    /// End of the add buffer as far as the file has it.
+    fn end(&self) -> u64 {
+        self.ranges
+            .last_key_value()
+            .map_or(0, |(s, (len, _))| s + len)
+    }
+
+    /// Adds what is missing of `start..end`, with its bytes to `delta`.
+    fn cover(&mut self, buf: &TextBuf, start: u64, end: u64, delta: &mut Vec<u8>) {
+        let mut pos = start;
+        while pos < end {
+            if let Some((s, len, _)) = self.find(pos) {
+                pos = s + len;
+                continue;
+            }
+            let next = self.ranges.range(pos..).next().map_or(end, |(&s, _)| s);
+            let to = next.min(end);
+            // UTF-16 units stay at even offsets, where line breaks are counted.
+            if (self.len ^ pos) & 1 == 1 {
+                delta.push(0);
+                self.len += 1;
+            }
+            buf.copy_add_bytes(pos, to, delta);
+            match self.ranges.range_mut(..pos).next_back() {
+                // Typing on.
+                Some((s, (len, at))) if s + *len == pos && *at + *len == self.len => {
+                    *len += to - pos;
+                }
+                _ => {
+                    self.ranges.insert(pos, (to - pos, self.len));
+                }
+            }
+            self.len += to - pos;
+            pos = to;
+        }
+    }
+
+    /// Adds what `buf` needs and the file does not have yet; returns those bytes.
+    fn update(&mut self, buf: &TextBuf) -> Vec<u8> {
+        let mut delta = Vec::new();
+        let kept = buf.kept_len();
+        if kept > 0 {
+            for p in buf.pieces() {
+                if p.buf == Buf::Add && p.start < kept {
+                    self.cover(buf, p.start, (p.start + p.len).min(kept), &mut delta);
+                }
+            }
+        }
+        self.cover(buf, kept, buf.add_len(), &mut delta);
+        delta
+    }
+
+    /// The pieces of `buf`, those of the add buffer as ranges of the file.
+    fn pieces(&self, buf: &TextBuf) -> Vec<(Buf, u64, u64)> {
+        let mut out = Vec::with_capacity(buf.piece_count());
+        for p in buf.pieces() {
+            if p.buf == Buf::Orig {
+                out.push((p.buf, p.start, p.len));
+                continue;
+            }
+            let (mut pos, end) = (p.start, p.start + p.len);
+            while pos < end {
+                let (s, len, at) = self.find(pos).expect("`update` added every piece");
+                let to = end.min(s + len);
+                out.push((Buf::Add, at + (pos - s), to - pos));
+                pos = to;
+            }
+        }
+        out
+    }
+}
+
 /// A document's journal as last written.
 #[derive(Default)]
 pub struct Entry {
@@ -238,7 +329,8 @@ pub struct Entry {
     changed_at: Option<Instant>,
     waiting_since: Option<Instant>,
     written: u64,
-    add_written: u64,
+    /// The typed bytes in the file (or being written to it).
+    layout: Layout,
     writing: bool,
     /// Journaled at all (so there are files to delete).
     exists: bool,
@@ -509,6 +601,15 @@ impl BigTextApp {
         }
     }
 
+    /// A saved document's journal goes at once: an undo before the next tick would otherwise go
+    /// on with it, over typed bytes that are others now.
+    pub(super) fn journal_saved(&mut self, doc: u64) {
+        if let Some(dir) = self.recovery.dir.clone() {
+            let old = self.recovery.old_dir.clone();
+            drop_journal(&mut self.recovery.entries, &dir, old.as_deref(), doc);
+        }
+    }
+
     /// Writes the journals of documents that changed and settled, and drops those of documents
     /// that are saved, unchanged or closed (every frame).
     pub(super) fn journal_tick(&mut self) {
@@ -549,7 +650,7 @@ impl BigTextApp {
             let keep = self.recovery.enabled
                 && d.is_modified()
                 && !d.temporary
-                && d.buf.add_len() as usize <= ADD_MAX;
+                && d.buf.add_len() - d.buf.kept_len() <= ADD_MAX;
             if !keep {
                 drop_journal(&mut self.recovery.entries, &dir, old.as_deref(), d.id);
                 continue;
@@ -578,13 +679,12 @@ impl BigTextApp {
                 continue;
             }
             e.writing = true;
-            let add_len = d.buf.add_len();
             // Only the new typed bytes are appended; a smaller add buffer is written again.
-            let (append, delta) = if !e.rewrite && e.exists && add_len >= e.add_written {
-                (true, d.buf.add_bytes_from(e.add_written))
-            } else {
-                (false, d.buf.add_bytes_from(0))
-            };
+            let append = !e.rewrite && e.exists && d.buf.add_len() >= e.layout.end();
+            if !append {
+                e.layout = Layout::default();
+            }
+            let delta = e.layout.update(&d.buf);
             let j = Journal {
                 id: RecoveryState::id(d.id),
                 title: d.title.clone(),
@@ -592,8 +692,8 @@ impl BigTextApp {
                 len: d.buf.source.len(),
                 mtime: mtime_of(d.buf.source.modified()),
                 codec: d.buf.codec,
-                pieces: d.buf.pieces().map(|p| (p.buf, p.start, p.len)).collect(),
-                add_len,
+                pieces: e.layout.pieces(&d.buf),
+                add_len: e.layout.len,
                 saved: None,
             };
             let (doc, version, dir, tx, waker, cancel) = (
@@ -613,7 +713,6 @@ impl BigTextApp {
                 let _ = tx.send(Msg::Journaled {
                     doc,
                     version,
-                    add_len: j.add_len,
                     ok: r.is_ok(),
                 });
                 waker();
@@ -622,7 +721,7 @@ impl BigTextApp {
         self.release_old_dir();
     }
 
-    pub(super) fn on_journaled(&mut self, doc: u64, version: u64, add_len: u64, ok: bool) {
+    pub(super) fn on_journaled(&mut self, doc: u64, version: u64, ok: bool) {
         let Some(dir) = self.recovery.dir.clone() else {
             return;
         };
@@ -647,7 +746,6 @@ impl BigTextApp {
         }
         if ok {
             e.written = version;
-            e.add_written = add_len;
             e.exists = true;
             e.rewrite = false;
             e.waiting_since = None;
@@ -1084,6 +1182,120 @@ mod tests {
     fn typed(app: &mut BigTextApp, at: u64, text: &[u8]) {
         let d = &mut app.docs[app.active];
         d.edit(at..at, text, crate::app::document::EditKind::Typing);
+    }
+
+    /// After a save the add buffer starts with the deleted text kept for undo. A journal holds
+    /// it only once an undo brought it back, and typing is journaled however much is kept.
+    #[test]
+    fn deleted_text_kept_over_a_save_is_journaled_only_when_it_is_back() {
+        for utf16 in [false, true] {
+            let enc = |s: &str| -> Vec<u8> {
+                if utf16 {
+                    s.encode_utf16().flat_map(u16::to_le_bytes).collect()
+                } else {
+                    s.as_bytes().to_vec()
+                }
+            };
+            let tmp = tempfile::tempdir().unwrap();
+            let dir = tmp.path().join("journals");
+            let path = tmp.path().join("a.txt");
+            let (cut, rest) = (enc(&"0123456789abcde\n".repeat(20_000)), enc("rest\n"));
+            let bom: &[u8] = if utf16 { b"\xff\xfe" } else { b"" };
+            fs::write(&path, [bom, &cut, &rest].concat()).unwrap();
+            let mut app = crate::app::test_app();
+            app.start_recovery(Some(dir.clone()));
+            let o = crate::app::open_worker(&path, None, OpenMode::Auto).unwrap();
+            let mut d = crate::app::document::Document::loading(97, path.clone());
+            d.install(o.source, o.detected, None, app.waker.clone());
+            app.docs.push(d);
+            let i = app.docs.len() - 1;
+            app.active = i;
+            let id = RecoveryState::id(97);
+            let start = bom.len() as u64;
+            let mid = start + cut.len() as u64 / 2;
+            let end = start + cut.len() as u64;
+            // Two steps, so that undo brings the text back in two parts.
+            for (a, b) in [(mid, end), (start, mid)] {
+                app.docs[i].edit(a..b, b"", crate::app::document::EditKind::Other);
+            }
+            app.save(false);
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while app.docs[i].save_job.is_some() {
+                app.poll_messages();
+                assert!(Instant::now() < deadline, "the save did not end");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert_eq!(app.docs[i].buf.kept_len(), cut.len() as u64);
+
+            // What a restore gives, and the size of the typed bytes on disk.
+            let journaled = |app: &mut BigTextApp| {
+                journal_now(app);
+                let j = parse(&id, &fs::read_to_string(pieces_path(&dir, &id)).unwrap()).unwrap();
+                assert!(unchanged(&j));
+                let source = Arc::new(Source::open(&path, OpenMode::Auto).unwrap());
+                let mut buf = rebuild(&dir, &j, source).unwrap();
+                buf.blocking = true;
+                let d = &app.docs[i].buf;
+                let text = buf.read(0..buf.len()).unwrap().into_owned();
+                let mut now = d.snapshot();
+                now.blocking = true;
+                assert!(text == now.read(0..now.len()).unwrap().into_owned());
+                if utf16 {
+                    assert!(buf.pieces().all(|p| p.start % 2 == 0));
+                }
+                fs::metadata(add_path(&dir, &id)).unwrap().len()
+            };
+            let word = enc("typed");
+            let n = word.len() as u64;
+            typed(&mut app, start, &word);
+            assert_eq!(journaled(&mut app), n);
+            typed(&mut app, start + n, &word);
+            assert_eq!(journaled(&mut app), 2 * n);
+            // Back past the save, one part after the other.
+            let half = cut.len() as u64 / 2;
+            while app.docs[i].buf.len() < half {
+                app.docs[i].undo();
+            }
+            let one = journaled(&mut app);
+            assert!((2 * n + half..=2 * n + half + 1).contains(&one), "{one}");
+            app.docs[i].undo();
+            assert!(!app.docs[i].buf.is_pristine());
+            let both = journaled(&mut app);
+            assert!((one + half..=one + half + 1).contains(&both), "{both}");
+            // An edit inside the text that is back writes none of it again.
+            typed(&mut app, mid, &word);
+            let more = journaled(&mut app);
+            assert!((both + n..=both + n + 1).contains(&more), "{more}");
+        }
+    }
+
+    /// Typing after a save is journaled with as much deleted text kept as there can be.
+    #[test]
+    fn typing_is_journaled_with_the_most_text_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut buf = TextBuf::with_pieces(
+            Arc::new(Source::empty()),
+            LineIndex::new(0),
+            Codec::utf8(),
+            &[(Buf::Add, 0, ADD_MAX)],
+            vec![b'x'; ADD_MAX as usize],
+        )
+        .unwrap();
+        let undo = vec![vec![buf.replace(0..ADD_MAX, b"")]];
+        let history = bigtext::text::History { undo, redo: vec![] };
+        let rebased = buf.rebase_history(&history, ADD_MAX, &Default::default());
+        assert!(!rebased.limited);
+        let mut app = crate::app::test_app();
+        app.start_recovery(Some(tmp.path().to_path_buf()));
+        let d = &mut app.docs[app.active];
+        d.buf = TextBuf::new(Arc::new(Source::empty()), LineIndex::new(0), Codec::utf8());
+        d.buf.adopt(rebased);
+        assert_eq!(d.buf.kept_len(), ADD_MAX);
+        let id = RecoveryState::id(d.id);
+        typed(&mut app, 0, b"typed");
+        journal_now(&mut app);
+        assert_eq!(text_of(tmp.path(), &id).as_deref(), Some("typed"));
+        assert_eq!(fs::metadata(add_path(tmp.path(), &id)).unwrap().len(), 5);
     }
 
     /// Make portable moves the settings: the next start looks for journals next to them, so

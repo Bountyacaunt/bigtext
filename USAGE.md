@@ -185,7 +185,7 @@ outline, scroll to a heading and click it to jump to that section.
 | Ctrl+Alt+T | Go to this time in all tabs |
 | Ctrl+Shift+R | Run a command on the selection |
 | Ctrl+Shift+{ / Ctrl+Shift+} | Fold / unfold the object, array or element at the caret |
-| Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) | Undo / redo |
+| Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) | Undo / redo, also past a save |
 | Ctrl+X / Ctrl+C / Ctrl+V | Cut / copy / paste |
 | Ctrl+A | Select all |
 | Ctrl+D | Select the word, then add its next occurrence as another cursor |

@@ -3094,6 +3094,57 @@ impl SelfTest {
             }),
         );
         s(
+            "Ctrl+Z after Ctrl+S brings back text that was cut and saved away",
+            Box::new(|app, c| {
+                let file = c.file("undo-saved.txt");
+                if c.first() {
+                    let _ = std::fs::write(&file, "one\ntwo\n");
+                    app.open_path(file);
+                    return Step::Wait;
+                }
+                if c.waited() > Duration::from_secs(20) {
+                    return Step::Fail(format!("timed out at mark {}", c.mark));
+                }
+                if !wait_ready(app) || doc(app).save_job.is_some() {
+                    return Step::Wait;
+                }
+                let disk = std::fs::read_to_string(&file).unwrap_or_default();
+                match c.mark {
+                    0 => {
+                        c.key(Key::A, CTRL);
+                        c.mark = 1;
+                    }
+                    1 if doc(app).has_selection() => {
+                        c.event(Event::Cut, CTRL);
+                        c.mark = 2;
+                    }
+                    2 if text(app).is_empty() => {
+                        c.key(Key::S, CTRL);
+                        c.mark = 3;
+                    }
+                    3 if disk.is_empty() && !doc(app).is_modified() => {
+                        c.key(Key::Z, CTRL);
+                        c.mark = 4;
+                    }
+                    4 if text(app) == "one\ntwo\n" => {
+                        let modified = doc(app).is_modified();
+                        c.key(Key::S, CTRL);
+                        c.mark = 5;
+                        if !modified || !disk.is_empty() {
+                            return Step::Fail(format!("modified {modified}, disk {disk:?}"));
+                        }
+                    }
+                    5 if disk == "one\ntwo\n" && !doc(app).is_modified() => {
+                        let id = doc(app).id;
+                        app.close_tab(id, true);
+                        return Step::Next;
+                    }
+                    _ => {}
+                }
+                Step::Wait
+            }),
+        );
+        s(
             "Save anyway over a file changed on disk takes the change banner away",
             Box::new(|app, c| {
                 if c.first() {
