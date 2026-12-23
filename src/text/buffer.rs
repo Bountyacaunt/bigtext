@@ -106,6 +106,8 @@ pub struct TextBuf {
     pub codec: Codec,
     pieces: PieceTree,
     add: AddBuf,
+    /// The add buffer starts with this many bytes of an undo history carried over a save.
+    kept: u64,
     /// Reads may block (worker snapshots) or must not (UI thread).
     pub blocking: bool,
 }
@@ -119,6 +121,7 @@ impl TextBuf {
             codec,
             pieces: PieceTree::default(),
             add: AddBuf::default(),
+            kept: 0,
             blocking: false,
         };
         if len > 0 {
@@ -151,6 +154,7 @@ impl TextBuf {
             codec,
             pieces: PieceTree::default(),
             add: AddBuf::from_vec(add),
+            kept: 0,
             blocking: false,
         };
         let ps: Vec<Piece> = pieces
@@ -161,10 +165,23 @@ impl TextBuf {
         Some(t)
     }
 
-    /// A copy of the bytes edits inserted (what [`Buf::Add`] pieces point into) from offset
-    /// `from` on.
-    pub fn add_bytes_from(&self, from: u64) -> Vec<u8> {
-        self.add.copy_from(from)
+    /// Appends a copy of `start..end` of the bytes edits inserted (what [`Buf::Add`] pieces
+    /// point into) to `out`.
+    pub fn copy_add_bytes(&self, start: u64, end: u64, out: &mut Vec<u8>) {
+        self.add.copy_range(start, end, out);
+    }
+
+    /// How many bytes at the start of the add buffer are deleted text kept for undo after a
+    /// save: in the document only where an undo brought them back.
+    pub fn kept_len(&self) -> u64 {
+        self.kept
+    }
+
+    #[cfg(test)]
+    fn add_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        self.copy_add_bytes(0, self.add_len(), &mut out);
+        out
     }
 
     /// Rebuilds this buffer on a different (but byte-identical) source, keeping all edits.
@@ -179,6 +196,7 @@ impl TextBuf {
     pub fn adopt(&mut self, rebased: Rebased) -> History {
         debug_assert!(self.is_pristine() && self.len() == rebased.len);
         self.add = rebased.add;
+        self.kept = self.add.len();
         rebased.history
     }
 
@@ -974,7 +992,7 @@ mod tests {
             LineIndex::new(src.len()),
             Codec::utf8(),
             &pieces,
-            t.add_bytes_from(0),
+            t.add_bytes(),
         )
         .unwrap();
         assert_eq!(
@@ -1478,7 +1496,7 @@ mod tests {
                     t.index.clone(),
                     Codec::utf8(),
                     &list,
-                    t.add_bytes_from(0),
+                    t.add_bytes(),
                 )
                 .unwrap();
                 back.blocking = true;
@@ -1521,15 +1539,24 @@ mod tests {
         a.push(b"more");
         assert_eq!(a.chunk_count(), 2);
         assert_eq!(snap.len(), 3 << 20);
-        assert_eq!(a.copy_from(t), b"typedmore");
-        assert_eq!(a.copy_from(t + 2), b"pedmore");
-        assert_eq!(a.copy_from(0).len(), (3 << 20) + 9);
+        let copy = |a: &AddBuf, start, end| {
+            let mut out = Vec::new();
+            a.copy_range(start, end, &mut out);
+            out
+        };
+        assert_eq!(copy(&a, t, a.len()), b"typedmore");
+        assert_eq!(copy(&a, t + 2, a.len()), b"pedmore");
+        assert_eq!(
+            copy(&a, t - 1, t + 2),
+            [copy(&a, t - 1, t), b"ty".to_vec()].concat()
+        );
+        assert_eq!(copy(&a, 0, a.len()).len(), (3 << 20) + 9);
         // A small shared last chunk is copied rather than split.
         let snap2 = a.clone();
         a.push(b"!");
         assert_eq!(a.chunk_count(), 2);
-        assert_eq!(snap2.copy_from(t), b"typedmore");
-        assert_eq!(a.copy_from(t), b"typedmore!");
+        assert_eq!(copy(&snap2, t, snap2.len()), b"typedmore");
+        assert_eq!(copy(&a, t, a.len()), b"typedmore!");
     }
 
     #[test]

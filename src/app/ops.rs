@@ -25,9 +25,8 @@ use super::{open_worker, same_path, BigTextApp, Confirm, ConfirmAction, Msg, Ope
 
 /// Replacements up to this count are applied as undoable piece-table edits.
 pub const UNDO_THRESHOLD: usize = 50_000;
-/// Deleted text a document keeps in memory after a save, so that undo can bring it back. Not
-/// more than the recovery journal takes, or edits after the save would not be journaled.
-const UNDO_KEPT_MAX: u64 = super::recovery::ADD_MAX as u64;
+/// Deleted text a document keeps in memory after a save, so that undo can bring it back.
+const UNDO_KEPT_MAX: u64 = 256 << 20;
 
 pub struct SaveJob {
     pub cancel: CancelToken,
@@ -1009,7 +1008,9 @@ mod tests {
         let text = d
             .is_ready()
             .then(|| snap.read(0..snap.len()).unwrap().to_vec());
-        (d.state.clone(), text, d.buf.add_bytes_from(0))
+        let mut add = Vec::new();
+        d.buf.copy_add_bytes(0, d.buf.add_len(), &mut add);
+        (d.state.clone(), text, add)
     }
 
     /// Runs a started save to its end.
