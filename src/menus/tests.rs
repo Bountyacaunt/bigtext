@@ -22,9 +22,12 @@ impl<F: FnMut(&mut Ui)> TestPanel<F> {
             events,
             ..Default::default()
         };
-        self.ctx.run_ui(input, |ui| {
+        let mut out = self.ctx.run_ui(input, |ui| {
             egui::Panel::top("menu").show(ui, &mut self.draw);
-        })
+        });
+        // Nothing is painted here, and egui (in debug builds) panics when these are dropped.
+        out.textures_delta.clear();
+        out
     }
 
     pub fn label(&self, out: &egui::FullOutput, name: &str) -> Option<Rect> {
@@ -133,7 +136,7 @@ impl TestMenu {
             events,
             ..Default::default()
         };
-        let _ = self.ctx.run_ui(input, |ui| {
+        let mut out = self.ctx.run_ui(input, |ui| {
             frame = Frame::default();
             egui::Panel::top("bar").show(ui, |ui| {
                 egui::MenuBar::new().ui(ui, |ui| {
@@ -153,6 +156,7 @@ impl TestMenu {
                 crate::view::context_menu::show(&response, false, |ui| frame.items(ui));
             });
         });
+        out.textures_delta.clear();
         frame
     }
 
