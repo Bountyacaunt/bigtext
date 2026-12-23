@@ -103,6 +103,11 @@ impl MdViewState {
         !self.has_parsed || self.parsed_version != version || self.window_stale(anchor)
     }
 
+    /// True when the shown parse is of `version` and covers `anchor`.
+    pub fn is_current(&self, version: u64, anchor: u64) -> bool {
+        self.has_parsed && self.parsed_version == version && !self.window_stale(anchor)
+    }
+
     /// Cancels any previous parse job and records a new in-flight parse for `(version, anchor)`.
     pub fn start_parse(&mut self, version: u64, anchor: u64) -> CancelToken {
         if let Some((_, _, old)) = self.pending.take() {

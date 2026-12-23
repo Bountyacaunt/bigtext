@@ -7,27 +7,35 @@ All notable changes to BigText. Each release on
 
 ### Added
 
-- **Chinese encodings**: GBK (which also reads GB2312), GB18030 and Big5 are detected when a file is
+- **Markdown preview** (#42, by @erwincoumans): a `.md` file opens rendered (headings, tables, task lists, code blocks in
+  colour, GitHub alerts, links). The bar above it switches between Source, Split (the source and
+  a live preview side by side, scrolling together) and Preview, also with **Ctrl+Shift+M** and
+  **Ctrl+Alt+M**; the choice is remembered for each file. It has buttons for bold, lists, links,
+  tables and the rest, and a list of the headings. Enter continues a list, folding folds heading
+  sections, a click ticks a task, a found match or a line number scrolls the preview to it, and
+  **File → Export → Export Markdown as HTML…** writes a page of its own. Large files are previewed
+  2 MB at a time, around the current position.
+- **Chinese encodings** (#46, by @FreshFeel1ng): GBK (which also reads GB2312), GB18030 and Big5 are detected when a file is
   opened, and can be chosen with File → Reopen with encoding or the encoding menu in the status bar.
   Search, replace, editing, saving and File → Save with encoding work in them; characters a target
   cannot represent are written as `?` and counted in the message.
 
 ### Changed
 
-- **Find and Replace is a window** (#39), laid out like EmEditor's: the Find and Replace with
+- **Find and Replace is a window** (#39, #40, by @Bountyacaunt), laid out like EmEditor's: the Find and Replace with
   fields one under another, every option a named checkbox (Case sensitive, Whole word, Regular
   expression, Dot matches newline, In selection; for the filter, Lines without a match, By
   fields, Time range), and the buttons in a column on the right, with Find next as the default.
   It is a window of its own, so it can be moved past BigText's edges or to another screen,
   and it doesn't push the text down; F3, Ctrl+F, Ctrl+H and Ctrl+Shift+F work in it too.
-  Ctrl+F opens it without the replace field, Ctrl+H with it. **View → Compact find bar**
-  brings back the row over the text; every feature and shortcut works the same in both.
-- **The View menu is grouped**, as EmEditor's is: wrapping, line numbers and rulers, then
+  Ctrl+F opens it without the replace field, Ctrl+H with it. **View → Toolbars →
+  Compact find bar** brings back the row over the text; every feature and shortcut works the same in both.
+- **The View menu is grouped** (#41, #45, by @Bountyacaunt), as EmEditor's is: wrapping, line numbers and rulers, then
   submenus: Marks (spaces, line breaks, right-to-left order), View mode (hex, table, JSON and
   log views), Window (split, side by side, linked scrolling), Follow file, Toolbars, Text size
   and Appearance (theme, interface scale, language, font). It went from about 40 lines to
   about 20. Every command and shortcut is the same; Performance overlay (F12) moved to Help.
-- **The File menu is grouped** the same way: New, Open, Open recent, Sessions, Save and Save
+- **The File menu is grouped** (#41, #45, by @Bountyacaunt) the same way: New, Open, Open recent, Sessions, Save and Save
   as stay at the top, and the rest goes to submenus: Open in another way (hex, folder, remote,
   container log), Save options (backup, recovery journal, line endings), Export, Comparison,
   Convert data (merge logs, join tables, JSON array ↔ JSON Lines, log as table, log formats,
@@ -36,8 +44,17 @@ All notable changes to BigText. Each release on
 
 ### Fixed
 
-- A menu taller than the room under the menu bar scrolls; before, egui moved it up over the
-  bar and the button that opened it.
+- Linux (X11) (#43, by @erwincoumans): the launch feedback ends when the window shows its first frame (some desktops kept
+  the busy cursor for 30 seconds), and a file opened while BigText is closing starts a new window
+  instead of being lost.
+- A menu taller than the room under the menu bar scrolls (#41, #45, by @Bountyacaunt); before,
+  egui moved it up over the bar and the button that opened it.
+
+### Thanks
+
+This release is mostly the work of contributors. Thank you, @erwincoumans (Markdown preview, the
+Linux launch fixes), @Bountyacaunt (the find window, the grouped menus) and @FreshFeel1ng (Chinese
+encodings)!
 
 ## 0.26.0 — 2026-12-16
 

@@ -150,6 +150,46 @@ pub fn apply_md_edit(doc: &mut Document, op: MdEdit) -> Result<(), &'static str>
     }
 }
 
+/// Writes a task's checkbox at `offset`, in the document's encoding. The preview may be a parse
+/// behind the text, so nothing is written unless a checkbox is still there.
+fn toggle_task(doc: &mut Document, offset: u64, checked: bool) {
+    let unit = doc.buf.codec.unit() as u64;
+    if !doc.editable() || offset < unit || offset + 2 * unit > doc.buf.len() {
+        return;
+    }
+    let is_box = read_utf8(doc, offset - unit..offset + 2 * unit)
+        .is_ok_and(|s| matches!(s.as_str(), "[ ]" | "[x]" | "[X]"));
+    if is_box {
+        let mark = doc.buf.codec.encode(if checked { "x" } else { " " });
+        doc.edit(offset..offset + unit, &mark, EditKind::Other);
+        // The box ticked in the preview is in sight already.
+        if doc.md.mode == MdMode::Preview {
+            doc.view.scroll_to_caret = false;
+        }
+    }
+}
+
+/// The preview has no caret, so a jump (a match, a line of the command line, a bookmark) scrolls
+/// it to the block with the caret, once that part of the file is parsed.
+fn follow_caret(doc: &mut Document) {
+    if doc.md.mode != MdMode::Preview
+        || !doc.is_ready()
+        || doc.hex
+        || doc.table
+        || !doc.view.scroll_to_caret
+    {
+        return;
+    }
+    // The text view starts there too, and a large file is parsed around it.
+    if let Ok(seg) = rows::seg_containing(&doc.buf, doc.view.caret) {
+        doc.view.top = seg.start;
+    }
+    if doc.md.is_current(doc.version, doc.view.top) {
+        doc.md.scroll_to(doc.view.caret);
+        doc.view.scroll_to_caret = false;
+    }
+}
+
 fn read_utf8(doc: &Document, range: std::ops::Range<u64>) -> Result<String, &'static str> {
     let b = doc.buf.read(range).ok_or("unavailable")?;
     Ok(doc.buf.codec.decode_lossy(&b))
@@ -306,6 +346,9 @@ impl BigTextApp {
     /// Starts a non-blocking worker parse when the active Markdown view or toolbar needs an
     /// updated AST / heading outline. Never performs file I/O or parsing on the UI thread.
     pub(crate) fn md_parse_tick(&mut self) {
+        if let Some(d) = self.docs.get_mut(self.active) {
+            follow_caret(d);
+        }
         let need = self.docs.get(self.active).is_some_and(|d| {
             d.is_ready()
                 && !d.hex
@@ -377,10 +420,7 @@ impl BigTextApp {
             match act {
                 MdAction::ToggleTask { offset, checked } => {
                     if let Some(d) = self.docs.get_mut(self.active) {
-                        if d.editable() && offset < d.buf.len() {
-                            let ch = if checked { b"x" } else { b" " };
-                            d.edit(offset..offset + 1, ch, EditKind::Other);
-                        }
+                        toggle_task(d, offset, checked);
                     }
                 }
                 MdAction::JumpSource(offset) => {
@@ -782,14 +822,72 @@ mod tests {
     }
 
     #[test]
+    fn a_jump_scrolls_the_preview_once_it_is_parsed() {
+        let (_t, mut d) = md_doc("# One\n\ntext\n\n# Two\n\nneedle\n");
+        let at = text(&d).find("needle").unwrap() as u64;
+        d.select(at, at + 6);
+        follow_caret(&mut d);
+        assert_eq!(d.md.scroll_to_offset, None);
+        assert_eq!(d.view.top, at);
+        let version = d.version;
+        d.md.start_parse(version, at);
+        let parsed = Arc::new(markdown::parse_window(&d.buf, at));
+        d.md.apply_parsed(version, at, parsed);
+        follow_caret(&mut d);
+        assert_eq!(d.md.scroll_to_offset, Some(at + 6));
+        assert!(!d.view.scroll_to_caret);
+    }
+
+    #[test]
+    fn a_task_is_ticked_in_the_documents_encoding() {
+        use bigtext::encoding::{Codec, Encoding, NlByte};
+        let text_in = "Список дел\n\n- [ ] первое\n- [x] второе\n";
+        for (enc, bom) in [
+            (Encoding::Utf8, vec![]),
+            (Encoding::Windows1251, vec![]),
+            (Encoding::Utf16Le, vec![0xFF, 0xFE]),
+        ] {
+            let codec = Codec::new(enc, NlByte::Lf, bom.len());
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("todo.md");
+            let mut bytes: Vec<u8> = bom;
+            bytes.extend(codec.encode(text_in));
+            std::fs::write(&path, &bytes).unwrap();
+            let src = Arc::new(Source::open(&path, OpenMode::Auto).unwrap());
+            let mut det = bigtext::encoding::detect(&bytes, true);
+            det.codec = codec;
+            let mut d = Document::loading(1, path);
+            d.install(src, det, None, bigtext::jobs::noop_waker());
+            let parsed = markdown::parse_window(&d.buf, 0);
+            let boxes: Vec<u64> = parsed
+                .blocks
+                .iter()
+                .filter_map(|b| match &b.kind {
+                    markdown::BlockKind::List { items, .. } => Some(items),
+                    _ => None,
+                })
+                .flatten()
+                .map(|i| i.task.as_ref().unwrap().check_offset)
+                .collect();
+            toggle_task(&mut d, boxes[0], true);
+            toggle_task(&mut d, boxes[1], false);
+            // No checkbox there: nothing is written.
+            toggle_task(&mut d, boxes[0] + 2 * codec.unit() as u64, true);
+            let want = "Список дел\n\n- [x] первое\n- [ ] второе\n";
+            assert!(text(&d).ends_with(want), "{enc:?}: {}", text(&d));
+        }
+    }
+
+    #[test]
     fn smart_enter_continues_and_exits_markdown_lists() {
-        let (_t, mut d) = md_doc("- item 1");
-        d.set_caret(8, false);
+        // A line break in the file tells which one Enter writes.
+        let (_t, mut d) = md_doc("list\n- item 1");
+        d.set_caret(13, false);
         d.newline();
-        assert_eq!(text(&d), "- item 1\n- ");
+        assert_eq!(text(&d), "list\n- item 1\n- ");
         // Hitting Enter again on the empty `- ` clears it.
         d.newline();
-        assert_eq!(text(&d), "- item 1\n");
+        assert_eq!(text(&d), "list\n- item 1\n");
     }
 
     #[test]

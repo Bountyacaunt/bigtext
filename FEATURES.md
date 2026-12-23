@@ -493,6 +493,17 @@ keyboard shortcuts.
   selection into lines, Ctrl+click and Alt+click add a cursor; typing, paste, Backspace,
   Delete, Enter and Tab change the text at all of them, and the arrows (by words with Ctrl)
   move them all.
+- **Markdown preview**: `.md` files open rendered: headings, tables, task lists, code blocks in
+  colour, GitHub alerts and links (a link to a local file opens it in a tab). The Markdown bar
+  switches between Source, Split (the source with a live preview beside it, scrolling together)
+  and Preview (also View → View mode, Ctrl+Shift+M and Ctrl+Alt+M), and the choice is remembered
+  for each file. The bar also has the formatting buttons, Format table, and the outline of
+  headings; View → Toolbars → Markdown toolbar shows it for other files too. Enter continues
+  a list or a quote, and folding folds heading sections. In the preview a click ticks a task, a
+  double click goes to the source, and a jump (find, go to line) scrolls to its block. Pictures are
+  shown as their text. File → Export → Export Markdown as HTML… writes a self-contained page,
+  streaming, of a file of any size; the preview of a file over 2 MB shows the part around the
+  current position. HTML inside Markdown is shown as text, not run.
 - **Matching brackets and tags** highlighted next to the caret; Ctrl+] jumps to the partner.
   **View → Marks → Show spaces and tabs** shows them as `·` and `→` (on or off for code and for other
   text separately); **View → Marks → Show line breaks and end of file** marks LF / CRLF / CR as `↓` / `↵` /

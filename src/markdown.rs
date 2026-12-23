@@ -12,6 +12,7 @@ use std::fmt::Write as _;
 use std::io::{self, Write as IoWrite};
 use std::ops::Range;
 
+use crate::encoding::{Codec, Encoding};
 use crate::jobs::{CancelToken, Progress};
 use crate::lines::LineReader;
 use crate::text::TextBuf;
@@ -217,7 +218,24 @@ pub fn parse_window_cancel(buf: &TextBuf, anchor: u64, cancel: &CancelToken) -> 
     if cancel.is_cancelled() {
         return None;
     }
-    let decoded = buf.codec.decode_lossy(&bytes);
+    // The parser's offsets are bytes of the decoded text. They are the document's own only when
+    // decoding changed nothing (valid UTF-8); otherwise they are mapped back below.
+    let (decoded, map) = match std::str::from_utf8(&bytes) {
+        Ok(s) if buf.codec.enc == Encoding::Utf8 => (s.to_string(), None),
+        _ => {
+            let (s, map) = decode_with_map(&buf.codec, &bytes, cancel)?;
+            (s, Some(map))
+        }
+    };
+    if let Some(map) = map {
+        let (text, skip) = match decoded.strip_prefix('\u{FEFF}') {
+            Some(rest) if start == 0 => (rest, 3u64),
+            _ => (decoded.as_str(), 0u64),
+        };
+        let mut doc = parse_at(text, skip, total, truncated, cancel)?;
+        map_offsets(&mut doc, &|o| start + map.source(o));
+        return Some(doc);
+    }
     // Strip a leading UTF-8 BOM when parsing from byte 0.
     let (text, bom_skip) = if start == 0 {
         if let Some(rest) = decoded.strip_prefix('\u{FEFF}') {
@@ -229,6 +247,88 @@ pub fn parse_window_cancel(buf: &TextBuf, anchor: u64, cancel: &CancelToken) -> 
         (decoded.as_str(), 0u64)
     };
     parse_at(text, start + bom_skip, total, truncated, cancel)
+}
+
+/// Where the characters of a decoded text come from in the source bytes.
+struct OffsetMap {
+    /// (decoded offset, source offset) at the start of every run of characters that are one
+    /// byte long on both sides or of the same pair of lengths.
+    runs: Vec<(u64, u64)>,
+    /// The (decoded, source) length of a character in the run.
+    widths: Vec<(u64, u64)>,
+}
+
+impl OffsetMap {
+    /// The source offset of the character at (or around) decoded offset `o`.
+    fn source(&self, o: u64) -> u64 {
+        let i = self.runs.partition_point(|&(d, _)| d <= o);
+        if i == 0 {
+            return 0;
+        }
+        let ((d, s), (dw, sw)) = (self.runs[i - 1], self.widths[i - 1]);
+        s + (o - d) / dw * sw
+    }
+}
+
+/// Decodes `bytes` one character at a time, remembering where each one started. `None` when
+/// cancelled.
+fn decode_with_map(
+    codec: &Codec,
+    bytes: &[u8],
+    cancel: &CancelToken,
+) -> Option<(String, OffsetMap)> {
+    let mut out = String::with_capacity(bytes.len());
+    let mut map = OffsetMap {
+        runs: Vec::new(),
+        widths: Vec::new(),
+    };
+    let (mut i, mut n) = (0usize, 0usize);
+    while i < bytes.len() {
+        n += 1;
+        if n & 0xFFFF == 0 && cancel.is_cancelled() {
+            return None;
+        }
+        let l = codec.char_len(&bytes[i..]).clamp(1, bytes.len() - i);
+        let from = out.len();
+        codec.decode_into(&bytes[i..i + l], &mut out);
+        let width = ((out.len() - from) as u64, l as u64);
+        if width.0 > 0 && map.widths.last() != Some(&width) {
+            map.runs.push((from as u64, i as u64));
+            map.widths.push(width);
+        }
+        i += l;
+    }
+    // Past the last character: the end of the source.
+    map.runs.push((out.len() as u64, bytes.len() as u64));
+    map.widths.push((1, 0));
+    Some((out, map))
+}
+
+/// Rewrites every offset of `doc` with `f`.
+fn map_offsets(doc: &mut ParsedDoc, f: &dyn Fn(u64) -> u64) {
+    fn blocks(list: &mut [Block], f: &dyn Fn(u64) -> u64) {
+        for b in list {
+            b.range = f(b.range.start)..f(b.range.end);
+            match &mut b.kind {
+                BlockKind::BlockQuote { blocks: inner, .. } => blocks(inner, f),
+                BlockKind::List { items, .. } => {
+                    for it in items {
+                        it.range = f(it.range.start)..f(it.range.end);
+                        if let Some(t) = &mut it.task {
+                            t.check_offset = f(t.check_offset);
+                        }
+                        blocks(&mut it.blocks, f);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    blocks(&mut doc.blocks, f);
+    for h in &mut doc.headings {
+        h.offset = f(h.offset);
+    }
+    doc.base_offset = f(doc.base_offset);
 }
 
 #[derive(Clone, Debug)]
@@ -2050,7 +2150,7 @@ fn write_inlines_html(out: &mut String, spans: &[Inline]) {
             }
             Inline::Link { label, url, title } => {
                 out.push_str("<a href=\"");
-                push_html_escaped(out, url);
+                push_html_escaped(out, safe_url(url));
                 out.push('"');
                 if !title.is_empty() {
                     out.push_str(" title=\"");
@@ -2063,7 +2163,7 @@ fn write_inlines_html(out: &mut String, spans: &[Inline]) {
             }
             Inline::Image { alt, url, title } => {
                 out.push_str("<img src=\"");
-                push_html_escaped(out, url);
+                push_html_escaped(out, safe_url(url));
                 out.push_str("\" alt=\"");
                 push_html_escaped(out, alt);
                 out.push('"');
@@ -2076,6 +2176,22 @@ fn write_inlines_html(out: &mut String, spans: &[Inline]) {
             }
             Inline::LineBreak => out.push_str("<br>\n"),
         }
+    }
+}
+
+/// The address as written, or `#` for one that would run a script in the exported page.
+fn safe_url(url: &str) -> &str {
+    // Browsers skip control characters and spaces inside a scheme.
+    let scheme: String = url
+        .chars()
+        .filter(|c| !c.is_control() && !c.is_whitespace())
+        .take_while(|&c| c != ':')
+        .take(16)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    match scheme.as_str() {
+        "javascript" | "vbscript" | "data" if url.contains(':') => "#",
+        _ => url,
     }
 }
 
@@ -2808,5 +2924,80 @@ mod tests {
         for s in ["*→", "_x→é", "**a\\→b**", "~~→", "*`→`→*", "a*→*b"] {
             parse(s);
         }
+    }
+
+    /// The checkbox and heading offsets are the document's bytes in every encoding.
+    #[test]
+    fn offsets_are_source_bytes_in_every_encoding() {
+        use crate::encoding::NlByte;
+        use crate::file::{OpenMode, Source};
+        use crate::index::LineIndex;
+        use std::sync::Arc;
+        let text = "# Привет\n\nмир мир\n\n- [ ] дело\n- [x] готово\n\n## Ещё\n";
+        let cases = [
+            (Encoding::Utf8, NlByte::Lf, vec![]),
+            (Encoding::Utf8, NlByte::Lf, vec![0xEF, 0xBB, 0xBF]),
+            (Encoding::Windows1251, NlByte::Lf, vec![]),
+            (Encoding::Gbk, NlByte::Lf, vec![]),
+            (Encoding::Gb18030, NlByte::Lf, vec![]),
+            (Encoding::Utf16Le, NlByte::Lf, vec![0xFF, 0xFE]),
+            (Encoding::Utf16Be, NlByte::Lf, vec![0xFE, 0xFF]),
+        ];
+        // An invalid byte before the list becomes three bytes of U+FFFD in the decoded text.
+        let mut broken = b"a \xFF b\n\n".to_vec();
+        broken.extend_from_slice(text.as_bytes());
+        let mut inputs: Vec<(Codec, Vec<u8>)> = cases
+            .into_iter()
+            .map(|(enc, nl, bom)| {
+                let codec = Codec::new(enc, nl, bom.len());
+                let mut b = bom;
+                b.extend(codec.encode(text));
+                (codec, b)
+            })
+            .collect();
+        inputs.push((Codec::utf8(), broken));
+        let dir = tempfile::tempdir().unwrap();
+        for (codec, bytes) in inputs {
+            let path = dir.path().join("t.md");
+            std::fs::write(&path, &bytes).unwrap();
+            let src = Arc::new(Source::open(&path, OpenMode::Auto).unwrap());
+            let idx = LineIndex::new(src.len());
+            let buf = TextBuf::new(src, idx, codec);
+            let doc = parse_window(&buf, 0);
+            let at = |o: u64, s: &str| {
+                let want = codec.encode(s);
+                assert_eq!(
+                    &bytes[o as usize..o as usize + want.len()],
+                    &want[..],
+                    "{:?} at {o}",
+                    codec.enc
+                );
+            };
+            assert_eq!(doc.headings.len(), 2, "{:?}", codec.enc);
+            at(doc.headings[0].offset, "# Привет");
+            at(doc.headings[1].offset, "## Ещё");
+            let items = doc
+                .blocks
+                .iter()
+                .find_map(|b| match &b.kind {
+                    BlockKind::List { items, .. } => Some(items),
+                    _ => None,
+                })
+                .unwrap();
+            at(items[0].task.as_ref().unwrap().check_offset, " ] дело");
+            at(items[1].task.as_ref().unwrap().check_offset, "x] готово");
+        }
+    }
+
+    #[test]
+    fn exported_links_run_no_script() {
+        let html = to_html(
+            &parse(
+                "[a](javascript:alert(1)) [b](JavaScript:x) [c](https://e.org/a:b) [d](notes.md)\n",
+            ),
+            "t",
+        );
+        assert!(!html.to_ascii_lowercase().contains("javascript:"), "{html}");
+        assert!(html.contains("https://e.org/a:b") && html.contains("\"notes.md\""));
     }
 }
