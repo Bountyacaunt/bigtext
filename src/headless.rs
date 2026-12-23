@@ -1227,7 +1227,7 @@ fn cmd_convert(args: &[String], out: &mut dyn Write) -> Res<i32> {
             return Ok(0);
         }
         ("log", "csv") => {
-            let f = crate::logformat::detect(&buf)?.ok_or_else(|| Fail(format!("{file}: not an nginx / Apache, AWS load balancer, IIS or syslog log, nor one of your log formats (File → Log formats in the app)")))?;
+            let f = crate::logformat::detect(&buf)?.ok_or_else(|| Fail(format!("{file}: not an nginx / Apache, AWS load balancer, IIS or syslog log, nor one of your log formats (File → Convert data → Log formats in the app)")))?;
             with_output(target, out, |w| {
                 crate::logformat::to_csv(&buf, &f, &mut &mut *w, &cancel, None)?;
                 Ok(())

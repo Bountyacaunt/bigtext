@@ -1,4 +1,4 @@
-//! File → Log formats: log formats of the user's own. Each is a regular expression with a named
+//! File → Convert data → Log formats: log formats of the user's own. Each is a regular expression with a named
 //! group per column; a log whose first lines mostly match one is read as that format, after the
 //! known ones, by Open log as table, field queries and the command line.
 
@@ -182,7 +182,7 @@ impl BigTextApp {
             .resizable(true)
             .collapsible(false)
             .show(ctx, |ui| {
-                ui.weak(tr("A log format of your own: a regular expression with a named group per column. A log whose first lines mostly match it opens with File → Open log as table, and field queries and bigtext-cli use its columns."));
+                ui.weak(tr("A log format of your own: a regular expression with a named group per column. A log whose first lines mostly match it opens with File → Convert data → Open log as table, and field queries and bigtext-cli use its columns."));
                 ui.add_space(4.0);
                 if saved.is_empty() {
                     ui.weak(tr("No log formats yet."));

@@ -141,7 +141,7 @@ impl BigTextApp {
                         Err(e) => Some(e.to_string()),
                     }
                 }
-                Ok(Some(f)) => Some(trf("This is a {format}: it has no web requests. File → Open log as table splits it into columns.", &[("format", tr(f.kind.name()))])),
+                Ok(Some(f)) => Some(trf("This is a {format}: it has no web requests. File → Convert data → Open log as table splits it into columns.", &[("format", tr(f.kind.name()))])),
                 Ok(None) => Some(tr("This is not a web server log (nginx / Apache, AWS load balancer or IIS).").to_string()),
                 Err(e) => Some(e.to_string()),
             };

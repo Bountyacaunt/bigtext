@@ -1227,7 +1227,7 @@ impl BigTextApp {
                 self.side_by_side = !self.side_by_side;
                 if self.side_by_side && self.diff.is_none() {
                     self.notify(
-                        tr("Compare the file with another first (File → Compare with…).").into(),
+                        tr("Compare the file with another first (File → Comparison → Compare with…).").into(),
                         None,
                     );
                 }

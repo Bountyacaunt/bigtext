@@ -944,7 +944,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["added", "добавлено", "qo'shilgan"],
     ["removed", "удалено", "olib tashlangan"],
     // Stepping through differences.
-    ["Compare the file with another first (File → Compare with…).", "Сначала сравните файл с другим (Файл → Сравнить с…).", "Avval faylni boshqasi bilan taqqoslang (Fayl → Taqqoslash…)."],
+    ["Compare the file with another first (File → Comparison → Compare with…).", "Сначала сравните файл с другим (Файл → Сравнение → Сравнить с…).", "Avval faylni boshqasi bilan taqqoslang (Fayl → Taqqoslash → Taqqoslash…)."],
     ["Difference {i} of {n}", "Отличие {i} из {n}", "{n} tadan {i}-farq"],
     ["Swap A↔B", "Поменять A↔B", "A↔B almashtirish"],
     ["Compare the other way round: open the other file and compare it with this one", "Сравнить наоборот: открыть другой файл и сравнить его с этим", "Teskari taqqoslash: boshqa faylni ochib, uni shu fayl bilan taqqoslash"],
@@ -1461,7 +1461,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Slowest requests", "Самые медленные запросы", "Eng sekin so'rovlar"],
     ["Splitting the log into columns", "Разбиение лога на столбцы", "Log ustunlarga ajratilmoqda"],
     ["Status", "Статус", "Holat"],
-    ["This is a {format}: it has no web requests. File → Open log as table splits it into columns.", "Это {format}: в нём нет веб-запросов. Файл → Открыть лог как таблицу разобьёт его на столбцы.", "Bu {format}: unda veb-so'rovlar yo'q. Fayl → Logni jadval sifatida ochish uni ustunlarga ajratadi."],
+    ["This is a {format}: it has no web requests. File → Convert data → Open log as table splits it into columns.", "Это {format}: в нём нет веб-запросов. Файл → Преобразование данных → Открыть лог как таблицу разобьёт его на столбцы.", "Bu {format}: unda veb-so'rovlar yo'q. Fayl → Ma'lumotlarni o'zgartirish → Logni jadval sifatida ochish uni ustunlarga ajratadi."],
     ["This is not a web server log (nginx / Apache, AWS load balancer or IIS).", "Это не лог веб-сервера (nginx / Apache, балансировщик AWS или IIS).", "Bu veb-server logi emas (nginx / Apache, AWS load balancer yoki IIS)."],
     ["This log has no request times (for nginx, add $request_time to log_format).", "В этом логе нет времени запросов (для nginx добавьте $request_time в log_format).", "Bu logda so'rov vaqtlari yo'q (nginx uchun log_format'ga $request_time qo'shing)."],
     ["This log is in none of the known formats: nginx / Apache, AWS load balancer, IIS, syslog or logfmt (key=value).", "Формат лога не из известных: nginx / Apache, балансировщик AWS, IIS, syslog или logfmt (key=value).", "Bu log ma'lum formatlarning hech birida emas: nginx / Apache, AWS load balancer, IIS, syslog yoki logfmt (key=value)."],
@@ -1777,10 +1777,10 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["Lines with “{pattern}” ({name})", "Строки с «{pattern}» ({name})", "“{pattern}” bor satrlar ({name})"],
     ["Collecting matches", "Сбор совпадений", "Mosliklar yig'ilmoqda"],
     ["Collecting lines", "Сбор строк", "Satrlar yig'ilmoqda"],
-    // File → Log formats.
+    // File → Convert data → Log formats.
     ["Log formats…", "Форматы логов…", "Log formatlari…"],
     ["Log formats", "Форматы логов", "Log formatlari"],
-    ["A log format of your own: a regular expression with a named group per column. A log whose first lines mostly match it opens with File → Open log as table, and field queries and bigtext-cli use its columns.", "Свой формат лога: регулярное выражение с именованной группой на каждый столбец. Лог, первые строки которого в основном ему соответствуют, открывается через Файл → Открыть лог как таблицу, а запросы по полям и bigtext-cli используют его столбцы.", "O'zingizning log formatingiz: har bir ustun uchun nomlangan guruhli muntazam ifoda. Birinchi satrlari asosan unga mos keladigan log Fayl → Logni jadval sifatida ochish orqali ochiladi, maydon so'rovlari va bigtext-cli ham uning ustunlaridan foydalanadi."],
+    ["A log format of your own: a regular expression with a named group per column. A log whose first lines mostly match it opens with File → Convert data → Open log as table, and field queries and bigtext-cli use its columns.", "Свой формат лога: регулярное выражение с именованной группой на каждый столбец. Лог, первые строки которого в основном ему соответствуют, открывается через Файл → Преобразование данных → Открыть лог как таблицу, а запросы по полям и bigtext-cli используют его столбцы.", "O'zingizning log formatingiz: har bir ustun uchun nomlangan guruhli muntazam ifoda. Birinchi satrlari asosan unga mos keladigan log Fayl → Ma'lumotlarni o'zgartirish → Logni jadval sifatida ochish orqali ochiladi, maydon so'rovlari va bigtext-cli ham uning ustunlaridan foydalanadi."],
     ["No log formats yet.", "Форматов логов пока нет.", "Hozircha log formatlari yo'q."],
     ["Change", "Изменить", "O'zgartirish"],
     ["Delete this format", "Удалить этот формат", "Bu formatni o'chirish"],
@@ -1793,7 +1793,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["A log is read as your format when at least half of its first lines match.", "Лог читается в вашем формате, когда подходит хотя бы половина его первых строк.", "Birinchi satrlarining kamida yarmi mos kelsa, log sizning formatingizda o'qiladi."],
     ["This log is recognised as {format}: the known formats come before yours.", "Этот лог распознан как {format}: известные форматы проверяются раньше ваших.", "Bu log {format} deb tanildi: ma'lum formatlar sizniklaridan oldin tekshiriladi."],
     ["Save the format first; at least half of the lines must match.", "Сначала сохраните формат; подходить должна хотя бы половина строк.", "Avval formatni saqlang; satrlarning kamida yarmi mos kelishi kerak."],
-    ["File → Log formats can describe its lines.", "Его строки можно описать в Файл → Форматы логов.", "Uning satrlarini Fayl → Log formatlari orqali tavsiflash mumkin."],
+    ["File → Convert data → Log formats can describe its lines.", "Его строки можно описать в Файл → Преобразование данных → Форматы логов.", "Uning satrlarini Fayl → Ma'lumotlarni o'zgartirish → Log formatlari orqali tavsiflash mumkin."],
     ["custom log format", "свой формат лога", "o'z log formati"],
     ["The regular expression is empty.", "Регулярное выражение пустое.", "Muntazam ifoda bo'sh."],
     ["The group name “{name}” is used twice.", "Имя группы «{name}» используется дважды.", "“{name}” guruh nomi ikki marta ishlatilgan."],
@@ -1992,7 +1992,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["{n} spans", "спанов: {n}", "{n} ta span"],
     ["{n} spans whose parent is not in the file", "спанов без родителя в файле: {n}", "ota spani faylda bo'lmagan {n} ta span"],
     ["{n} traces, {spans} spans", "Трассировок: {n}, спанов: {spans}", "{n} ta treys, {spans} ta span"],
-    // Private S3 (File → Open remote file or URL…, bigtext::s3::texts).
+    // Private S3 (File → Open in another way → Open remote file or URL…, bigtext::s3::texts).
     ["Requests to S3 are signed with the AWS keys from {from}.", "Запросы к S3 подписываются ключами AWS из {from}.", "S3 so'rovlari {from} dagi AWS kalitlari bilan imzolanadi."],
     ["No AWS keys were found, so only public objects open: set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, or put them in ~/.aws/credentials (AWS_PROFILE picks the profile).", "Ключи AWS не найдены, поэтому открываются только публичные объекты: задайте AWS_ACCESS_KEY_ID и AWS_SECRET_ACCESS_KEY или запишите их в ~/.aws/credentials (профиль выбирает AWS_PROFILE).", "AWS kalitlari topilmadi, shuning uchun faqat ochiq obyektlar ochiladi: AWS_ACCESS_KEY_ID va AWS_SECRET_ACCESS_KEY ni o'rnating yoki ularni ~/.aws/credentials ga yozing (profilni AWS_PROFILE tanlaydi)."],
     ["S3-compatible store: {endpoint}.", "S3-совместимое хранилище: {endpoint}.", "S3 bilan mos ombor: {endpoint}."],
@@ -2045,7 +2045,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["{format}: {rows} rows, {groups}, {size}", "{format}: строк: {rows}, {groups}, {size}", "{format}: {rows} ta satr, {groups}, {size}"],
     ["{n} record batches", "пакетов записей: {n}", "{n} ta yozuv paketi"],
     ["{n} row groups", "групп строк: {n}", "{n} ta satr guruhi"],
-    // File → Compare two texts….
+    // File → Comparison → Compare two texts….
     ["Compare two texts…", "Сравнить два текста…", "Ikki matnni taqqoslash…"],
     ["Compare two texts", "Сравнение двух текстов", "Ikki matnni taqqoslash"],
     ["Paste or type a text on each side, or open a file. They open side by side, and F7 / Shift+F7 go through the differences.", "Вставьте или введите текст с каждой стороны или откройте файл. Они откроются бок о бок, а F7 / Shift+F7 переходят по отличиям.", "Har bir tomonga matn qo'ying yoki yozing, yoki fayl oching. Ular yonma-yon ochiladi, F7 / Shift+F7 esa farqlar bo'ylab o'tadi."],
@@ -2053,7 +2053,7 @@ pub static TEXTS: &[[&str; 3]] = &[
     ["{n} lines, {size}", "строк: {n}, {size}", "{n} ta satr, {size}"],
     ["Paste or type the text here", "Вставьте или введите текст сюда", "Matnni shu yerga qo'ying yoki yozing"],
     ["Fill in both sides first.", "Сначала заполните обе стороны.", "Avval ikkala tomonni to'ldiring."],
-    // File → Compare binary files….
+    // File → Comparison → Compare binary files….
     ["Compare binary files…", "Сравнить двоичные файлы…", "Binar fayllarni taqqoslash…"],
     ["Compare binary files", "Сравнение двоичных файлов", "Binar fayllarni taqqoslash"],
     ["Open a file on each side. They open side by side in the hex view with the differing bytes marked, and F7 / Shift+F7 go through the differences.", "Откройте файл с каждой стороны. Они откроются бок о бок в шестнадцатеричном виде с отмеченными различающимися байтами, а F7 / Shift+F7 переходят по отличиям.", "Har bir tomonda fayl oching. Ular hex ko'rinishda yonma-yon ochiladi, farqli baytlar belgilanadi, F7 / Shift+F7 esa farqlar bo'ylab o'tadi."],

@@ -107,7 +107,7 @@ pub struct Persisted {
     /// View → Column ruler.
     pub column_ruler: Option<bool>,
     pub bidi: Option<bool>,
-    /// View → Toolbar.
+    /// View → Toolbars → Toolbar.
     pub toolbar: Option<bool>,
     /// View → Compact find bar.
     pub find_bar: Option<bool>,
@@ -1486,7 +1486,8 @@ impl BigTextApp {
         }
         let Some(r) = &self.diff else {
             self.notify(
-                tr("Compare the file with another first (File → Compare with…).").into(),
+                tr("Compare the file with another first (File → Comparison → Compare with…).")
+                    .into(),
                 None,
             );
             return;
