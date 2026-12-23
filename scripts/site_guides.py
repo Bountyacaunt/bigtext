@@ -60,10 +60,10 @@ GUIDES = {
                 ("Analyse it without Excel", "Right-click a column header: Statistics… (rows, empty and distinct "
                  "values, sum, mean, min, max and the most frequent values), Filter rows by this column, Group rows by "
                  "this column… with sums of another column, and Pivot by this column…. Sorting works on files up to 1 GB."),
-                ("Or make it fit Excel", "File → Split file… cuts the CSV into {{name.part001.csv}}, {{name.part002.csv}}… of a given number of lines, say 1,000,000, always between records (a quoted field with line breaks stays whole), and Repeat the header row in every part puts the column names at the top of each one. To keep only some rows, filter them (Filter rows by conditions…) and save the result as a new, smaller CSV."),
+                ("Or make it fit Excel", "File → Export → Split file… cuts the CSV into {{name.part001.csv}}, {{name.part002.csv}}… of a given number of lines, say 1,000,000, always between records (a quoted field with line breaks stays whole), and Repeat the header row in every part puts the column names at the top of each one. To keep only some rows, filter them (Filter rows by conditions…) and save the result as a new, smaller CSV."),
             ],
             "tips": [
-                "View → Check table rows… lists the records with the wrong number of fields, a stray quote or text in "
+                "View → View mode → Check table rows… lists the records with the wrong number of fields, a stray quote or text in "
                 "a number column, with their line numbers.",
                 "The same tools work from scripts with {{bigtext-cli}}, for example {{bigtext-cli pivot}}.",
             ],
@@ -101,7 +101,7 @@ GUIDES = {
                 "Search, the filter and saving run in the background with a progress bar and Cancel, so the window "
                 "keeps answering.",
                 "With {} in the search bar the filter takes a field query instead of text: {{.status >= 500 and .method = POST}} on an nginx log, {{.level == \"error\" and .duration > 500}} on JSON Lines.",
-                "Before you paste log lines into an issue, File → Share safely… hides the tokens, passwords and e-mail addresses in them.",
+                "Before you paste log lines into an issue, File → Export → Share safely… hides the tokens, passwords and e-mail addresses in them.",
             ],
         },
         {
@@ -122,7 +122,7 @@ GUIDES = {
             "steps": [
                 ("Open the dump", "Open the .sql file with File → Open or by dragging it onto the window. A "
                  ".sql.gz dump opens directly too."),
-                ("List the tables", "File → SQL dump tables… reads the dump once, about a gigabyte a second, and "
+                ("List the tables", "File → Convert data → SQL dump tables… reads the dump once, about a gigabyte a second, and "
                  "lists its tables with their rows and sizes, in the dump's order or largest first. Type part of a "
                  "name in the filter to find a table among hundreds."),
                 ("Check the table", "Click a table to go to its CREATE TABLE statement and see its columns."),
@@ -171,10 +171,10 @@ GUIDES = {
                  "пустые и различные значения, сумма, среднее, минимум, максимум и частые значения), фильтр строк по "
                  "столбцу, «Сгруппировать строки по этому столбцу…» с суммами другого столбца и сводная таблица. Сортировка "
                  "работает для файлов до 1 ГБ."),
-                ("Или подгоните под Excel", "«Файл → Разделить файл…» режет CSV на {{name.part001.csv}}, {{name.part002.csv}}… по заданному числу строк, например 1 000 000, всегда между записями (поле в кавычках с переводами строк не разрывается), а «Повторять строку заголовка в каждой части» ставит названия столбцов в начало каждой. Чтобы оставить только часть строк, отфильтруйте их («Фильтр строк по условиям…») и сохраните результат как новый, меньший CSV."),
+                ("Или подгоните под Excel", "«Файл → Экспорт → Разделить файл…» режет CSV на {{name.part001.csv}}, {{name.part002.csv}}… по заданному числу строк, например 1 000 000, всегда между записями (поле в кавычках с переводами строк не разрывается), а «Повторять строку заголовка в каждой части» ставит названия столбцов в начало каждой. Чтобы оставить только часть строк, отфильтруйте их («Фильтр строк по условиям…») и сохраните результат как новый, меньший CSV."),
             ],
             "tips": [
-                "«Вид → Проверить строки таблицы…» находит записи с неверным числом полей, лишней кавычкой или "
+                "«Вид → Режим просмотра → Проверить строки таблицы…» находит записи с неверным числом полей, лишней кавычкой или "
                 "текстом в числовом столбце — с номерами строк.",
                 "Те же инструменты есть для скриптов в {{bigtext-cli}}, например {{bigtext-cli pivot}}.",
             ],
@@ -212,7 +212,7 @@ GUIDES = {
                 "Несколько логов можно объединить по времени в одно окно или прокручивать два лога вместе по времени.",
                 "Поиск, фильтр и сохранение идут в фоне с индикатором и кнопкой отмены, окно не перестаёт отвечать.",
                 "Если включить {} в строке поиска, фильтр принимает запрос по полям вместо текста: {{.status >= 500 and .method = POST}} в логе nginx, {{.level == \"error\" and .duration > 500}} в JSON Lines.",
-                "Прежде чем вставить строки лога в issue, откройте Файл → Поделиться безопасно…: он скроет в них токены, пароли и адреса e-mail.",
+                "Прежде чем вставить строки лога в issue, откройте Файл → Экспорт → Поделиться безопасно…: он скроет в них токены, пароли и адреса e-mail.",
             ],
         },
         {
@@ -233,7 +233,7 @@ GUIDES = {
             "steps": [
                 ("Откройте дамп", "Откройте .sql через «Файл → Открыть» или перетащите в окно. Дамп в .sql.gz тоже "
                  "открывается напрямую."),
-                ("Получите список таблиц", "«Файл → Таблицы дампа SQL…» читает дамп один раз, примерно гигабайт в "
+                ("Получите список таблиц", "«Файл → Преобразование данных → Таблицы дампа SQL…» читает дамп один раз, примерно гигабайт в "
                  "секунду, и выводит его таблицы с числом строк и размером — в порядке дампа или по убыванию "
                  "размера. Чтобы найти таблицу среди сотен, введите часть имени в фильтр."),
                 ("Проверьте таблицу", "Щёлкните таблицу, чтобы перейти к её CREATE TABLE и увидеть столбцы."),
@@ -282,10 +282,10 @@ GUIDES = {
                  "va turli qiymatlar, yig'indi, o'rtacha, eng kichik, eng katta va eng ko'p uchraydigan qiymatlar), "
                  "ustun bo'yicha filtr, boshqa ustun yig'indisi bilan guruhlash va pivot jadval. Saralash 1 GB "
                  "gacha bo'lgan fayllarda ishlaydi."),
-                ("Yoki Excel'ga moslang", "«Fayl → Faylni bo'lish…» CSV'ni {{name.part001.csv}}, {{name.part002.csv}}… bo'laklarga, masalan har biri 1 000 000 qatordan, doim yozuvlar orasida bo'ladi (ichida satr oxiri bor qo'shtirnoqli maydon bo'linmaydi), «Sarlavha qatorini har bir qismda takrorlash» esa ustun nomlarini har bir bo'lak boshiga qo'yadi. Faqat ayrim qatorlar kerak bo'lsa, ularni filtrlang («Qatorlarni shartlar bo'yicha filtrlash…») va natijani yangi, kichikroq CSV qilib saqlang."),
+                ("Yoki Excel'ga moslang", "«Fayl → Eksport → Faylni bo'lish…» CSV'ni {{name.part001.csv}}, {{name.part002.csv}}… bo'laklarga, masalan har biri 1 000 000 qatordan, doim yozuvlar orasida bo'ladi (ichida satr oxiri bor qo'shtirnoqli maydon bo'linmaydi), «Sarlavha qatorini har bir qismda takrorlash» esa ustun nomlarini har bir bo'lak boshiga qo'yadi. Faqat ayrim qatorlar kerak bo'lsa, ularni filtrlang («Qatorlarni shartlar bo'yicha filtrlash…») va natijani yangi, kichikroq CSV qilib saqlang."),
             ],
             "tips": [
-                "«Ko'rinish → Jadval qatorlarini tekshirish…» maydonlar soni noto'g'ri, ortiqcha qo'shtirnoqli yoki "
+                "«Ko'rinish → Ko'rish rejimi → Jadval qatorlarini tekshirish…» maydonlar soni noto'g'ri, ortiqcha qo'shtirnoqli yoki "
                 "son ustunida matn bor yozuvlarni qator raqamlari bilan ko'rsatadi.",
                 "Xuddi shu vositalar skriptlar uchun {{bigtext-cli}} da bor, masalan {{bigtext-cli pivot}}.",
             ],
@@ -325,7 +325,7 @@ GUIDES = {
                 "Qidiruv, filtr va saqlash fonda, progress va bekor qilish tugmasi bilan ishlaydi, oyna javob berishdan "
                 "to'xtamaydi.",
                 "Qidiruv panelida {} yoqilsa, filtr matn o'rniga maydon so'rovini oladi: nginx logida {{.status >= 500 and .method = POST}}, JSON Lines'da {{.level == \"error\" and .duration > 500}}.",
-                "Log qatorlarini issue'ga qo'yishdan oldin Fayl → Xavfsiz ulashish… ulardagi tokenlar, parollar va e-mail manzillarini yashiradi.",
+                "Log qatorlarini issue'ga qo'yishdan oldin Fayl → Eksport → Xavfsiz ulashish… ulardagi tokenlar, parollar va e-mail manzillarini yashiradi.",
             ],
         },
         {
@@ -346,7 +346,7 @@ GUIDES = {
             "steps": [
                 ("Dampni oching", ".sql faylni «Fayl → Ochish» orqali yoki oynaga tortib oching. .sql.gz damp ham "
                  "to'g'ridan-to'g'ri ochiladi."),
-                ("Jadvallar ro'yxatini oling", "«Fayl → SQL damp jadvallari…» dampni bir marta, soniyasiga "
+                ("Jadvallar ro'yxatini oling", "«Fayl → Ma'lumotlarni o'zgartirish → SQL damp jadvallari…» dampni bir marta, soniyasiga "
                  "taxminan bir gigabayt tezlikda o'qiydi va jadvallarini qatorlar soni hamda hajmi bilan "
                  "ko'rsatadi: damp tartibida yoki avval eng kattalari. Yuzlab jadval orasidan keraklisini topish "
                  "uchun filtrga nomining bir qismini yozing."),

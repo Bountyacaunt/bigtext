@@ -44,13 +44,13 @@ T = {
         ("Ersetzen über Gigabytes", "Ersetzen mit $1 und benannten Gruppen. Bis zu 50.000 Änderungen sind ein Schritt, "
          "der sich rückgängig machen lässt; größere Aufgaben werden in eine neue Datei gestreamt: 22 Millionen "
          "Ersetzungen in einer 10-GB-Datei brauchten höchstens 63 MB RAM."),
-        ("Echtes Bearbeiten", "Tippen, Ausschneiden, Kopieren, Einfügen, Rückgängig und Wiederholen, Zeilen duplizieren oder löschen, automatisches Einrücken – auf einer Piece Table, sodass Änderungen die Datei erst beim Speichern neu schreiben. Ansicht → Symbolleiste fügt Symbolschaltflächen für die häufigsten Befehle hinzu, und Kontextmenüs im Text, an den Zeilennummern und in der Tabelle bieten die Befehle für das Angeklickte."),
+        ("Echtes Bearbeiten", "Tippen, Ausschneiden, Kopieren, Einfügen, Rückgängig und Wiederholen, Zeilen duplizieren oder löschen, automatisches Einrücken – auf einer Piece Table, sodass Änderungen die Datei erst beim Speichern neu schreiben. Ansicht → Symbolleisten → Symbolleiste fügt Symbolschaltflächen für die häufigsten Befehle hinzu, und Kontextmenüs im Text, an den Zeilennummern und in der Tabelle bieten die Befehle für das Angeklickte."),
         ("Absturzsicheres Speichern", "Beim Speichern entsteht eine temporäre Datei, die auf die Platte geschrieben wird "
          "und das Original atomar ersetzt. Ein Absturz oder Stromausfall hinterlässt nie eine halb geschriebene Datei. "
          "Auf Wunsch mit .bak-Sicherungen."),
-        ("Kodierungen und Hex-Ansicht", "UTF-8, UTF-16 LE/BE, Windows-1251, Windows-1252 und ISO-8859-1 werden "
+        ("Kodierungen und Hex-Ansicht", "UTF-8, UTF-16 LE/BE, GBK, GB18030, Big5, Windows-1251, Windows-1252 und ISO-8859-1 werden "
          "automatisch erkannt; LF-, CRLF- und CR-Zeilenenden bleiben erhalten oder werden umgewandelt. Binärdateien "
-         "öffnen sich in einer Hex-Ansicht. Datei → In der Hex-Ansicht öffnen… öffnet jede Datei darin; Bytes lassen sich markieren und als Hex kopieren."),
+         "öffnen sich in einer Hex-Ansicht. Datei → Auf andere Weise öffnen → In der Hex-Ansicht öffnen… öffnet jede Datei darin; Bytes lassen sich markieren und als Hex kopieren."),
         ("Werkzeuge für Logs", "Verfolgen-Modus (wie tail -f) für wachsende Logs, Syntaxhervorhebung für Logs, JSON, "
          "XML, CSV, SQL und INI, Lesezeichen und eine geteilte Ansicht einer Datei. Lesezeichen können eine Notiz tragen, und Bearbeiten → Lesezeichen… listet sie auf und speichert sie als Markdown."),
         ("Riesige Dateien vergleichen", "Ein streamender Zeilenvergleich zweier Dateien mit mehreren Gigabyte: 1 GB "
@@ -83,7 +83,7 @@ T = {
          "Export nach JSON, Markdown oder Excel."),
         ("Vergleichen, wie Sie wollen", "Nebeneinander oder als Unified Diff, nächster und vorheriger Unterschied, "
          "Leerraum, Groß-/Kleinschreibung oder Zeitstempel ignorieren, Zeilen, die nur in einer Datei vorkommen, CSV "
-         "nach Schlüssel verglichen und Patches angewendet. Datei → Zwei Texte vergleichen… vergleicht auch zwei eingefügte Texte, ohne sie vorher als Dateien zu speichern. Datei → Binärdateien vergleichen… vergleicht zwei Dateien Byte für Byte, nebeneinander in der Hex-Ansicht, und markiert die abweichenden Bytes."),
+         "nach Schlüssel verglichen und Patches angewendet. Datei → Vergleich → Zwei Texte vergleichen… vergleicht auch zwei eingefügte Texte, ohne sie vorher als Dateien zu speichern. Datei → Vergleich → Binärdateien vergleichen… vergleicht zwei Dateien Byte für Byte, nebeneinander in der Hex-Ansicht, und markiert die abweichenden Bytes."),
         ("Archive und große Änderungen", "Dateien in zip- und tar-Archiven, .xz- und .bz2-Dateien, die schon beim "
          "Entpacken angezeigt werden, direktes Speichern als .gz oder .zst, mehrere Cursor, ein Spalteneditor und "
          "Sortieren, Entdoppeln oder ein beliebiger Befehl für eine Datei jeder Größe."),
@@ -96,15 +96,15 @@ T = {
         ("Auch ein angenehmer Code-Editor", "Syntaxfarben für Python, JavaScript, TypeScript, Java, C#, C/C++, Go, "
          "Rust, PHP, Shell-Skripte, YAML und mehr, in One Dark, Monokai, GitHub oder Solarized; eine Ordner-Seitenleiste "
          "wie in Sublime Text; Strg+P findet eine Datei, Strg+R die Funktionen und Klassen einer Datei, Strg+/ "
-         "kommentiert Zeilen aus, und Klammern schließen sich selbst. Mehrere Cursor wie in Sublime Text: Strg+D, Alt+F3, Strg+Alt+↑/↓ und Strg+Klick. Eingefärbt werden nur die Zeilen auf dem "
+         "kommentiert Zeilen aus, und Klammern schließen sich selbst. Mehrere Cursor wie in Sublime Text: Strg+D, Alt+F3, Strg+Alt+↑/↓ und Strg+Klick. Markdown-Dateien öffnen sich gerendert oder neben ihrem Quelltext und lassen sich als HTML exportieren. Eingefärbt werden nur die Zeilen auf dem "
          "Bildschirm, darum bleibt eine riesige Datei genauso schnell."),
         ("Logs auf Servern", "user@server:/var/log/app.log über SSH mit Ihren Schlüsseln öffnen, eine Datei unter https:// oder ein s3://-Objekt mit Ihren AWS-Schlüsseln (auch MinIO und andere S3-kompatible Speicher), ohne sie herunterzuladen: Nur das Angezeigte wird übertragen, und über SSH laufen Suchen auf dem Server. Oder die letzten Megabytes eines Logs wie tail -F verfolgen."),
-        ("Webserver-Logs", "Zugriffslogs von nginx und Apache, Logs von AWS Load Balancern und IIS sowie syslog öffnen sich als Tabelle mit einer Spalte je Feld. Der Web-Log-Bericht liefert in einem Durchgang die Top-URLs, die 5xx-Fehler pro Minute und die langsamsten Anfragen: ein 1-GB-Log in unter 2 Sekunden. Ein Log in einem eigenen Format öffnet sich genauso: Datei → Log-Formate… nimmt einen regulären Ausdruck mit einer benannten Gruppe je Spalte."),
+        ("Webserver-Logs", "Zugriffslogs von nginx und Apache, Logs von AWS Load Balancern und IIS sowie syslog öffnen sich als Tabelle mit einer Spalte je Feld. Der Web-Log-Bericht liefert in einem Durchgang die Top-URLs, die 5xx-Fehler pro Minute und die langsamsten Anfragen: ein 1-GB-Log in unter 2 Sekunden. Ein Log in einem eigenen Format öffnet sich genauso: Datei → Daten umwandeln → Log-Formate… nimmt einen regulären Ausdruck mit einer benannten Gruppe je Spalte."),
         ("Container- und Dienst-Logs", "Einen Docker- oder Podman-Container, einen Kubernetes-Pod oder einen systemd-Dienst aus einer Liste wählen, auf diesem Rechner oder auf einem Server über SSH, und sein Log öffnen: die letzten Zeilen oder Minuten, mitverfolgt, während es wächst. Die Neustarts eines Pods werden angezeigt, und auch sein Lauf vor dem letzten Neustart lässt sich öffnen, wo der Fehler eines Absturzes steht."),
         ("Benachrichtigung bei neuen Zeilen", "Einem verfolgten Log einige Muster geben, etwa ERROR oder einen regulären Ausdruck: Jede neue passende Zeile wird am Tab gezählt und mit einer Systembenachrichtigung und einem Ton gemeldet, höchstens einmal alle zehn Sekunden. Unter Windows führt ein Klick auf die Benachrichtigung zur Zeile. Intelligente Benachrichtigungen melden mehr als N Fehler in M Minuten, ein Nachrichtenmuster, das das Log noch nicht hatte, oder eine langsame Anfrage und lassen sich stummschalten."),
         ("Tabellen des SQL-Dumps", "Die Tabellen eines mysqldump-, pg_dump- oder SQLite-Dumps mit ihren Zeilen und Größen: Ein 1-GB-Dump ist in etwa einer Sekunde aufgelistet. Eine Tabelle als Datei speichern, die sich für sich wiederherstellen lässt, oder den Dump in eine Datei je Tabelle aufteilen; in der Reihenfolge ihrer Namen stellen die Dateien die ganze Datenbank wieder her. Die Zeilen einer Tabelle lassen sich ansehen, als Tabelle öffnen oder als CSV oder JSON Lines speichern."),
         ("Parquet und Arrow", "Eine .parquet-Datei oder eine Arrow-IPC-Datei (Feather v2) öffnet sich ohne Python als schreibgeschützte Tabelle ihrer Zeilen. Datei → Parquet-/Arrow-Dateiinfo… zeigt die Spalten mit Typen, Nullwerten und Min / Max aus dem Footer, die Row Groups und die Metadaten; angehakte Spalten öffnen sich für sich, die ganze Datei als JSON Lines. Gelesen werden nur die gewünschten Spalten, eine Row Group nach der anderen, daher brauchen 10 Millionen Zeilen nur etwa 33 MB Speicher. bigtext-cli parquet macht dasselbe in Skripten."),
-        ("Sicher teilen", "Datei → Sicher teilen… verbirgt Token (Schlüssel von GitHub, AWS, Slack, Stripe und Google auch ohne Namen davor), Passwörter, API-Schlüssel, Cookies, Geheimnisse in URLs und E-Mail-Adressen (auf Wunsch auch IP-Adressen oder eigene Muster) in einer Auswahl oder der ganzen Datei, bevor Sie sie in ein Issue einfügen. Jeder Wert wird zu einer Marke wie <email-3f9a2c>, und eine Vorschau zeigt genau, was geschrieben wird. Die Regeln finden verbreitete Geheimnisse, nicht jedes, also prüfen Sie vor dem Teilen. bigtext-cli redact macht dasselbe in Skripten."),
+        ("Sicher teilen", "Datei → Exportieren → Sicher teilen… verbirgt Token (Schlüssel von GitHub, AWS, Slack, Stripe und Google auch ohne Namen davor), Passwörter, API-Schlüssel, Cookies, Geheimnisse in URLs und E-Mail-Adressen (auf Wunsch auch IP-Adressen oder eigene Muster) in einer Auswahl oder der ganzen Datei, bevor Sie sie in ein Issue einfügen. Jeder Wert wird zu einer Marke wie <email-3f9a2c>, und eine Vorschau zeigt genau, was geschrieben wird. Die Regeln finden verbreitete Geheimnisse, nicht jedes, also prüfen Sie vor dem Teilen. bigtext-cli redact macht dasselbe in Skripten."),
         ("Eine Abfrage für jedes Log", "Schalten Sie die Suchleiste auf {}, und die Filteransicht behält nur die Zeilen, die zu einer Abfrage passen, etwa .status >= 500 and .method = POST in einem nginx-Log. Feldabfragen lesen JSON Lines, logfmt und die Spalten von Webserver- und Syslog-Logs, mit or, not, Klammern, in (a, b) und Zeiten wie .time >= 10:00. bigtext-cli query macht dasselbe in Skripten."),
         ("BigText fragen (optionale KI)", "Drücken Sie Strg+K und fragen Sie in eigenen Worten, etwa „finde alle Fehler“ oder „wann haben die Timeouts angefangen?“. Die KI liest die Datei nie: Sie macht aus der Anfrage BigTexts eigene Schritte (den Level-Filter, „Alle suchen“ mit einem regulären Ausdruck, den sie schreibt, Feldabfragen, das Zeithistogramm, Tabellenbedingungen), die auf Ihrem Rechner laufen, und bekommt nur Zahlen und ein paar Zeilen zurück, sodass eine 50-GB-Datei nicht mehr kostet als eine kleine. Antworten verlinken ihre Zeilen, und eine Änderung an der Datei wartet auf Ihr „Anwenden“. Die AI-Schaltfläche in der Suchleiste schreibt ein Muster aus einer Beschreibung oder aus Beispielzeilen. Aus, bis Sie einen Anbieter wählen: eine Cloud-API (Anthropic, OpenAI, Gemini, Mistral, DeepSeek, OpenRouter und andere) oder ein Modell auf Ihrem eigenen Rechner mit Ollama, LM Studio oder llama.cpp. bigtext-cli ask macht dasselbe in Skripten."),
     ],
@@ -184,12 +184,12 @@ T = {
          "Klartext wird mit 4,4–5,0 GB/s durchsucht und typische reguläre Ausdrücke mit 4,0–4,6 GB/s, ein 10-GB-Log "
          "dauert also 2–3 Sekunden. F3 findet den nächsten Treffer sofort, ohne auf eine vollständige Suche zu warten."),
         ("Kann es ein wachsendes Log wie tail -f verfolgen?",
-         "Ja. Ansicht → Verfolgen hält die Ansicht am Dateiende und indiziert neue Zeilen, sobald sie ankommen. "
+         "Ja. Ansicht → Datei verfolgen → Verfolgen hält die Ansicht am Dateiende und indiziert neue Zeilen, sobald sie ankommen. "
          "BigText bemerkt auch, wenn sich eine Datei auf der Platte ändert, und bietet an, sie neu zu laden."),
         ("Kann es eine Datei öffnen, die aus einer einzigen riesigen Zeile besteht, etwa minimiertes JSON?",
          "Ja. Zeilen über 64 KB werden weich umbrochen angezeigt, sodass selbst eine einzige 2-GB-Zeile flüssig scrollt."),
         ("Welche Kodierungen und Zeilenenden werden unterstützt?",
-         "UTF-8, UTF-16 LE/BE (mit oder ohne BOM), Windows-1251, Windows-1252 und ISO-8859-1, automatisch erkannt und "
+         "UTF-8, UTF-16 LE/BE (mit oder ohne BOM), GBK, GB18030, Big5, Windows-1251, Windows-1252 und ISO-8859-1, automatisch erkannt und "
          "über Datei → Mit Kodierung neu öffnen umschaltbar. LF, CRLF, CR und gemischte Zeilenenden werden erkannt und "
          "können beim Speichern umgewandelt werden."),
         ("Ist BigText kostenlos, und auf welchen Systemen läuft es?",
@@ -253,10 +253,10 @@ GUIDES = [
              "verschiedene Werte, Summe, Mittelwert, Minimum, Maximum und die häufigsten Werte), Filter nach dieser "
              "Spalte, „Zeilen nach dieser Spalte gruppieren…“ mit Summen einer anderen Spalte und „Pivot nach dieser "
              "Spalte…“. Sortieren funktioniert bei Dateien bis 1 GB."),
-            ("Oder passend für Excel machen", "Datei → Datei aufteilen… schneidet die CSV-Datei in {{name.part001.csv}}, {{name.part002.csv}}… mit einer festen Zeilenzahl, etwa 1.000.000, immer zwischen Datensätzen (ein Feld in Anführungszeichen mit Zeilenumbrüchen bleibt ganz), und „Kopfzeile in jedem Teil wiederholen“ setzt die Spaltennamen an den Anfang jedes Teils. Für nur einige Zeilen filtern Sie sie („Zeilen nach Bedingungen filtern…“) und speichern das Ergebnis als neue, kleinere CSV-Datei."),
+            ("Oder passend für Excel machen", "Datei → Exportieren → Datei aufteilen… schneidet die CSV-Datei in {{name.part001.csv}}, {{name.part002.csv}}… mit einer festen Zeilenzahl, etwa 1.000.000, immer zwischen Datensätzen (ein Feld in Anführungszeichen mit Zeilenumbrüchen bleibt ganz), und „Kopfzeile in jedem Teil wiederholen“ setzt die Spaltennamen an den Anfang jedes Teils. Für nur einige Zeilen filtern Sie sie („Zeilen nach Bedingungen filtern…“) und speichern das Ergebnis als neue, kleinere CSV-Datei."),
         ],
         "tips": [
-            "Ansicht → Tabellenzeilen prüfen… listet Datensätze mit falscher Feldanzahl, einem verirrten "
+            "Ansicht → Ansichtsmodus → Tabellenzeilen prüfen… listet Datensätze mit falscher Feldanzahl, einem verirrten "
             "Anführungszeichen oder Text in einer Zahlenspalte, mit ihren Zeilennummern.",
             "Dieselben Werkzeuge gibt es für Skripte in {{bigtext-cli}}, zum Beispiel {{bigtext-cli pivot}}.",
         ],
@@ -294,7 +294,7 @@ GUIDES = [
             "Suche, Filter und Speichern laufen im Hintergrund mit Fortschrittsanzeige und Abbrechen, das Fenster "
             "reagiert weiter.",
             "Mit {} in der Suchleiste nimmt der Filter statt Text eine Feldabfrage: {{.status >= 500 and .method = POST}} in einem nginx-Log, {{.level == \"error\" and .duration > 500}} in JSON Lines.",
-            "Bevor Sie Logzeilen in ein Issue einfügen, verbirgt Datei → Sicher teilen… die Token, Passwörter und E-Mail-Adressen darin.",
+            "Bevor Sie Logzeilen in ein Issue einfügen, verbirgt Datei → Exportieren → Sicher teilen… die Token, Passwörter und E-Mail-Adressen darin.",
         ],
     },
     {
@@ -316,7 +316,7 @@ GUIDES = [
         "steps": [
             ("Den Dump öffnen", "Öffnen Sie die .sql-Datei mit Datei → Öffnen oder ziehen Sie sie auf das Fenster. "
              "Ein .sql.gz-Dump öffnet sich ebenfalls direkt."),
-            ("Die Tabellen auflisten", "„Datei → Tabellen des SQL-Dumps…“ liest den Dump einmal, etwa ein Gigabyte "
+            ("Die Tabellen auflisten", "„Datei → Daten umwandeln → Tabellen des SQL-Dumps…“ liest den Dump einmal, etwa ein Gigabyte "
              "pro Sekunde, und listet seine Tabellen mit ihren Zeilen und Größen auf, in der Reihenfolge des Dumps "
              "oder die größten zuerst. Um eine Tabelle unter Hunderten zu finden, tippen Sie einen Teil des Namens "
              "in den Filter."),

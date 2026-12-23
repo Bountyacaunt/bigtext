@@ -83,6 +83,8 @@ OS cache; how they were measured is under [Measured performance](#measured-perfo
   colours with indent guides; a folder side bar works as in Sublime Text; **Ctrl+P** finds a
   file, **Ctrl+R** lists functions and classes, **Ctrl+/** comments lines out, and brackets close
   themselves. Only the rows on screen are coloured, so a huge file stays just as fast.
+- **Markdown.** `.md` files open rendered, or with a live preview beside the source, and export
+  to HTML.
 - **Ask in your own words (optional AI).** **Ctrl+K** opens **Ask BigText**: "find all errors"
   or "when did the timeouts start?" becomes BigText's own steps (the level filter, Find All with
   a regular expression it writes, field queries, the time histogram), which run on your

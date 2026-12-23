@@ -43,11 +43,11 @@ T = {
         ("Gigabaytlar boyunca değiştir", "$1 ve adlandırılmış gruplarla değiştirin. 50.000'e kadar değişiklik geri "
          "alınabilir tek bir düzenlemedir; daha büyük işler yeni bir dosyaya akış olarak yazılır: 10 GB'lık bir dosyada "
          "22 milyon değiştirme en fazla 63 MB RAM kullandı."),
-        ("Gerçek düzenleme", "Yazma, kesme, kopyalama, yapıştırma, geri alma ve yineleme, satır çoğaltma veya silme, otomatik girinti; bir piece table üzerinde, böylece düzenlemeler siz kaydedene kadar dosyayı yeniden yazmaz. Görünüm → Araç çubuğu sık kullanılan komutlar için simge düğmeleri ekler; metindeki, satır numaralarındaki ve tablodaki sağ tık menüleri de tıkladığınız yer için komutları sunar."),
+        ("Gerçek düzenleme", "Yazma, kesme, kopyalama, yapıştırma, geri alma ve yineleme, satır çoğaltma veya silme, otomatik girinti; bir piece table üzerinde, böylece düzenlemeler siz kaydedene kadar dosyayı yeniden yazmaz. Görünüm → Araç çubukları → Araç çubuğu sık kullanılan komutlar için simge düğmeleri ekler; metindeki, satır numaralarındaki ve tablodaki sağ tık menüleri de tıkladığınız yer için komutları sunar."),
         ("Çökmeye dayanıklı kaydetme", "Kaydetme geçici bir dosya yazar, diske boşaltır ve orijinalin yerine atomik "
          "olarak koyar. Bir çökme veya elektrik kesintisi asla yarım yazılmış bir dosya bırakmaz. İsteğe bağlı .bak yedekleri."),
-        ("Kodlamalar ve hex görünümü", "UTF-8, UTF-16 LE/BE, Windows-1251, Windows-1252 ve ISO-8859-1 otomatik algılanır; "
-         "LF, CRLF ve CR satır sonları korunur ya da dönüştürülür. İkili dosyalar hex görünümünde açılır. Dosya → Hex görünümünde aç… her dosyayı bu görünümde açar; baytlar seçilip hex olarak kopyalanabilir."),
+        ("Kodlamalar ve hex görünümü", "UTF-8, UTF-16 LE/BE, GBK, GB18030, Big5, Windows-1251, Windows-1252 ve ISO-8859-1 otomatik algılanır; "
+         "LF, CRLF ve CR satır sonları korunur ya da dönüştürülür. İkili dosyalar hex görünümünde açılır. Dosya → Başka şekilde aç → Hex görünümünde aç… her dosyayı bu görünümde açar; baytlar seçilip hex olarak kopyalanabilir."),
         ("Loglar için araçlar", "Büyüyen loglar için izleme modu (tail -f gibi); loglar, JSON, XML, CSV, SQL ve INI için "
          "sözdizimi vurgulama, yer imleri ve bir dosyanın bölünmüş görünümü. Yer imlerine not eklenebilir; Düzen → Yer imleri… onları listeler ve Markdown olarak kaydeder."),
         ("Devasa dosyaları karşılaştırın", "Çok gigabaytlık iki dosyanın akış hâlinde satır karşılaştırması: 1 GB'a karşı "
@@ -77,7 +77,7 @@ T = {
          "Excel'e dışa aktarma."),
         ("İstediğiniz gibi karşılaştırın", "Yan yana ya da birleşik diff olarak, sonraki ve önceki fark; boşlukları, "
          "büyük/küçük harfi veya zaman damgalarını yok sayma; yalnızca bir dosyada olan satırlar, anahtara göre CSV "
-         "karşılaştırma ve yamaların uygulanması. Dosya → İki metni karşılaştır… yapıştırılan iki metni de önce dosyaya kaydetmeden karşılaştırır. Dosya → İkili dosyaları karşılaştır… iki dosyayı bayt bayt, hex görünümünde yan yana karşılaştırır ve farklı baytları işaretler."),
+         "karşılaştırma ve yamaların uygulanması. Dosya → Karşılaştırma → İki metni karşılaştır… yapıştırılan iki metni de önce dosyaya kaydetmeden karşılaştırır. Dosya → Karşılaştırma → İkili dosyaları karşılaştır… iki dosyayı bayt bayt, hex görünümünde yan yana karşılaştırır ve farklı baytları işaretler."),
         ("Arşivler ve büyük düzenlemeler", "zip ve tar arşivlerindeki dosyalar, açılırken gösterilen .xz ve .bz2 dosyaları, "
          "doğrudan .gz veya .zst olarak kaydetme, çoklu imleç, bir sütun düzenleyici ve her boyutta dosyada sıralama, "
          "tekrar kaldırma veya herhangi bir komutu çalıştırma."),
@@ -89,15 +89,15 @@ T = {
         ("Rahat bir kod düzenleyici de", "Python, JavaScript, TypeScript, Java, C#, C/C++, Go, Rust, PHP, kabuk betikleri, "
          "YAML ve daha fazlası için One Dark, Monokai, GitHub veya Solarized renklerinde sözdizimi renkleri; Sublime "
          "Text'teki gibi bir klasör kenar çubuğu; dosya bulmak için Ctrl+P, bir dosyanın işlev ve sınıfları için Ctrl+R, "
-         "satırları yorum yapmak için Ctrl+/ ve kendiliğinden kapanan parantezler. Sublime Text'teki gibi çoklu imleç: Ctrl+D, Alt+F3, Ctrl+Alt+↑/↓ ve Ctrl+tıklama. Yalnızca ekrandaki satırlar renklenir, "
+         "satırları yorum yapmak için Ctrl+/ ve kendiliğinden kapanan parantezler. Sublime Text'teki gibi çoklu imleç: Ctrl+D, Alt+F3, Ctrl+Alt+↑/↓ ve Ctrl+tıklama. Markdown dosyaları biçimlendirilmiş olarak ya da kaynağıyla yan yana açılır ve HTML olarak dışa aktarılır. Yalnızca ekrandaki satırlar renklenir, "
          "böylece devasa bir dosya da aynı hızda kalır."),
         ("Sunuculardaki loglar", "user@server:/var/log/app.log'u anahtarlarınızla SSH üzerinden, bir https:// dosyasını ya da AWS anahtarlarınızla bir s3:// nesnesini (MinIO ve diğer S3 uyumlu depolar da) indirmeden açın: yalnızca ekrandaki kısım gelir, SSH üzerinden aramalar sunucuda çalışır. Ya da bir logun son megabaytlarını tail -F gibi izleyin."),
-        ("Web sunucusu logları", "nginx ve Apache erişim logları, AWS yük dengeleyici ve IIS logları ile syslog, her alan için bir sütunu olan bir tablo olarak açılır. Web log raporu tek geçişte en çok istenen URL'leri, dakika başına 5xx hatalarını ve en yavaş istekleri verir: 1 GB'lık bir log 2 saniyeden kısa sürede. Kendi biçiminizdeki bir log da aynı şekilde açılır: Dosya → Log biçimleri… her sütun için adlandırılmış bir grubu olan bir düzenli ifade alır."),
+        ("Web sunucusu logları", "nginx ve Apache erişim logları, AWS yük dengeleyici ve IIS logları ile syslog, her alan için bir sütunu olan bir tablo olarak açılır. Web log raporu tek geçişte en çok istenen URL'leri, dakika başına 5xx hatalarını ve en yavaş istekleri verir: 1 GB'lık bir log 2 saniyeden kısa sürede. Kendi biçiminizdeki bir log da aynı şekilde açılır: Dosya → Verileri dönüştür → Log biçimleri… her sütun için adlandırılmış bir grubu olan bir düzenli ifade alır."),
         ("Konteyner ve servis logları", "Bir Docker veya Podman konteynerini, bir Kubernetes pod'unu ya da bir systemd servisini, bu bilgisayarda veya SSH üzerinden bir sunucuda, listeden seçin ve logunu açın: son satırlar ya da son dakikalar, büyüdükçe izlenerek. Bir pod'un yeniden başlatmaları görünür; çökme hatasının bulunduğu, son yeniden başlatmadan önceki çalışması da açılabilir."),
         ("Yeni satır uyarıları", "İzlenen bir loga ERROR veya bir düzenli ifade gibi birkaç desen verin: eşleşen her yeni satır sekmede sayılır ve bir sistem bildirimi ile bir sesle duyurulur, en fazla on saniyede bir. Windows'ta bildirime tıklamak o satıra götürür. Akıllı uyarılar M dakikada N'den fazla hatayı, logda daha önce görülmemiş bir mesaj kalıbını ya da yavaş bir isteği bildirir ve sessize alınabilir."),
         ("SQL dökümü tabloları", "Bir mysqldump, pg_dump veya SQLite dökümünün tabloları, satır sayıları ve boyutlarıyla: 1 GB'lık bir döküm yaklaşık bir saniyede listelenir. Bir tabloyu kendi başına geri yüklenen bir dosyaya kaydedin ya da dökümü tablo başına birer dosyaya bölün; adlarının sırasıyla dosyalar tüm veritabanını geri yükler. Bir tablonun satırları görüntülenebilir, tablo olarak açılabilir ya da CSV veya JSON Lines olarak kaydedilebilir."),
         ("Parquet ve Arrow", "Bir .parquet dosyası veya Arrow IPC dosyası (Feather v2), Python olmadan, satırlarının salt okunur bir tablosu olarak açılır. Dosya → Parquet / Arrow dosya bilgisi… sütunları türleri, boş değer sayıları ve dosya sonundaki istatistiklerden min / max ile, satır gruplarını ve meta verileri gösterir; işaretlenen sütunlar ayrı, dosyanın tamamı JSON Lines olarak açılır. Yalnızca istenen sütunlar, her seferinde bir satır grubu okunur, bu yüzden 10 milyon satır yaklaşık 33 MB bellek kullanır. bigtext-cli parquet aynısını betiklerde yapar."),
-        ("Güvenli paylaş", "Dosya → Güvenli paylaş… bir seçimi ya da dosyanın tamamını bir issue'ya yapıştırmadan önce içindeki token'ları (önünde adı olmasa bile GitHub, AWS, Slack, Stripe ve Google anahtarları dahil), parolaları, API anahtarlarını, çerezleri, URL'lerdeki gizli bilgileri ve e-posta adreslerini (isterseniz IP adreslerini ya da kendi kalıplarınızı da) gizler. Her değer <email-3f9a2c> gibi bir etikete dönüşür ve önizleme tam olarak neyin yazılacağını gösterir. Kurallar yaygın gizli bilgileri bulur, hepsini değil; bu yüzden paylaşmadan önce kontrol edin. bigtext-cli redact aynısını betiklerde yapar."),
+        ("Güvenli paylaş", "Dosya → Dışa aktar → Güvenli paylaş… bir seçimi ya da dosyanın tamamını bir issue'ya yapıştırmadan önce içindeki token'ları (önünde adı olmasa bile GitHub, AWS, Slack, Stripe ve Google anahtarları dahil), parolaları, API anahtarlarını, çerezleri, URL'lerdeki gizli bilgileri ve e-posta adreslerini (isterseniz IP adreslerini ya da kendi kalıplarınızı da) gizler. Her değer <email-3f9a2c> gibi bir etikete dönüşür ve önizleme tam olarak neyin yazılacağını gösterir. Kurallar yaygın gizli bilgileri bulur, hepsini değil; bu yüzden paylaşmadan önce kontrol edin. bigtext-cli redact aynısını betiklerde yapar."),
         ("Her log için tek sorgu", "Arama çubuğunu {} moduna alın; filtre görünümü yalnızca bir sorguya uyan satırları bırakır, örneğin bir nginx logunda .status >= 500 and .method = POST. Alan sorguları JSON Lines, logfmt ve web sunucusu ile syslog loglarının sütunlarını okur; or, not, parantezler, in (a, b) ve .time >= 10:00 gibi saatler kullanılabilir. bigtext-cli query aynısını betiklerde yapar."),
         ("BigText'e sorun (isteğe bağlı yapay zekâ)", "Ctrl+K'ye basın ve kendi sözlerinizle sorun, örneğin “tüm hataları bul” ya da “zaman aşımları ne zaman başladı?”. Yapay zekâ dosyayı hiç okumaz: isteği BigText'in kendi adımlarına çevirir (seviye filtresi, kendi yazdığı bir düzenli ifadeyle “Tümünü bul”, alan sorguları, zaman histogramı, tablo koşulları); bu adımlar bilgisayarınızda çalışır ve modele yalnızca sayılar ve birkaç satır döner, böylece 50 GB'lık bir dosya küçük bir dosyadan pahalıya gelmez. Yanıtlar kendi satırlarına bağlantı verir, dosyadaki bir değişiklik ise siz “Uygula”ya basana kadar bekler. Arama çubuğundaki AI düğmesi bir açıklamadan ya da örnek satırlardan desen yazar. Siz bir sağlayıcı seçene kadar kapalıdır: bir bulut API'si (Anthropic, OpenAI, Gemini, Mistral, DeepSeek, OpenRouter ve diğerleri) ya da Ollama, LM Studio veya llama.cpp ile kendi bilgisayarınızdaki bir model. bigtext-cli ask aynısını betiklerde yapar."),
     ],
@@ -175,13 +175,13 @@ T = {
          "Düz metin 4,4–5,0 GB/s, tipik düzenli ifadeler 4,0–4,6 GB/s hızla aranır; yani 10 GB'lık bir log yaklaşık "
          "2–3 saniye sürer. F3, tam bir aramayı beklemeden sonraki eşleşmeyi hemen bulur."),
         ("Büyüyen bir logu tail -f gibi izleyebilir mi?",
-         "Evet. Görünüm → İzle, görünümü dosyanın sonunda tutar ve yeni satırları geldikçe indeksler. BigText bir dosyanın "
+         "Evet. Görünüm → Dosyayı izle → İzle, görünümü dosyanın sonunda tutar ve yeni satırları geldikçe indeksler. BigText bir dosyanın "
          "diskte değiştiğini de fark eder ve yeniden yüklemeyi önerir."),
         ("Küçültülmüş JSON gibi tek bir devasa satırdan oluşan dosyayı açabilir mi?",
          "Evet. 64 KB'tan uzun satırlar yumuşak bölünmüş satırlar olarak gösterilir, böylece tek bir 2 GB'lık satır bile "
          "akıcı kayar."),
         ("Hangi kodlamalar ve satır sonları destekleniyor?",
-         "UTF-8, UTF-16 LE/BE (BOM'lu veya BOM'suz), Windows-1251, Windows-1252 ve ISO-8859-1; otomatik algılanır ve "
+         "UTF-8, UTF-16 LE/BE (BOM'lu veya BOM'suz), GBK, GB18030, Big5, Windows-1251, Windows-1252 ve ISO-8859-1; otomatik algılanır ve "
          "Dosya → Kodlamayla yeniden aç ile değiştirilebilir. LF, CRLF, CR ve karışık satır sonları algılanır ve "
          "kaydederken dönüştürülebilir."),
         ("BigText ücretsiz mi ve hangi sistemlerde çalışır?",
@@ -242,10 +242,10 @@ GUIDES = [
              "değerler, toplam, ortalama, en küçük, en büyük ve en sık değerler), bu sütuna göre satır filtresi, başka bir "
              "sütunun toplamlarıyla “Satırları bu sütuna göre grupla…” ve “Bu sütuna göre pivotla…”. Sıralama 1 GB'a kadar "
              "dosyalarda çalışır."),
-            ("Ya da Excel'e uydurun", "Dosya → Dosyayı böl… CSV'yi {{name.part001.csv}}, {{name.part002.csv}}… gibi, örneğin 1.000.000'er satırlık parçalara, her zaman kayıtların arasından böler (satır sonu içeren tırnaklı alan bölünmez); “Başlık satırını her parçada tekrarla” sütun adlarını her parçanın başına koyar. Yalnızca bazı satırlar gerekiyorsa onları filtreleyin (“Satırları koşullara göre filtrele…”) ve sonucu yeni, daha küçük bir CSV olarak kaydedin."),
+            ("Ya da Excel'e uydurun", "Dosya → Dışa aktar → Dosyayı böl… CSV'yi {{name.part001.csv}}, {{name.part002.csv}}… gibi, örneğin 1.000.000'er satırlık parçalara, her zaman kayıtların arasından böler (satır sonu içeren tırnaklı alan bölünmez); “Başlık satırını her parçada tekrarla” sütun adlarını her parçanın başına koyar. Yalnızca bazı satırlar gerekiyorsa onları filtreleyin (“Satırları koşullara göre filtrele…”) ve sonucu yeni, daha küçük bir CSV olarak kaydedin."),
         ],
         "tips": [
-            "Görünüm → Tablo satırlarını denetle…, alan sayısı yanlış, fazladan tırnaklı veya sayı sütununda metin olan "
+            "Görünüm → Görünüm modu → Tablo satırlarını denetle…, alan sayısı yanlış, fazladan tırnaklı veya sayı sütununda metin olan "
             "kayıtları satır numaralarıyla listeler.",
             "Aynı araçlar betiklerde {{bigtext-cli}} ile de çalışır, örneğin {{bigtext-cli pivot}}.",
         ],
@@ -281,7 +281,7 @@ GUIDES = [
             "Birkaç log zamana göre tek bir görünümde birleştirilebilir ya da iki log zamana göre birlikte kaydırılabilir.",
             "Arama, filtre ve kaydetme arka planda ilerleme çubuğu ve İptal düğmesiyle çalışır; pencere yanıt vermeye devam eder.",
             "Arama çubuğunda {} açıkken filtre metin yerine bir alan sorgusu alır: bir nginx logunda {{.status >= 500 and .method = POST}}, JSON Lines'ta {{.level == \"error\" and .duration > 500}}.",
-            "Log satırlarını bir issue'ya yapıştırmadan önce Dosya → Güvenli paylaş… içlerindeki token'ları, parolaları ve e-posta adreslerini gizler.",
+            "Log satırlarını bir issue'ya yapıştırmadan önce Dosya → Dışa aktar → Güvenli paylaş… içlerindeki token'ları, parolaları ve e-posta adreslerini gizler.",
         ],
     },
     {
@@ -302,7 +302,7 @@ GUIDES = [
         "steps": [
             ("Dökümü açın", ".sql dosyasını Dosya → Aç ile ya da pencereye sürükleyerek açın. .sql.gz dökümü de "
              "doğrudan açılır."),
-            ("Tabloları listeleyin", "“Dosya → SQL dökümü tabloları…” dökümü bir kez, saniyede yaklaşık bir "
+            ("Tabloları listeleyin", "“Dosya → Verileri dönüştür → SQL dökümü tabloları…” dökümü bir kez, saniyede yaklaşık bir "
              "gigabayt hızla okur ve tablolarını satır sayıları ve boyutlarıyla listeler: döküm sırasıyla ya da "
              "önce en büyükler. Yüzlerce tablo arasında birini bulmak için filtreye adının bir kısmını yazın."),
             ("Tabloyu kontrol edin", "Bir tabloya tıklayınca CREATE TABLE ifadesine gidip sütunlarını görürsünüz."),

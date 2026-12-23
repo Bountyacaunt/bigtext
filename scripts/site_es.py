@@ -45,12 +45,12 @@ T = {
         ("Reemplazar en gigabytes", "Reemplaza con $1 y grupos con nombre. Hasta 50.000 cambios son una sola edición que "
          "se puede deshacer; los trabajos mayores se escriben en un archivo nuevo: 22 millones de reemplazos en un "
          "archivo de 10 GB usaron como máximo 63 MB de RAM."),
-        ("Edición de verdad", "Escribir, cortar, copiar, pegar, deshacer y rehacer, duplicar o borrar líneas, sangría automática, sobre una piece table, de modo que las ediciones no reescriben el archivo hasta que guardas. Ver → Barra de herramientas añade botones con iconos para los comandos más usados, y los menús contextuales en el texto, en los números de línea y en la tabla ofrecen los comandos para lo que pulsaste."),
+        ("Edición de verdad", "Escribir, cortar, copiar, pegar, deshacer y rehacer, duplicar o borrar líneas, sangría automática, sobre una piece table, de modo que las ediciones no reescriben el archivo hasta que guardas. Ver → Barras de herramientas → Barra de herramientas añade botones con iconos para los comandos más usados, y los menús contextuales en el texto, en los números de línea y en la tabla ofrecen los comandos para lo que pulsaste."),
         ("Guardado a prueba de fallos", "Al guardar se escribe un archivo temporal, se vuelca al disco y sustituye al "
          "original de forma atómica. Un fallo o un corte de luz nunca deja un archivo a medias. Copias .bak opcionales."),
-        ("Codificaciones y vista hex", "UTF-8, UTF-16 LE/BE, Windows-1251, Windows-1252 e ISO-8859-1 se detectan "
+        ("Codificaciones y vista hex", "UTF-8, UTF-16 LE/BE, GBK, GB18030, Big5, Windows-1251, Windows-1252 e ISO-8859-1 se detectan "
          "automáticamente; los finales de línea LF, CRLF y CR se mantienen o se convierten. Los archivos binarios se "
-         "abren en una vista hexadecimal. Archivo → Abrir en vista hexadecimal… abre cualquier archivo en ella; se pueden seleccionar bytes y copiarlos en hex."),
+         "abren en una vista hexadecimal. Archivo → Abrir de otra forma → Abrir en vista hexadecimal… abre cualquier archivo en ella; se pueden seleccionar bytes y copiarlos en hex."),
         ("Herramientas para logs", "Modo seguimiento (como tail -f) para logs que crecen, resaltado de sintaxis para "
          "logs, JSON, XML, CSV, SQL e INI, marcadores y una vista dividida de un archivo. Los marcadores pueden llevar una nota, y Edición → Marcadores… los lista y los guarda en Markdown."),
         ("Compara archivos enormes", "Una comparación de líneas en streaming de dos archivos de varios gigabytes: 1 GB "
@@ -81,7 +81,7 @@ T = {
          "calculadas, gráficos de columnas, columnas fijas y ocultas, comprobación de filas y exportación a JSON, "
          "Markdown o Excel."),
         ("Compara a tu manera", "Lado a lado o como diff unificado, diferencia siguiente y anterior, ignorar espacios, "
-         "mayúsculas o marcas de tiempo, líneas que están en un solo archivo, CSV comparado por clave y parches aplicados. Archivo → Comparar dos textos… compara también dos textos pegados, sin guardarlos antes en archivos. Archivo → Comparar archivos binarios… compara dos archivos byte a byte, lado a lado en la vista hexadecimal, con los bytes distintos marcados."),
+         "mayúsculas o marcas de tiempo, líneas que están en un solo archivo, CSV comparado por clave y parches aplicados. Archivo → Comparación → Comparar dos textos… compara también dos textos pegados, sin guardarlos antes en archivos. Archivo → Comparación → Comparar archivos binarios… compara dos archivos byte a byte, lado a lado en la vista hexadecimal, con los bytes distintos marcados."),
         ("Archivos comprimidos y grandes ediciones", "Archivos dentro de zip y tar, archivos .xz y .bz2 mostrados "
          "mientras se descomprimen, guardado directo a .gz o .zst, varios cursores, un editor de columnas y ordenar, "
          "quitar duplicados o ejecutar cualquier comando sobre un archivo de cualquier tamaño."),
@@ -94,15 +94,15 @@ T = {
         ("También un editor de código cómodo", "Colores de sintaxis para Python, JavaScript, TypeScript, Java, C#, "
          "C/C++, Go, Rust, PHP, scripts de shell, YAML y más, en One Dark, Monokai, GitHub o Solarized; una barra "
          "lateral de carpeta como en Sublime Text; Ctrl+P para encontrar un archivo, Ctrl+R para las funciones y clases "
-         "de un archivo, Ctrl+/ para comentar líneas y corchetes que se cierran solos. Varios cursores como en Sublime Text: Ctrl+D, Alt+F3, Ctrl+Alt+↑/↓ y Ctrl+clic. Solo se colorean las filas en "
+         "de un archivo, Ctrl+/ para comentar líneas y corchetes que se cierran solos. Varios cursores como en Sublime Text: Ctrl+D, Alt+F3, Ctrl+Alt+↑/↓ y Ctrl+clic. Los archivos Markdown se abren con formato o junto a su código fuente, y se exportan a HTML. Solo se colorean las filas en "
          "pantalla, así que un archivo enorme sigue igual de rápido."),
         ("Logs en servidores", "Abre user@server:/var/log/app.log por SSH con tus claves, un archivo https:// o un objeto s3:// con tus claves de AWS (también MinIO y otros almacenes compatibles con S3), sin descargarlo: solo llega lo que está en pantalla, y por SSH las búsquedas se ejecutan en el servidor. O sigue los últimos megabytes de un log como tail -F."),
-        ("Logs de servidores web", "Los logs de acceso de nginx y Apache, los de los balanceadores de carga de AWS y de IIS, y syslog se abren como una tabla con una columna por campo. El informe del log web da en una pasada las URL principales, los errores 5xx por minuto y las solicitudes más lentas: un log de 1 GB en menos de 2 segundos. Un log con un formato propio se abre igual: Archivo → Formatos de log… acepta una expresión regular con un grupo con nombre por columna."),
+        ("Logs de servidores web", "Los logs de acceso de nginx y Apache, los de los balanceadores de carga de AWS y de IIS, y syslog se abren como una tabla con una columna por campo. El informe del log web da en una pasada las URL principales, los errores 5xx por minuto y las solicitudes más lentas: un log de 1 GB en menos de 2 segundos. Un log con un formato propio se abre igual: Archivo → Convertir datos → Formatos de log… acepta una expresión regular con un grupo con nombre por columna."),
         ("Logs de contenedores y servicios", "Elige de una lista un contenedor de Docker o Podman, un pod de Kubernetes o un servicio de systemd, en este equipo o en un servidor por SSH, y abre su log: las últimas líneas o minutos, siguiéndolo mientras crece. Se ven los reinicios de un pod, y también se abre su ejecución anterior al último reinicio, donde está el error de la caída."),
         ("Alertas de líneas nuevas", "Dale a un log seguido algunos patrones, como ERROR o una expresión regular: cada línea nueva que coincide se cuenta en la pestaña y se anuncia con una notificación del sistema y un sonido, como mucho una cada diez segundos. En Windows, un clic en la notificación lleva a la línea. Las alertas inteligentes avisan de más de N errores en M minutos, de un patrón de mensaje que el log no había tenido o de una solicitud lenta, y se pueden silenciar."),
         ("Tablas del volcado SQL", "Las tablas de un volcado de mysqldump, pg_dump o SQLite con sus filas y tamaños: un volcado de 1 GB se lista en un segundo aproximadamente. Guarda una tabla en un archivo que se restaura por sí solo, o divide el volcado en un archivo por tabla; en el orden de sus nombres, los archivos restauran toda la base de datos. Las filas de una tabla se pueden ver, abrir como tabla o guardar como CSV o JSON Lines."),
         ("Parquet y Arrow", "Un archivo .parquet o un archivo Arrow IPC (Feather v2) se abre como una tabla de solo lectura con sus filas, sin Python. Archivo → Información del archivo Parquet / Arrow… muestra las columnas con sus tipos, nulos y mín. / máx. del pie del archivo, los grupos de filas y los metadatos; las columnas marcadas se abren por separado, o el archivo entero como JSON Lines. Solo se leen las columnas pedidas, un grupo de filas a la vez, así que 10 millones de filas ocupan unos 33 MB de memoria. bigtext-cli parquet hace lo mismo en scripts."),
-        ("Compartir de forma segura", "Archivo → Compartir de forma segura… oculta tokens (claves de GitHub, AWS, Slack, Stripe y Google aunque no lleven un nombre delante), contraseñas, claves de API, cookies, secretos en URL y direcciones de correo (y, si lo pides, direcciones IP o tus propios patrones) en una selección o en todo el archivo antes de pegarlo en una issue. Cada valor se convierte en una etiqueta como <email-3f9a2c>, y una vista previa muestra exactamente lo que se escribirá. Las reglas encuentran los secretos comunes, no todos, así que revisa antes de compartir. bigtext-cli redact hace lo mismo en scripts."),
+        ("Compartir de forma segura", "Archivo → Exportar → Compartir de forma segura… oculta tokens (claves de GitHub, AWS, Slack, Stripe y Google aunque no lleven un nombre delante), contraseñas, claves de API, cookies, secretos en URL y direcciones de correo (y, si lo pides, direcciones IP o tus propios patrones) en una selección o en todo el archivo antes de pegarlo en una issue. Cada valor se convierte en una etiqueta como <email-3f9a2c>, y una vista previa muestra exactamente lo que se escribirá. Las reglas encuentran los secretos comunes, no todos, así que revisa antes de compartir. bigtext-cli redact hace lo mismo en scripts."),
         ("Una consulta para cualquier log", "Cambia la barra de búsqueda a {} y la vista de filtro deja solo las líneas que cumplen una consulta, como .status >= 500 and .method = POST en un log de nginx. Las consultas por campo leen JSON Lines, logfmt y las columnas de los logs de servidores web y syslog, con or, not, paréntesis, in (a, b) y horas como .time >= 10:00. bigtext-cli query hace lo mismo en scripts."),
         ("Pregunta a BigText (IA opcional)", "Pulsa Ctrl+K y pregunta con tus palabras, como «encuentra todos los errores» o «¿cuándo empezaron los timeouts?». La IA nunca lee el archivo: convierte la petición en pasos propios de BigText (el filtro por niveles, «Buscar todo» con una expresión regular que ella escribe, consultas por campos, el histograma de tiempo, condiciones de tabla), que se ejecutan en tu equipo, y solo recibe recuentos y unas pocas líneas, así que un archivo de 50 GB cuesta tan poco como uno pequeño. Las respuestas enlazan a sus líneas, y un cambio en el archivo espera a que pulses «Aplicar». El botón AI de la barra de búsqueda escribe un patrón a partir de una descripción o de líneas de ejemplo. Desactivado hasta que eliges un proveedor: una API en la nube (Anthropic, OpenAI, Gemini, Mistral, DeepSeek, OpenRouter y otros) o un modelo en tu propio equipo con Ollama, LM Studio o llama.cpp. bigtext-cli ask hace lo mismo en scripts."),
     ],
@@ -182,13 +182,13 @@ T = {
          "de 10 GB tarda 2–3 segundos. F3 encuentra la siguiente coincidencia al instante, sin esperar a una búsqueda "
          "completa."),
         ("¿Puede seguir un log que crece, como tail -f?",
-         "Sí. Ver → Seguir mantiene la vista al final del archivo e indexa las líneas nuevas a medida que llegan. BigText "
+         "Sí. Ver → Seguir el archivo → Seguir mantiene la vista al final del archivo e indexa las líneas nuevas a medida que llegan. BigText "
          "también nota cuando un archivo cambia en el disco y ofrece recargarlo."),
         ("¿Puede abrir un archivo que es una sola línea enorme, como un JSON minimizado?",
          "Sí. Las líneas de más de 64 KB se muestran partidas en filas, así que incluso una sola línea de 2 GB se "
          "desplaza con fluidez."),
         ("¿Qué codificaciones y finales de línea admite?",
-         "UTF-8, UTF-16 LE/BE (con o sin BOM), Windows-1251, Windows-1252 e ISO-8859-1, detectadas automáticamente y "
+         "UTF-8, UTF-16 LE/BE (con o sin BOM), GBK, GB18030, Big5, Windows-1251, Windows-1252 e ISO-8859-1, detectadas automáticamente y "
          "cambiables con Archivo → Reabrir con codificación. Los finales LF, CRLF, CR y mezclados se detectan y pueden "
          "convertirse al guardar."),
         ("¿BigText es gratis y en qué sistemas funciona?",
@@ -248,10 +248,10 @@ GUIDES = [
              "y distintos, suma, media, mínimo, máximo y los valores más frecuentes), filtrar filas por esa columna, "
              "«Agrupar filas por esta columna…» con sumas de otra columna y «Tabla dinámica por esta columna…». Ordenar "
              "funciona en archivos de hasta 1 GB."),
-            ("O ajústalo a Excel", "Archivo → Dividir archivo… corta el CSV en {{name.part001.csv}}, {{name.part002.csv}}… con un número de líneas dado, por ejemplo 1.000.000, siempre entre registros (un campo entre comillas con saltos de línea queda entero), y «Repetir la fila de encabezado en cada parte» pone los nombres de columna al principio de cada una. Para quedarte solo con algunas filas, fíltralas («Filtrar filas por condiciones…») y guarda el resultado como un CSV nuevo y más pequeño."),
+            ("O ajústalo a Excel", "Archivo → Exportar → Dividir archivo… corta el CSV en {{name.part001.csv}}, {{name.part002.csv}}… con un número de líneas dado, por ejemplo 1.000.000, siempre entre registros (un campo entre comillas con saltos de línea queda entero), y «Repetir la fila de encabezado en cada parte» pone los nombres de columna al principio de cada una. Para quedarte solo con algunas filas, fíltralas («Filtrar filas por condiciones…») y guarda el resultado como un CSV nuevo y más pequeño."),
         ],
         "tips": [
-            "Ver → Comprobar filas de la tabla… lista los registros con un número de campos incorrecto, una comilla "
+            "Ver → Modo de vista → Comprobar filas de la tabla… lista los registros con un número de campos incorrecto, una comilla "
             "suelta o texto en una columna numérica, con sus números de línea.",
             "Las mismas herramientas funcionan en scripts con {{bigtext-cli}}, por ejemplo {{bigtext-cli pivot}}.",
         ],
@@ -289,7 +289,7 @@ GUIDES = [
             "La búsqueda, el filtro y el guardado van en segundo plano con barra de progreso y Cancelar, así que la "
             "ventana sigue respondiendo.",
             "Con {} en la barra de búsqueda, el filtro acepta una consulta por campo en vez de texto: {{.status >= 500 and .method = POST}} en un log de nginx, {{.level == \"error\" and .duration > 500}} en JSON Lines.",
-            "Antes de pegar líneas de un log en una issue, Archivo → Compartir de forma segura… oculta sus tokens, contraseñas y direcciones de correo.",
+            "Antes de pegar líneas de un log en una issue, Archivo → Exportar → Compartir de forma segura… oculta sus tokens, contraseñas y direcciones de correo.",
         ],
     },
     {
@@ -310,7 +310,7 @@ GUIDES = [
         "steps": [
             ("Abre el volcado", "Abre el archivo .sql con Archivo → Abrir o arrastrándolo a la ventana. Un volcado "
              ".sql.gz también se abre directamente."),
-            ("Lista las tablas", "«Archivo → Tablas del volcado SQL…» lee el volcado una vez, a cerca de un "
+            ("Lista las tablas", "«Archivo → Convertir datos → Tablas del volcado SQL…» lee el volcado una vez, a cerca de un "
              "gigabyte por segundo, y lista sus tablas con sus filas y tamaños, en el orden del volcado o las "
              "mayores primero. Para encontrar una tabla entre cientos, escribe parte del nombre en el filtro."),
             ("Revisa la tabla", "Haz clic en una tabla para ir a su CREATE TABLE y ver sus columnas."),
