@@ -3,6 +3,14 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
+## Unreleased
+
+### Fixed
+
+- Long submenus and right-click menus scroll independently in small windows. Clicking a
+  scrollbar keeps the menu open, and Tab brings the focused command into view. The Markdown
+  toolbar menus, including the heading outline, also fit the window.
+
 ## 0.27.0 — 2026-12-23
 
 ### Added

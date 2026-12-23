@@ -141,6 +141,13 @@ speed. Until 1.0 the list above can still change, as it did in 0.15.
 
 Network and removable drives (and, on Linux, spinning disks) always use one thread.
 
+## Long menus
+
+When a menu is too tall for the window, move the pointer over it and scroll with the wheel
+or trackpad, or use the scrollbar. In a submenu, scrolling leaves the parent menu in place.
+Press Tab to move the focus through the commands and Enter to choose one. In a long Markdown
+outline, scroll to a heading and click it to jump to that section.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |

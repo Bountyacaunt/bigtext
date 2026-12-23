@@ -8,6 +8,7 @@ use bigtext::file;
 
 use super::i18n::{tr, trf};
 use super::BigTextApp;
+use crate::menus;
 
 pub struct TabSwitcher {
     /// Document ids, most recently used first.
@@ -277,38 +278,33 @@ impl BigTextApp {
     /// The ▾ after the tabs (at the right end once they do not fit): every open tab in a list,
     /// to pick one with the mouse when the bar cannot show them all. It opens on the active tab.
     fn tab_list_button(&self, ui: &mut egui::Ui, list: &mut TabList) {
-        let r = ui.menu_button("▾", |ui| {
+        let r = menus::button(ui, "▾", |ui| {
             list.open = true;
-            let max_h = (ui.ctx().content_rect().height() - 160.0).max(120.0);
-            egui::ScrollArea::vertical()
-                .max_height(max_h)
-                .show(ui, |ui| {
-                    for (i, d) in self.docs.iter().enumerate() {
-                        let mut label = if d.pinned {
-                            format!("📌 {}", d.title)
-                        } else {
-                            d.title.clone()
-                        };
-                        if d.is_modified() {
-                            label.push_str(" *");
-                        }
-                        let r = ui.selectable_label(i == self.active, label);
-                        if i == self.active && !list.was_open {
-                            r.scroll_to_me(Some(egui::Align::Center));
-                        }
-                        if ui.clip_rect().contains_rect(r.rect) {
-                            list.rows.push((i, r.rect));
-                        }
-                        let r = match d.path.as_deref() {
-                            Some(p) => r.on_hover_text(file::display_path(p)),
-                            None => r,
-                        };
-                        if r.clicked() {
-                            list.pick = Some(i);
-                            ui.close();
-                        }
-                    }
-                });
+            for (i, d) in self.docs.iter().enumerate() {
+                let mut label = if d.pinned {
+                    format!("📌 {}", d.title)
+                } else {
+                    d.title.clone()
+                };
+                if d.is_modified() {
+                    label.push_str(" *");
+                }
+                let r = ui.selectable_label(i == self.active, label);
+                if i == self.active && !list.was_open {
+                    r.scroll_to_me(Some(egui::Align::Center));
+                }
+                if ui.clip_rect().contains_rect(r.rect) {
+                    list.rows.push((i, r.rect));
+                }
+                let r = match d.path.as_deref() {
+                    Some(p) => r.on_hover_text(file::display_path(p)),
+                    None => r,
+                };
+                if r.clicked() {
+                    list.pick = Some(i);
+                    ui.close();
+                }
+            }
         });
         list.button = Some(r.response.rect);
         r.response.on_hover_text(tr("All tabs"));
@@ -435,7 +431,7 @@ impl BigTextApp {
                                 let link_here =
                                     active_id != Some(d.id) && d.is_ready() && !d.hex && !d.table;
                                 let linked_here = active_link == Some(d.id);
-                                r.context_menu(|ui| {
+                                menus::context(&r, |ui| {
                                     let id = d.id;
                                     let mut item = |ui: &mut egui::Ui, label: &'static str| {
                                         if ui.button(tr(label)).clicked() {

@@ -154,11 +154,12 @@ pub fn trf(s: &'static str, args: &[(&str, &str)]) -> String {
 }
 
 use super::i18n_texts::TEXTS;
+use crate::menus;
 
 impl super::BigTextApp {
     /// View → Language.
     pub(super) fn language_menu(&mut self, ui: &mut egui::Ui) {
-        ui.menu_button(format!("{} (Language)", tr("Language")), |ui| {
+        menus::button(ui, format!("{} (Language)", tr("Language")), |ui| {
             for l in Lang::ALL {
                 if ui.radio(lang() == l, l.name()).clicked() {
                     set_lang(l);
