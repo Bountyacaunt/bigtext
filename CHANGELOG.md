@@ -10,6 +10,8 @@ All notable changes to BigText. Each release on
 - Long submenus and right-click menus scroll independently in small windows. Clicking a
   scrollbar keeps the menu open, and Tab brings the focused command into view. The Markdown
   toolbar menus, including the heading outline, also fit the window.
+- An untitled tab whose text was all deleted closes without asking to save it, and does not
+  count as unsaved when BigText exits. An emptied file still asks.
 
 ## 0.27.0 — 2026-12-23
 
