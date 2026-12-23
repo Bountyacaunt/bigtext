@@ -98,6 +98,21 @@ fn fold_level(
     Ok((folds, capped))
 }
 
+/// All Markdown heading sections of depth `level` (1 = `#`, 2 = `##`) as folds, streamed in chunks.
+fn fold_md_level(
+    buf: &bigtext::text::TextBuf,
+    level: usize,
+    cancel: &CancelToken,
+) -> (Vec<Fold>, bool) {
+    let (ranges, capped) =
+        bigtext::markdown::heading_folds_at_level(buf, level as u8, FOLDS_MAX, cancel);
+    let folds = ranges
+        .into_iter()
+        .filter_map(|(s, e)| folds::fold_between(buf, s, e))
+        .collect();
+    (folds, capped)
+}
+
 impl BigTextApp {
     /// Folding needs single-byte text shown as text.
     pub(crate) fn foldable(&self) -> bool {
@@ -120,10 +135,22 @@ impl BigTextApp {
         d.find_job = Some(FindJob {
             cancel: cancel.clone(),
         });
-        let (snap, caret, doc, version) = (d.buf.snapshot(), d.view.caret, d.id, d.version);
+        let (snap, caret, doc, version, is_md) = (
+            d.buf.snapshot(),
+            d.view.caret,
+            d.id,
+            d.version,
+            d.is_markdown(),
+        );
         let (tx, waker) = (self.tx.clone(), self.waker.clone());
         jobs::spawn("fold", move || {
-            let fold = fold_at(&snap, caret, &cancel);
+            let fold = fold_at(&snap, caret, &cancel).or_else(|| {
+                if !is_md {
+                    return None;
+                }
+                let (s, e) = bigtext::markdown::heading_fold_range_in_buf(&snap, caret, &cancel)?;
+                folds::fold_between(&snap, s, e)
+            });
             if !cancel.is_cancelled() {
                 let _ = tx.send(Msg::Folds(Box::new(FoldMsg {
                     doc,
@@ -151,10 +178,14 @@ impl BigTextApp {
         d.find_job = Some(FindJob {
             cancel: cancel.clone(),
         });
-        let (snap, doc, version) = (d.buf.snapshot(), d.id, d.version);
+        let (snap, doc, version, is_md) = (d.buf.snapshot(), d.id, d.version, d.is_markdown());
         let (tx, waker) = (self.tx.clone(), self.waker.clone());
         jobs::spawn("fold-all", move || {
-            let result = fold_level(&snap, level, &cancel);
+            let result = if is_md {
+                Ok(fold_md_level(&snap, level, &cancel))
+            } else {
+                fold_level(&snap, level, &cancel)
+            };
             if !cancel.is_cancelled() {
                 let (folds, capped) = result.unwrap_or_default();
                 let _ = tx.send(Msg::Folds(Box::new(FoldMsg {

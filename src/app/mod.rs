@@ -56,6 +56,7 @@ pub mod lines_edit;
 pub mod log_formats;
 pub mod log_report;
 pub mod log_sources;
+pub mod markdown_tools;
 pub mod marks;
 pub mod match_bracket;
 pub mod match_count;
@@ -116,7 +117,7 @@ use bigtext::replace::Template;
 use bigtext::search::Matcher;
 use bigtext::text::Batch;
 
-use crate::view::{hex_view, table_view, text_view};
+use crate::view::{hex_view, md_view, table_view, text_view};
 use document::{Banner, DocState, Document, Restore};
 
 /// What the command line asks for.
@@ -250,6 +251,12 @@ pub enum Msg {
     CursorFound(Box<multi_cursor::CursorFound>),
     BracketJump(Box<match_bracket::BracketJump>),
     Json(Box<json_panel::JsonDone>),
+    MdParsed {
+        doc: u64,
+        version: u64,
+        anchor: u64,
+        parsed: Arc<bigtext::markdown::ParsedDoc>,
+    },
     TimeRange(Box<time_range::RangeDone>),
     /// A remote file opened to be read in place (or why it could not be).
     RemoteOpened {
@@ -321,6 +328,8 @@ pub struct Settings {
     pub find_bar: bool,
     /// View → CSV toolbar: delimiters and table tools, also over text (always over a table).
     pub csv_bar: bool,
+    /// View → Markdown toolbar: preview modes and formatting tools, also over non-Markdown files.
+    pub md_bar: bool,
     /// The CSV toolbar's Custom delimiter (`None`: not chosen yet).
     pub custom_delim: Option<u8>,
     /// The JSON path at the caret in the status bar.
@@ -1017,6 +1026,7 @@ impl BigTextApp {
                 toolbar: false,
                 find_bar: false,
                 csv_bar: false,
+                md_bar: false,
                 custom_delim: None,
                 json_crumb: true,
                 tools: Vec::new(),
@@ -1171,6 +1181,7 @@ impl BigTextApp {
             app.settings.toolbar = state.toolbar.unwrap_or(false);
             app.settings.find_bar = state.find_bar.unwrap_or(false);
             app.settings.csv_bar = state.csv_bar.unwrap_or(false);
+            app.settings.md_bar = state.md_bar.unwrap_or(false);
             app.settings.custom_delim = state.custom_delim.flatten();
             app.settings.json_crumb = state.json_crumb.unwrap_or(true);
             if let Some(l) = &state.log_sources {
@@ -1942,6 +1953,12 @@ impl BigTextApp {
                 Msg::CursorFound(f) => self.on_cursor_found(*f),
                 Msg::BracketJump(j) => self.on_bracket_jump(*j),
                 Msg::Json(j) => self.on_json(*j),
+                Msg::MdParsed {
+                    doc,
+                    version,
+                    anchor,
+                    parsed,
+                } => self.on_md_parsed(doc, version, anchor, parsed),
                 Msg::TimeRange(r) => self.on_time_range(*r),
             }
         }
@@ -3124,8 +3141,12 @@ impl eframe::App for BigTextApp {
             if self.csv_bar_visible() {
                 egui::Panel::top("csvbar").show(ui, |ui| self.csv_bar(ui));
             }
+            if self.md_bar_visible() {
+                egui::Panel::top("mdbar").show(ui, |ui| self.md_bar(ui));
+            }
         }
         self.match_count_tick();
+        self.md_parse_tick();
         // The compact bar or the window. Both are drawn before the text, so the find field has
         // Esc first: the text would otherwise take the focus the field gives up on Esc and drop
         // the selection with the same key (the window shares the text's input where the backend
@@ -3297,6 +3318,7 @@ impl eframe::App for BigTextApp {
         }
         let mut actions = Vec::new();
         let mut table_actions = Vec::new();
+        let mut md_actions = Vec::new();
         let hl = self.view_highlights(ui.visuals().dark_mode);
         let link_partner = self.linked_partner();
         let font_size = &mut self.settings.font_size;
@@ -3383,6 +3405,90 @@ impl eframe::App for BigTextApp {
                         actions: &mut table_actions,
                     };
                     table_view::show(ui, d, &mut env);
+                } else if d.md.mode == md_view::MdMode::Preview && d.is_ready() {
+                    let read_only = d.read_only;
+                    let mut env = md_view::MdEnv {
+                        font_size,
+                        actions: &mut md_actions,
+                        is_split: false,
+                        read_only,
+                    };
+                    md_view::show(ui, d, &mut env);
+                } else if d.md.mode == md_view::MdMode::Split && d.is_ready() {
+                    let lang = if syntax {
+                        d.effective_lang()
+                    } else {
+                        crate::view::highlight::Lang::Plain
+                    };
+                    let full = ui.available_rect_before_wrap();
+                    let sep_w = 5.0;
+                    let ratio = d.md.split_ratio.clamp(0.2, 0.8);
+                    let split_x = (full.left() + full.width() * ratio).round();
+                    let left = egui::Rect::from_min_max(
+                        full.min,
+                        egui::pos2(
+                            (split_x - sep_w * 0.5).max(full.left() + 80.0),
+                            full.bottom(),
+                        ),
+                    );
+                    let sep = egui::Rect::from_min_max(
+                        egui::pos2(left.right(), full.top()),
+                        egui::pos2((left.right() + sep_w).min(full.right()), full.bottom()),
+                    );
+                    let right =
+                        egui::Rect::from_min_max(egui::pos2(sep.right(), full.top()), full.max);
+                    let sep_resp = ui.interact(
+                        sep,
+                        ui.id().with(("md_split_sep", d.id)),
+                        egui::Sense::click_and_drag(),
+                    );
+                    if sep_resp.hovered() || sep_resp.dragged() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                    }
+                    if sep_resp.dragged() && full.width() > 160.0 {
+                        if let Some(pos) = ui.ctx().pointer_interact_pos() {
+                            d.md.split_ratio =
+                                ((pos.x - full.left()) / full.width()).clamp(0.2, 0.8);
+                        }
+                    }
+                    ui.painter().vline(
+                        sep.center().x,
+                        full.y_range(),
+                        if sep_resp.hovered() || sep_resp.dragged() {
+                            ui.visuals().widgets.hovered.bg_stroke
+                        } else {
+                            ui.visuals().widgets.noninteractive.bg_stroke
+                        },
+                    );
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
+                        let mut env = text_view::ViewEnv {
+                            font_size: &mut *font_size,
+                            highlight: &hl,
+                            actions: &mut actions,
+                            focus: !modal_open,
+                            keys: true,
+                            menu: !modal_open,
+                            lang,
+                            pane: 0,
+                            show_ws,
+                            show_gutter,
+                            column_ruler,
+                            wrap_column,
+                            ruler,
+                            diff: None,
+                        };
+                        text_view::show(ui, d, &mut env);
+                    });
+                    let read_only = d.read_only;
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(right), |ui| {
+                        let mut env = md_view::MdEnv {
+                            font_size: &mut *font_size,
+                            actions: &mut md_actions,
+                            is_split: true,
+                            read_only,
+                        };
+                        md_view::show(ui, d, &mut env);
+                    });
                 } else {
                     let lang = if syntax {
                         d.effective_lang()
@@ -3504,6 +3610,9 @@ impl eframe::App for BigTextApp {
         self.context_entries.clear();
         for a in table_actions {
             self.on_table_action(a);
+        }
+        if !md_actions.is_empty() {
+            self.on_md_actions(&ctx, md_actions);
         }
         self.sync_link(&ctx);
         if self
