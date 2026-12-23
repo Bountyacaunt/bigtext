@@ -155,6 +155,8 @@ keyboard shortcuts.
   syntax and log levels, highlights, merged logs, scrollbar marks, search hits, the histogram and
   the status bar. **View → Appearance → Interface scale** (100–200 %) enlarges menus and dialogs, leaving the
   text at its own size.
+- **Scrollable menus**: long menus, including right-click menus, scroll to fit the window.
+  Each submenu scrolls independently and keeps the focused item in view as you press Tab.
 - **Full screen and zen mode**: F11 for full screen; View → Zen mode (Ctrl+Shift+F11) hides the
   menu, tab, level and status bars (the menu comes back at the top edge, Esc leaves); View → Line
   numbers turns the gutter off in the text and table views; View → Column ruler shows a scale of
