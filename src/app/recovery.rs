@@ -24,7 +24,7 @@ use super::tasks::{self, TaskOutcome};
 use super::{BigTextApp, Msg};
 
 /// Typed bytes kept in a journal at most (a huge paste is not journaled).
-const ADD_MAX: usize = 256 << 20;
+pub(super) const ADD_MAX: usize = 256 << 20;
 
 /// A journal on disk.
 #[derive(Clone, Debug, PartialEq)]
@@ -506,6 +506,15 @@ impl BigTextApp {
         r.old_lock = None;
         if let Some(old) = r.old_dir.take() {
             let _ = fs::remove_file(old.join(format!("{}.lock", std::process::id())));
+        }
+    }
+
+    /// A saved document's journal goes at once: an undo before the next tick would otherwise go
+    /// on with it, over typed bytes that are others now.
+    pub(super) fn journal_saved(&mut self, doc: u64) {
+        if let Some(dir) = self.recovery.dir.clone() {
+            let old = self.recovery.old_dir.clone();
+            drop_journal(&mut self.recovery.entries, &dir, old.as_deref(), doc);
         }
     }
 
