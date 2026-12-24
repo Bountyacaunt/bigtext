@@ -3,21 +3,22 @@
 All notable changes to BigText. Each release on
 [GitHub](https://github.com/Erkinbek/bigtext/releases) has the full notes and the downloads.
 
-## Unreleased
+## 0.27.1 — 2026-12-24
 
 ### Fixed
 
-- **Undo works after a save**: Ctrl+Z after Ctrl+S (or Save As) goes on to the edits from before
+- **Undo works after a save** (#48, #49, by @Bountyacaunt): Ctrl+Z after Ctrl+S (or Save As) goes on to the edits from before
   it, so text that was cut and saved away comes back; nothing is written until the next save.
   Up to 256 MB of deleted text is kept for this; the status bar says when older steps were
   dropped. Saving with another encoding or other line breaks still clears the undo history.
 - **Linux and macOS: a read-only file is no longer replaced by a save.** With READ-ONLY switched
   off in BigText, Ctrl+S silently wrote over a file that has no write permission; now it says
   that access is denied and keeps the edits, as on Windows. The same goes for Save As, exports
-  and `bigtext-cli` (`-o`, `--in-place`) onto such a file.
+  and `bigtext-cli` (`-o`, `--in-place`) onto such a file. Reported by @workpro and
+  @Bountyacaunt.
 - Long submenus and right-click menus scroll independently in small windows. Clicking a
   scrollbar keeps the menu open, and Tab brings the focused command into view. The Markdown
-  toolbar menus, including the heading outline, also fit the window.
+  toolbar menus, including the heading outline, also fit the window (#47, by @workpro).
 
 ## 0.27.0 — 2026-12-23
 
