@@ -5051,10 +5051,13 @@ impl SelfTest {
                         return Step::Wait;
                     }
                     let exited = child.as_mut().and_then(|ch| ch.try_wait().ok().flatten());
-                    let opened = app
-                        .docs
-                        .iter()
-                        .position(|d| d.title == "inst.txt" && d.is_ready());
+                    // The caret starts at an estimate and moves to the line once it is indexed.
+                    let opened = app.docs.iter().position(|d| {
+                        d.title == "inst.txt"
+                            && d.is_ready()
+                            && d.buf.index.is_done()
+                            && d.view.pending_goto_line.is_none()
+                    });
                     if exited.is_none() || opened.is_none() {
                         if c.waited() > Duration::from_secs(15) {
                             if let Some(ch) = child.as_mut() {
