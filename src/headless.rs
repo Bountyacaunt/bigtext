@@ -542,7 +542,7 @@ fn with_output(
             let path = PathBuf::from(t);
             let temp = crate::save::temp_path_for(&path);
             let file = crate::save::create_temp(&temp, &path)
-                .map_err(|e| Fail(format!("{}: {e}", display_path(&temp))))?;
+                .map_err(|e| Fail(crate::save::describe(&e, &path)))?;
             let r = (|| {
                 // -o out.gz (.zst, .xz, .bz2) is compressed on the way.
                 let mut w = crate::decompress::Packer::new(

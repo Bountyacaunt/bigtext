@@ -216,7 +216,6 @@ pub enum Msg {
     Journaled {
         doc: u64,
         version: u64,
-        add_len: u64,
         ok: bool,
     },
     LinesRemoved(Box<lines_edit::LinesRemoved>),
@@ -1864,12 +1863,7 @@ impl BigTextApp {
                     lines,
                 } => self.on_preview(doc, version, seq, items, lines),
                 Msg::LowSpace(l) => self.on_low_space(*l),
-                Msg::Journaled {
-                    doc,
-                    version,
-                    add_len,
-                    ok,
-                } => self.on_journaled(doc, version, add_len, ok),
+                Msg::Journaled { doc, version, ok } => self.on_journaled(doc, version, ok),
                 Msg::LinesRemoved(l) => self.on_lines_removed(*l),
                 // The window came to the front in `logic` (see `to_front`).
                 Msg::OpenRequest(s) => self.apply_start(*s),

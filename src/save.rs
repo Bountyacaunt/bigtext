@@ -269,7 +269,12 @@ pub fn temp_path_for(target: &Path) -> PathBuf {
 /// `target` exists, the new file takes its permission bits before anything is written, so the
 /// text of a private file is never readable by others while it is saved. (On Windows
 /// `ReplaceFileW` gives the replacement the original's attributes and ACLs.)
+///
+/// Fails when `target` exists and may not be written: on Unix the rename in [`finalize`] would
+/// replace it all the same (on Windows `ReplaceFileW` refuses).
 pub fn create_temp(temp: &Path, target: &Path) -> io::Result<File> {
+    #[cfg(unix)]
+    check_writable(target)?;
     let mut options = File::options();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -296,6 +301,26 @@ pub fn create_temp(temp: &Path, target: &Path) -> io::Result<File> {
     Ok(file)
 }
 
+/// An error when `path` exists and this process may not write to it. A rename asks only for
+/// write permission on the folder, so without this a save would replace a read-only file. Other
+/// errors (no such file, a file system that cannot tell) are left to the save itself.
+#[cfg(unix)]
+fn check_writable(path: &Path) -> io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(c) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return Ok(());
+    };
+    // SAFETY: `c` is a NUL-terminated string that lives through the call.
+    if unsafe { libc::faccessat(libc::AT_FDCWD, c.as_ptr(), libc::W_OK, libc::AT_EACCESS) } == 0 {
+        return Ok(());
+    }
+    let e = io::Error::last_os_error();
+    match e.kind() {
+        io::ErrorKind::PermissionDenied => Err(e),
+        _ => Ok(()),
+    }
+}
+
 pub fn backup_path_for(target: &Path) -> PathBuf {
     let mut s = target.as_os_str().to_os_string();
     s.push(".bak");
@@ -313,7 +338,9 @@ pub fn describe(e: &io::Error, path: &Path) -> String {
         Some(112) | Some(39) => format!("Not enough disk space to save “{p}”."),
         Some(1224) => format!("“{p}” is still mapped by another program."),
         _ => match e.kind() {
-            io::ErrorKind::PermissionDenied => format!("Access denied writing “{p}”."),
+            io::ErrorKind::PermissionDenied => {
+                format!("Access denied writing “{p}”. The file or its folder may be read-only.")
+            }
             io::ErrorKind::NotFound => format!("Folder not found for “{p}”."),
             _ => format!("Could not save “{p}”: {e}"),
         },
@@ -1329,6 +1356,48 @@ mod tests {
         .unwrap();
         assert_eq!(mode(&temp) & 0o111, 0);
         fs::remove_file(&temp).unwrap();
+    }
+
+    /// A file without write permission is not replaced, by a save or by Save As over it, and
+    /// nothing is left beside it.
+    #[cfg(unix)]
+    #[test]
+    fn read_only_file_is_not_replaced() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ro.txt");
+        fs::write(&path, b"keep me\n").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o444)).unwrap();
+        if File::options().write(true).open(&path).is_ok() {
+            return; // root may write to any file
+        }
+        let mut t = open(&path, Codec::utf8());
+        t.replace(0..4, b"LOSE");
+        let r = write_temp(
+            &t,
+            &path,
+            Transform::Identity,
+            &CancelToken::new(),
+            &Progress::default(),
+        );
+        match r {
+            Err(SaveError::Io(e)) => assert!(e.contains("Access denied"), "{e}"),
+            _ => panic!("the save was not refused"),
+        }
+        assert_eq!(fs::read(&path).unwrap(), b"keep me\n");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+        // With write permission back, the same save works.
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        let (temp, _) = write_temp(
+            &t,
+            &path,
+            Transform::Identity,
+            &CancelToken::new(),
+            &Progress::default(),
+        )
+        .unwrap();
+        finalize(&temp, &path, false).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"LOSE me\n");
     }
 
     #[test]
